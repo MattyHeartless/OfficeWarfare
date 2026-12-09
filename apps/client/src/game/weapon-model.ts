@@ -52,6 +52,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     const flashMaterial = new StandardMaterial('virtual-muzzle-flash', scene); flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35); flashMaterial.disableLighting = true;
     muzzleFlash.material = flashMaterial; muzzleFlash.isPickable = false; muzzleFlash.setEnabled(false);
     let flashRemaining = 0, recoil = 0;
+    const basePosition = anchor.position.clone(), { reloadOffset, rotation } = definition.firstPerson;
     let active: AnimationGroup | null = null, elapsed = 0, duration = 0, playing = false, clock = 0;
     const restore = () => {
       for (const group of clips.values()) group.stop();
@@ -76,7 +77,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
       render: (dt: number, speed: number, aiming: boolean, sprinting: boolean) => {
         clock += dt;
         muzzleFlash.setEnabled(flashRemaining > 0); flashRemaining = Math.max(0, flashRemaining - dt);
-        recoil *= Math.exp(-20 * dt); anchor.rotation.x = definition.firstPerson.rotation.x - recoil * 0.035;
+        recoil *= Math.exp(-20 * dt);
         if (active && playing) {
           elapsed = Math.min(duration, elapsed + dt);
           active.goToFrame(active.from + (active.to - active.from) * Math.min(1, elapsed / Math.max(duration, 0.001)));
@@ -85,9 +86,18 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
         const target = aiming ? definition.firstPerson.aimingPosition : definition.firstPerson.position;
         const blend = 1 - Math.exp(-18 * dt);
         const bob = Math.min(1, speed / 4.5);
-        anchor.position.x += (target.x + Math.sin(clock * 8) * 0.002 * bob - anchor.position.x) * blend;
-        anchor.position.y += (target.y - (sprinting ? 0.035 : 0) + Math.cos(clock * 16) * 0.0015 * bob - anchor.position.y) * blend;
-        anchor.position.z += (target.z - anchor.position.z) * blend;
+        basePosition.x += (target.x + Math.sin(clock * 8) * 0.002 * bob - basePosition.x) * blend;
+        basePosition.y += (target.y - (sprinting ? 0.035 : 0) + Math.cos(clock * 16) * 0.0015 * bob - basePosition.y) * blend;
+        basePosition.z += (target.z - basePosition.z) * blend;
+        // Gesto de recarga: entra rápido, se sostiene mientras cambia el cargador y regresa.
+        let gesture = 0;
+        if (active && playing && (active.name === definition.animations.reload || active.name === definition.animations.reloadEmpty)) {
+          const t = elapsed / Math.max(duration, 0.001), edge = Math.max(0, Math.min(1, t / 0.16, (1 - t) / 0.2));
+          gesture = edge * edge * (3 - 2 * edge);
+        }
+        const o = reloadOffset;
+        anchor.position.set(basePosition.x + o.position.x * gesture, basePosition.y + o.position.y * gesture, basePosition.z + o.position.z * gesture);
+        anchor.rotation.set(rotation.x - recoil * 0.035 + o.rotation.x * gesture, rotation.y + o.rotation.y * gesture, rotation.z + o.rotation.z * gesture);
         scene.render();
       },
       dispose: () => { restore(); container.dispose(); anchor.dispose(); scene.dispose(); }
