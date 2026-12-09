@@ -48,7 +48,7 @@ export class ArenaRoom extends Room {
   }
   onJoin(client: Client) {
     const guest = guestSchema.parse(client.auth);
-    this.simulation.addPlayer(client.sessionId, guest.name);
+    this.simulation.addPlayer(client.sessionId, guest.name, guest.appearance);
     this.gates.set(client.sessionId, new InputGate());
   }
   onDrop(client: Client) {

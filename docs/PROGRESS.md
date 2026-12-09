@@ -1,5 +1,74 @@
 # Progreso
 
+## Corrección solicitada · conexión de salas por el túnel
+
+1. **Objetivo.** Entrar a salas desde la URL pública del cliente.
+2. **Alcance.** Ruta HTTP y WebSocket de desarrollo y arranque del servidor de partidas.
+3. **Decisiones.** ADR-011. Un túnel a 5173 transporta frontend y salas mediante /game.
+4. **Archivos.** Configuración Vite, NetworkManager, servidor, .env.example, pruebas de orígenes y comprobación de conexión por navegador.
+5. **Implementación.** El cliente de desarrollo calcula el endpoint con el origen de la página. Vite reenvía a 127.0.0.1:2567. El servidor valida los orígenes HTTPS de subdominios de trycloudflare.com y conserva la lista explícita configurable.
+6. **Pruebas.** Tipos, 91 unitarias e integración, build y 12 E2E aprobados. Comprobación de salas y resultados de navegador en TESTING.
+7. **Resultados.** Dos clientes comparten sala, movimiento oficial e identidad tras reconexión mediante /game, tanto en localhost como en la URL HTTPS pública de Cloudflare. Se levantó el servidor de 2567 que estaba apagado.
+8. **Limitaciones.** El servidor de partidas debe seguir ejecutándose. Una VITE_GAME_SERVER_URL explícita sustituye la dirección automática.
+9. **Aceptación.** Conexión HTTP y WebSocket por el mismo origen comprobadas con dos contextos de navegador.
+10. **Roadmap.** Corrección de acceso de desarrollo. Fase 4 pendiente.
+
+
+## Corrección solicitada · acceso por Cloudflare Tunnel
+
+1. **Objetivo.** Cargar el cliente desde el dominio del túnel.
+2. **Alcance.** Configuración del servidor de desarrollo Vite.
+3. **Decisiones.** Autorizar los subdominios de trycloudflare.com solicitados y escuchar en todas las interfaces.
+4. **Archivos.** apps/client/vite.config.ts, script dev del cliente y documentación de ejecución.
+5. **Implementación.** defineConfig con server.host y server.allowedHosts. El script dev permite usar la configuración y conserva el puerto 5173.
+6. **Pruebas.** Tipos, 87 unitarias e integración, compilación y 12 E2E aprobados. Comprobaciones de navegador registradas en TESTING.
+7. **Resultados.** Host actual y otro subdominio del túnel responden 200. Un dominio ajeno responde 403. La URL pública devuelve el HTML del juego.
+8. **Limitaciones.** La comprobación de acceso corresponde al frontend. La conectividad de las salas depende del endpoint y de los orígenes del servidor de juego.
+9. **Aceptación.** Vite reiniciado en 5173 y bloqueo de host resuelto.
+10. **Roadmap.** Corrección de la herramienta de desarrollo. Fase 4 permanece pendiente.
+
+
+## Incorporación solicitada · equipamiento y pose remota
+
+1. **Objetivo.** Completar la presentación remota del personaje con pistola, mirada y transiciones.
+2. **Alcance.** OW-2000 en el agarre Arma, capas de torso y piernas, inclinación de columna, mezcla de locomoción, clips del mecanismo y destello por disparos confirmados.
+3. **Decisiones.** ADR-010. Presentación local derivada del estado oficial existente. Biblioteca de arma compartida y copias de animación por jugador.
+4. **Archivos.** RemoteAvatars, AvatarAnimationLayer, comprobación de red y evidencia remote-equipment.
+5. **Implementación.** Torso con postura Apuntar_Pistola y piernas con locomoción. Mezcla exponencial entre clips. Spine y Chest siguen el pitch con compensación de postura agachada. El arma está en el espacio del agarre glTF, con clips Fire, FireLast, Reload y ReloadEmpty según contadores confirmados.
+6. **Pruebas.** Tipos, 87 unitarias e integración, compilación y 12 E2E aprobados. Resultados registrados en TESTING. Comprobación de dos clientes con alineación de cañón, disparo y recarga oficiales.
+7. **Resultados.** Captura del observador en evidence/remote-equipment/remote-pistol.png. La orientación del cuerpo ahora coincide con el avance y el arma.
+8. **Limitaciones.** La recarga anima el mecanismo del arma. El paquete carece de clip de recarga de manos y de eliminación. El torso conserva la postura armada, también al correr. Los ciclos de pasos pueden deslizarse a velocidades altas. Conectar a mitad de una acción comienza con el arma en reposo hasta la siguiente acción confirmada.
+9. **Aceptación.** Agarre del arma, dos capas independientes, mirada vertical, transición de locomoción, destello y mecanismo desde contadores oficiales comprobados. Se conserva identidad y aspecto al reconectar.
+10. **Roadmap.** Mejora solicitada de presentación. Fase 4 pendiente y criterios restantes de fase 5 abiertos.
+
+
+## Incorporación solicitada · personajes compartidos
+
+1. **Objetivo.** Mostrar en sala el personaje elegido en el editor.
+2. **Alcance.** Receta cosmética validada, envío al conectar, conservación al reconectar y modelos remotos con animación de movimiento.
+3. **Decisiones.** Catálogo compartido en game-config, protocolo 4 y datos de apariencia asociados a cada jugador oficial. ADR-009.
+4. **Archivos.** characters.ts, protocolo, simulación, ArenaRoom, NetworkManager, RemoteAvatars, diagnóstico y comprobación de red.
+5. **Implementación.** Una biblioteca GLB por escena con esqueletos y animaciones por jugador. Materiales independientes, piezas ocultas según receta, giro del modelo, reposo, caminar, correr, agacharse y salto a partir de posición y velocidad oficiales.
+6. **Pruebas.** Tipos y 87 pruebas unitarias e integración aprobados. Compilación cliente y servidor aprobada. Resultados de navegador en TESTING.
+7. **Resultados.** Dos clientes verifican cabezas y colores distintos y el cambio de animación de otro jugador.
+8. **Limitaciones.** La selección se aplica al conectar a una sala. Quedan pendientes arma en mano remota, apuntado del torso, mezcla suave de clips, animación de recarga y eliminación. Los pies pueden deslizarse a velocidades altas.
+9. **Aceptación.** Aspecto validado y replicado, poses y colores independientes y representación desde el movimiento oficial. La apariencia no modifica las cajas de impacto.
+10. **Roadmap.** Incorporación solicitada de personaje remoto. La fase 4 y los demás criterios de fase 5 siguen pendientes.
+
+
+## Incorporación solicitada · creador local de personaje
+
+1. **Objetivo.** Incorporar el editor de la demo al menú de Office Warfare.
+2. **Alcance.** Vista previa 3D, selección de cinco categorías, colores, miniaturas, aspecto aleatorio, importación explícita desde la demo y guardado local.
+3. **Decisiones.** React gestiona la selección. Babylon carga y anima el GLB en una escena del editor. Se guarda una receta cosmética validada por catálogo y un formato versionado en el navegador. Ver ADR-008.
+4. **Archivos.** `CharacterCreator.tsx` y sus estilos, `character-preview.ts`, `character-catalog.ts`, GLB y catálogo aportados, registro de procedencia y `character-creator.spec.ts`.
+5. **Implementación.** El editor se abre desde el menú, permite girar y acercar el personaje, cambia las piezas y colores al instante, restaura el aspecto al volver y permite cerrar con Escape. La receta copiada de la demo se aplica al borrador para guardarla desde el juego.
+6. **Pruebas.** `pnpm typecheck`, build de ambos servicios y 83 pruebas unitarias y de integración aprobadas. Las 12 pruebas E2E aprobadas en Chrome, incluidas las dos nuevas del creador. Ver `docs/TESTING.md` para resultados de la suite y reproducción.
+7. **Resultados.** En producción, Chrome cargó el GLB local y mostró miniaturas distintas, creó un aspecto al azar y guardó la selección en una ventana de escritorio con WebGL2 y una ventana estrecha con WebGPU.
+8. **Limitaciones.** El guardado pertenece al navegador y a la dirección desde la que se sirve el juego. El personaje se usa en el editor. Falta aplicarlo al avatar en una sala.
+9. **Aceptación.** Verificados carga del modelo, cambio de piezas y colores, guardado tras recarga, descarte con Escape e importación de una receta válida. Los identificadores desconocidos se rechazan.
+10. **Roadmap.** Incorporación adelantada de presentación. La fase 4 permanece pendiente. En la fase de personaje quedan la representación remota y la validación de la apariencia por el servidor, además del resto del alcance de fase 5.
+
 ## Incorporación solicitada · audio de disparo OW-2000
 
 Fecha: 2026-12-08. El usuario pide sonido de disparo y autoriza publicar el proyecto en MattyHeartless/OfficeWarfare.

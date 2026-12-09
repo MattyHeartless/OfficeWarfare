@@ -23,7 +23,7 @@ import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
 export interface SessionCallbacks { onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
-export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean }; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown } }
+export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean }; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown } }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
 export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower') {
   const map = maps[mapId];
@@ -49,7 +49,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let latestDiagnostics: Diagnostics | null = null;
     let weaponPreviewVisible = false;
     let wasAlive = true;
-    const avatars = new RemoteAvatars(world.scene, world.shadows);
+    const avatars = await RemoteAvatars.load(world.scene, world.shadows);
     let lastConnection = 'local';
     const network = new NetworkManager((status) => {
       if (status.phase !== lastConnection) {
@@ -71,7 +71,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       world.setShadows(next.shadows); resize();
     };
     applySettings(settings);
-    const snapshot = (): DebugSnapshot => structuredClone({ state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null } });
+    const snapshot = (): DebugSnapshot => structuredClone({ state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null } });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
     if (import.meta.env.DEV) window.__officeDebug = { snapshot };
     engine.runRenderLoop(() => {

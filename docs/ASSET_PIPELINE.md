@@ -1,5 +1,11 @@
 # Recursos 3D y Blender
 
+## Creador de personaje aportado
+
+El GLB de ejecución es una copia idéntica de `assets/officewarfareCompleto/personaje/OWPersonaje.glb` en `assets/optimized/characters/office-worker/office-worker.glb`. El catálogo se conserva en `assets/source/characters/office-worker/catalogo.json`. Ambos tienen su hash y procedencia en `assets/LICENSES.json`. El GLB lleva un esqueleto de 30 huesos, diez clips y materiales con nombres `fijo`, `tela` y `piel` para colorear por categoría. El editor reproduce `Idle`, que es la animación de reposo.
+
+El cliente carga el modelo local al abrir Crear personaje. Babylon dibuja una miniatura por pieza de la categoría abierta y la reutiliza mientras el editor esté abierto. Para actualizar el recurso, comprobar que todos los identificadores del catálogo conservan sus nodos y materiales y que el editor recupera el aspecto guardado. Revisar la prueba del creador en `docs/TESTING.md`.
+
 ## Escenario aportado · edificio de seis pisos
 
 `py tools/asset-pipeline/import_map.py` importa `assets/scenario/officewarfareScene.zip` sin ejecutar su visor o código Three.js. Conserva GLB, nivel.json, LEEME, preview y WAV en `assets/source/environments/office-tower`; publica GLB/WAV en optimized y genera `office-tower-data.ts` para la simulación. Valida rutas, finitud y orden de cajas, GLB autocontenido y dos clips por puerta. `inspection.json` registra hash, tamaño y conteos; LICENSES.json registra autorización de uso y ausencia de licencia separada.

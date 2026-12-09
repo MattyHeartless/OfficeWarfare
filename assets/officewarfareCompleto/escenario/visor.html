@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Office Warfare · edificio</title>
+<style>
+  body{margin:0;overflow:hidden;font:14px system-ui;background:#9db4cc}
+  .panel{position:fixed;display:flex;gap:6px;flex-wrap:wrap}
+  #pisos{left:10px;top:10px}
+  #ayuda{position:fixed;left:10px;bottom:10px;background:#000a;color:#fff;padding:8px 12px;border-radius:8px}
+  #aviso{position:fixed;left:50%;top:62%;transform:translateX(-50%);background:#000b;color:#fff;padding:6px 14px;border-radius:20px;display:none}
+  #mira{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:#fff9}
+  button{padding:7px 11px;border:0;border-radius:6px;cursor:pointer}
+  button.activo{background:#ffcc00}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="panel" id="pisos"></div>
+<div id="mira"></div>
+<div id="aviso"></div>
+<div id="ayuda">Cargando edificio…</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Nivel } from "./nivel.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9db4cc);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a5f52, 1.1));
+const sol = new THREE.DirectionalLight(0xffffff, 0.7);
+sol.position.set(12, 30, 18);
+scene.add(sol);
+
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 300);
+camera.rotation.order = "YXZ";
+const orbita = new OrbitControls(camera, renderer.domElement);
+orbita.enabled = false;
+
+const nivel = await Nivel.cargar("./");
+scene.add(nivel.objeto);
+nivel.alSonar = (nombre, punto, segundos) => {
+  const audio = new Audio(`sonidos/${nombre}.wav`);
+  if (segundos) { audio.loop = true; setTimeout(() => audio.pause(), segundos * 1000); }
+  audio.play().catch(() => {});
+};
+
+const pos = new THREE.Vector3(7, 0.01, 0);
+const vel = new THREE.Vector3();
+let mirada = Math.PI / 2, cabeceo = -0.05, maqueta = false, pisoMaqueta = 0, agachado = false, ojos = 1.6;
+const rayo = new THREE.Raycaster();
+const dir = new THREE.Vector3();
+const teclas = new Set();
+
+const AYUDA = "<b>WASD</b> caminar · <b>flechas</b> o arrastrar para mirar · <b>E</b> o clic: puertas y botones · <b>C</b> agacharse · <b>Shift</b> correr · en el ascensor: teclas <b>1-6</b>";
+const ayuda = document.getElementById("ayuda");
+const aviso = document.getElementById("aviso");
+ayuda.innerHTML = AYUDA;
+
+const panel = document.getElementById("pisos");
+const boton = (texto, accion) => {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  b.onclick = () => { b.blur(); accion(); };
+  panel.appendChild(b);
+  return b;
+};
+const botones = nivel.datos.pisos.map((p, i) => boton(`${p.numero}. ${p.nombre}`, () => ir(i)));
+const botonMaqueta = boton("Vista maqueta", () => verMaqueta(!maqueta));
+
+function marcar(i) { botones.forEach((b, k) => b.classList.toggle("activo", k === i)); }
+
+function ir(i) {
+  if (maqueta) { pisoMaqueta = i; verMaqueta(true); return; }
+  nivel.olvidar(pos);                  // por si estaba viajando en el ascensor
+  pos.set(8.2, i * 3.6 + 0.01, 0);
+  vel.set(0, 0, 0);
+  mirada = Math.PI / 2;
+  cabeceo = -0.05;
+}
+
+function verMaqueta(si) {
+  maqueta = si;
+  orbita.enabled = si;
+  botonMaqueta.textContent = si ? "Volver a caminar" : "Vista maqueta";
+  document.getElementById("mira").style.display = si ? "none" : "block";
+  ayuda.innerHTML = si ? "Arrastra para girar · rueda para acercar · elige un piso para verlo en corte" : AYUDA;
+  if (!si) return;
+  nivel.datos.pisos.forEach((p, i) => (nivel.objeto.getObjectByName(p.nodo).visible = i <= pisoMaqueta));
+  nivel.objeto.getObjectByName("Azotea").visible = false;
+  const y = pisoMaqueta * 3.6;
+  camera.position.set(6, y + 24, 22);
+  orbita.target.set(0, y, 0);
+  orbita.update();
+  marcar(pisoMaqueta);
+}
+
+addEventListener("keydown", (e) => {
+  teclas.add(e.code);
+  if (e.code === "KeyE" && !maqueta) usar();
+  if (e.code === "KeyC" && !e.repeat) agachado = !agachado;
+  const n = /^(Digit|Numpad)([1-6])$/.exec(e.code);
+  if (n && !maqueta && nivel.dentroCabina(pos)) nivel.llamar(Number(n[2]) - 1);
+  if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+});
+addEventListener("keyup", (e) => teclas.delete(e.code));
+addEventListener("blur", () => teclas.clear());
+function botonEnMira() {
+  camera.getWorldDirection(dir);
+  return nivel.botonMirado(camera.position, dir);
+}
+function usar() {
+  const b = botonEnMira();
+  if (b) nivel.pulsar(b); else nivel.usar(pos);
+}
+
+let arrastrando = false, recorrido = 0;
+renderer.domElement.addEventListener("pointerdown", () => { arrastrando = true; recorrido = 0; });
+addEventListener("pointerup", (e) => {
+  if (arrastrando && recorrido < 6 && !maqueta) {      // clic sin arrastrar
+    rayo.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera);
+    const b = nivel.botonMirado(rayo.ray.origin, rayo.ray.direction);
+    if (b) nivel.pulsar(b);
+  }
+  arrastrando = false;
+});
+addEventListener("pointermove", (e) => {
+  if (!arrastrando || maqueta) return;
+  recorrido += Math.abs(e.movementX) + Math.abs(e.movementY);
+  mirada -= e.movementX * 0.0045;
+  cabeceo = THREE.MathUtils.clamp(cabeceo - e.movementY * 0.0045, -1.3, 1.3);
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function paso(dt) {
+  nivel.update(dt);
+  if (maqueta) { orbita.update(); return; }
+  const eje = (a, b) => (teclas.has(a) ? 1 : 0) - (teclas.has(b) ? 1 : 0);
+  mirada += eje("ArrowLeft", "ArrowRight") * 2.2 * dt;
+  cabeceo = THREE.MathUtils.clamp(cabeceo + eje("ArrowUp", "ArrowDown") * 1.4 * dt, -1.3, 1.3);
+  const adelante = eje("KeyW", "KeyS"), lado = eje("KeyD", "KeyA");
+  // solo se levanta si cabe de pie
+  const bajo = agachado || (ojos < 1.5 && nivel.choques(pos, 0.3, 1.7).length > 0);
+  const v = bajo ? 2 : teclas.has("ShiftLeft") ? 7 : 4;
+  const largo = Math.hypot(adelante, lado) || 1;
+  vel.x = (-Math.sin(mirada) * adelante + Math.cos(mirada) * lado) / largo * v;
+  vel.z = (-Math.cos(mirada) * adelante - Math.sin(mirada) * lado) / largo * v;
+  nivel.mover(pos, vel, dt, { alto: bajo ? 1.05 : 1.7 });
+  ojos += ((bajo ? 0.95 : 1.6) - ojos) * Math.min(1, dt * 12);
+  camera.position.set(pos.x, pos.y + ojos, pos.z);
+  camera.rotation.set(cabeceo, mirada, 0);
+  nivel.mostrarAlrededor(pos.y);
+  marcar(Math.floor((pos.y + 0.5) / 3.6));
+  const boton3d = botonEnMira();
+  const p = nivel.puertaCercana(pos);
+  let texto = "";
+  if (boton3d) texto = boton3d.tipo === "llamar" ? "E: llamar ascensor" : `E: ir a ${nivel.datos.pisos[boton3d.piso].nombre}`;
+  else if (nivel.ascensor.viaje && nivel.ascensor.pasajeros.has(pos)) texto = "Viajando…";
+  else if (nivel.dentroCabina(pos)) texto = "Teclas 1-6 o apunta a un botón y pulsa E";
+  else if (p?.tipo === "corrediza" && (p.piso !== nivel.ascensor.piso || nivel.ascensor.viaje)) texto = "E: llamar ascensor";
+  else if (p) texto = `E: ${p.abierta ? "cerrar" : "abrir"} ${p.tipo === "corrediza" ? "ascensor" : "puerta"}`;
+  aviso.style.display = texto ? "block" : "none";
+  aviso.textContent = texto;
+}
+
+const reloj = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  paso(Math.min(reloj.getDelta(), 0.05));
+  renderer.render(scene, camera);
+});
+
+window.ow = { nivel, pos, vel, ir, paso, verMaqueta, scene,
+              mirar: (m, c = -0.05) => { mirada = m; cabeceo = c; },
+              piso: (i) => { pisoMaqueta = i; },
+              render: () => renderer.render(scene, camera), info: renderer.info };
+</script>
+</body>
+</html>

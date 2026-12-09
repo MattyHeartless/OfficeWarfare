@@ -4,11 +4,16 @@ import { ArenaRoom } from './arena-room.js';
 import { networkConfig, roomConfig } from '@office/game-config';
 export interface ServerOptions { reconnectSeconds?: number; allowedOrigins?: readonly string[] }
 export function createGameServer(options: ServerOptions = {}): Server {
-  const origins = options.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:5180'];
+  const origins = options.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:5180', 'https://*.trycloudflare.com'];
   class ConfiguredArenaRoom extends ArenaRoom { override reconnectionSeconds = options.reconnectSeconds ?? roomConfig.reconnectSeconds; }
   const transport = new WebSocketTransport({
     maxPayload: networkConfig.maxMessageBytes,
-    beforeUpgrade: (request) => { const origin = request.headers.get('origin'); if (origin && !origins.includes(origin)) return new Response('Origen no permitido.', { status: 403 }); }
+    beforeUpgrade: (request) => {
+      const origin = request.headers.get('origin');
+      const allowed = !origin || origins.some((entry) => entry === origin ||
+        (entry === 'https://*.trycloudflare.com' && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(origin)));
+      if (!allowed) return new Response('Origen no permitido.', { status: 403 });
+    }
   });
   const server = new Server({ transport, gracefullyShutdown: false });
   server.define(roomConfig.name, ConfiguredArenaRoom).filterBy(['mapId']);

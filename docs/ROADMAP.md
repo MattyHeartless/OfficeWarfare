@@ -34,5 +34,17 @@ Un arma ficticia configurable, máquina de estados, equipamiento de primera pers
 
 Recurso inicial elegido por el usuario: **OW-2000**, ya importado en primera persona con texturas y cuatro clips verificados. Fase 3 ya conecta disparos, inventario, salud y reapariciones al servidor; PROGRESS y evidencia/phase-3 documentan la aceptación y sus límites. Tampoco adelanta el pipeline Blender completo de fase 5.
 
+## Incorporación solicitada · editor local de personaje
+
+El menú ya permite configurar y guardar el aspecto en el navegador con el modelo aportado. El servidor valida y comparte el aspecto al entrar a una sala. Los clientes representan los modelos y animan reposo, caminar, correr, agacharse y salto desde el estado oficial. La fase 4 permanece pendiente y la fase 5 conserva sus criterios completos.
+
+## Equipamiento remoto
+
+Los personajes sostienen la OW-2000, siguen la mirada con el torso y mezclan las animaciones de las piernas. El mecanismo y el destello responden a los contadores de disparo y recarga oficiales. Se conserva como trabajo pendiente el clip de recarga de manos y el de eliminación, ausentes del paquete.
+
 ## Siguiente fase pendiente
 Fase 4: una partida FFA completa con espera, cuenta, tiempo, victoria, marcador, resultados y revancha. No iniciada en esta entrega.
+
+Corrección de desarrollo solicitada. Vite permite cargar el cliente mediante los subdominios de Cloudflare Tunnel. Detalles de ejecución y límites en DEPLOYMENT y TESTING.
+
+La conexión de salas de desarrollo también usa el túnel mediante /game, con reenvío HTTP y WebSocket al servidor local. Fase 4 permanece pendiente.

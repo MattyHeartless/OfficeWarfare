@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office Warfare · crear personaje</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:flex;font:14px system-ui;background:#1d2129;color:#fff;overflow:hidden}
+  #vista{flex:1;min-width:0;position:relative;background:linear-gradient(#9db4cc,#6d7f96)}
+  #vista canvas{display:block}
+  #panel{width:min(420px,55vw);overflow-y:auto;padding:14px 16px 90px}
+  h1{margin:0 0 4px;font-size:19px;color:#ffcc00}
+  h2{margin:16px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#aab4c4}
+  .piezas{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+  .pieza{padding:4px;border:2px solid transparent;border-radius:8px;background:#2b313c;color:#fff;cursor:pointer;font-size:11px}
+  .pieza img{display:block;width:100%;aspect-ratio:1;border-radius:5px;background:#8fa3ba}
+  .pieza.activo{border-color:#ffcc00;background:#3a3f2e}
+  .colores{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .color{width:26px;height:26px;border-radius:13px;border:2px solid #0006;cursor:pointer}
+  .color.activo{border-color:#fff;box-shadow:0 0 0 2px #ffcc00}
+  #barra{position:fixed;right:0;bottom:0;width:min(420px,55vw);display:flex;gap:6px;padding:10px 16px;background:#15181f}
+  #barra button{flex:1;padding:10px 6px;border:0;border-radius:8px;cursor:pointer;font-weight:600}
+  #jugar{background:#ffcc00}
+  input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #444c5a;background:#2b313c;color:#fff;font:inherit}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="vista"></div>
+<div id="panel">
+  <h1>Crear personaje</h1>
+  <input id="nombre" maxlength="20" placeholder="Tu nombre o apodo">
+  <div id="secciones">Cargando biblioteca…</div>
+</div>
+<div id="barra">
+  <button id="azar">🎲 Al azar</button>
+  <button id="copiar">Copiar receta</button>
+  <button id="jugar">Guardar y probar</button>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Personaje, CATEGORIAS } from "./personaje.js";
+
+const TITULOS = { cabeza: "Cabeza", torso: "Camisa", piernas: "Pantalón", zapatos: "Zapatos", accesorio: "Accesorio" };
+const TELAS = ["#f4f4f0", "#cfe3f5", "#e58aa4", "#c62828", "#e0731a", "#e0b21a", "#2e7d4f",
+               "#1b7fd1", "#3d5a7a", "#6a3d9a", "#8a5a2b", "#8a7a55", "#2e3338", "#14161c"];
+
+function mundo(renderer) {
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.5;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6a5f52, 1.1));
+  const sol = new THREE.DirectionalLight(0xffffff, 1.3);
+  sol.position.set(2, 4, 3);
+  scene.add(sol);
+  return scene;
+}
+
+const vista = document.getElementById("vista");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+vista.appendChild(renderer.domElement);
+const scene = mundo(renderer);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
+camera.position.set(0.9, 1.35, 3.9);
+const orbita = new OrbitControls(camera, renderer.domElement);
+orbita.target.set(0, 0.98, 0);
+orbita.enablePan = false;
+orbita.minDistance = 1.2;
+orbita.maxDistance = 6;
+const peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 40),
+  new THREE.MeshStandardMaterial({ color: 0x3a414e }));
+peana.position.y = -0.031;
+scene.add(peana);
+
+const base = await Personaje.cargarBase("./");
+const guardado = JSON.parse(localStorage.getItem("owPersonaje") ?? "null");
+const yo = new Personaje(base, guardado ?? { cabeza: "queso" });
+scene.add(yo.objeto);
+document.getElementById("nombre").value = guardado?.nombre ?? "";
+
+// miniaturas: se dibujan una vez a partir del mismo modelo
+function miniaturas() {
+  const mini = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  mini.setSize(168, 168);
+  const escena = mundo(mini);
+  const modelo = new Personaje(base);
+  escena.add(modelo.objeto);
+  modelo.update(0.01);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
+  const encuadre = { cabeza: [1.76, 1.0], torso: [1.28, 1.45], piernas: [0.6, 2.35], zapatos: [0.07, 0.85], accesorio: [1.22, 2.1] };
+  const fotos = {};
+  for (const c of CATEGORIAS) {
+    const [alto, lejos] = encuadre[c];
+    const atras = c === "accesorio" ? -1 : 1;          // casi todos van en la espalda
+    cam.position.set(lejos * (atras > 0 ? 0.42 : 0.65), alto + lejos * 0.18, lejos * atras * (atras > 0 ? 0.9 : 0.75));
+    cam.lookAt(0, alto, 0);
+    for (const p of base.catalogo[c]) {
+      modelo.vestir({ cabeza: "godin", torso: "camisa", piernas: "vestir", zapatos: "vestir", accesorio: "ninguno", [c]: p.id });
+      mini.render(escena, cam);
+      fotos[c + p.id] = mini.domElement.toDataURL();
+    }
+  }
+  mini.dispose();
+  mini.forceContextLoss();
+  return fotos;
+}
+const fotos = miniaturas();
+
+const secciones = document.getElementById("secciones");
+secciones.textContent = "";
+const marcas = [];                       // funciones que refrescan la seleccion
+function crear(tag, clase, padre) {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  padre.appendChild(e);
+  return e;
+}
+function paleta(clave, lista, padre) {
+  const fila = crear("div", "colores", padre);
+  for (const hex of lista) {
+    const b = crear("button", "color", fila);
+    b.style.background = hex;
+    b.title = hex;
+    b.onclick = () => { yo.vestir({ colores: { [clave]: hex } }); marcar(); };
+    marcas.push(() => b.classList.toggle("activo", yo.receta.colores[clave] === hex));
+  }
+}
+for (const c of CATEGORIAS) {
+  crear("h2", "", secciones).textContent = TITULOS[c];
+  const rejilla = crear("div", "piezas", secciones);
+  for (const p of base.catalogo[c]) {
+    const b = crear("button", "pieza", rejilla);
+    crear("img", "", b).src = fotos[c + p.id];
+    b.append(p.nombre);
+    b.onclick = () => { yo.vestir({ [c]: p.id }); marcar(); };
+    marcas.push(() => b.classList.toggle("activo", yo.receta[c] === p.id));
+  }
+  if (c !== "cabeza") paleta(c, TELAS, secciones);
+  else {
+    crear("h2", "", secciones).textContent = "Tono de piel";
+    paleta("piel", base.catalogo.pieles, secciones);
+  }
+}
+function marcar() { marcas.forEach((f) => f()); }
+marcar();
+
+const receta = () => ({ nombre: document.getElementById("nombre").value.trim(), ...yo.receta });
+document.getElementById("azar").onclick = () => { yo.vestir(Personaje.alAzar(base.catalogo)); marcar(); };
+document.getElementById("copiar").onclick = async (e) => {
+  const texto = JSON.stringify(receta());
+  try { await navigator.clipboard.writeText(texto); e.target.textContent = "¡Copiada!"; }
+  catch { prompt("Receta del personaje:", texto); }
+  setTimeout(() => (e.target.textContent = "Copiar receta"), 1500);
+};
+document.getElementById("jugar").onclick = () => {
+  localStorage.setItem("owPersonaje", JSON.stringify(receta()));
+  location.href = "visor.html";
+};
+
+function ajustar() {
+  const w = vista.clientWidth, h = vista.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.65 ? 32 * Math.min(1.7, 0.65 * h / w) : 32;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", ajustar);
+ajustar();
+
+const reloj = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  yo.update(Math.min(reloj.getDelta(), 0.05));
+  orbita.update();
+  renderer.render(scene, camera);
+});
+window.ow = { yo, base, marcar };
+</script>
+</body>
+</html>

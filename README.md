@@ -29,6 +29,8 @@ Esc abre ajustes y libera el mouse; en grupo el servidor sigue avanzando. **Sali
 
 WASD mueve; Shift corre; Ctrl agacha; Espacio salta; mouse mira; click izquierdo dispara; click derecho apunta; R recarga; Esc libera el mouse. Cada click dispara una vez. Cargador de 12, reserva de 60 y 100 de vida; cuatro aciertos eliminan. Se reaparece después de tres segundos en un lugar libre, con un segundo de protección que termina al disparar. En grupo abrir el menú no concede invulnerabilidad. Los ajustes de campo de visión, sensibilidad, resolución, sombras y balanceo duran la sesión.
 
+En el menú, **Crear personaje** abre el editor 3D. Elige piezas y colores y pulsa **Guardar personaje** para recuperar el aspecto desde ese navegador. Si ya hiciste un personaje en la demo, usa **Copiar receta** allí y **Importar desde la demo** en el editor del juego. Al conectar a una sala, los demás verán tu personaje guardado, con la pistola en la mano y animaciones de movimiento, mirada, disparo y mecanismo de recarga. Para cambiarlo, sal de la sala, abre el editor y vuelve a conectar. El servidor y los clientes usan el protocolo 4.
+
 Se intenta WebGPU y, si no está disponible o no logra iniciar, WebGL2. Para comprobar la alternativa directamente: http://localhost:5173/?renderer=webgl2. En este entorno se verificó WebGL2; WebGPU encontró un problema del cargador de Windows (`dxcompiler.dll`) y su render sigue pendiente de comprobar en un equipo compatible.
 
 ```sh

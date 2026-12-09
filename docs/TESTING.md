@@ -1,5 +1,59 @@
 # Pruebas y evidencia
 
+## Salas por Cloudflare Tunnel
+
+Tipos, 91 pruebas unitarias e integración, build y 12 E2E aprobados. Las cuatro comprobaciones nuevas de origen permiten un subdominio HTTPS de trycloudflare.com y rechazan HTTP, el dominio raíz y un dominio con sufijo engañoso.
+
+Reproducir con `pnpm dev` y `node tools/check-tunnel-connection.mjs`. La herramienta abre dos contextos independientes de Chrome, los conecta a la misma sala, comprueba movimiento recibido por el otro jugador y recarga para comprobar reconexión con la misma identidad. También exige WebSocket por /game y por el host y protocolo de la página. Para comprobar un túnel, pasar su URL HTTPS como argumento. Esta herramienta usa el diagnóstico del cliente de desarrollo. Se ejecutó contra 127.0.0.1:5173 y contra https://san-configuration-votes-fishing.trycloudflare.com. Ambas ejecuciones completaron sala compartida, movimiento y reconexión. El primer intento público encontró un error de resolución DNS en Chrome y se repitió después de comprobar que el dominio resolvía. La prueba final pública pasó.
+
+
+## Cloudflare Tunnel
+
+Tipos, 87 pruebas unitarias e integración, build y 12 E2E aprobados. Tras reiniciar Vite, se comprobó con peticiones HTTP al puerto 5173 usando las cabeceras Host siguientes.
+
+- san-configuration-votes-fishing.trycloudflare.com devuelve 200.
+- otro-tunel.trycloudflare.com devuelve 200.
+- ejemplo-no-autorizado.invalid devuelve 403.
+
+Reproducir con `curl -i -H 'Host: san-configuration-votes-fishing.trycloudflare.com' http://127.0.0.1:5173/`, sustituyendo la cabecera para cada comprobación. La URL pública HTTPS también devolvió 200 y el HTML de Office Warfare. Chrome cargó el juego desde ese túnel hasta habilitar Entrar a la oficina, con renderer WebGL2 y mapa de práctica. No hubo errores de JavaScript en esa comprobación.
+
+
+## Equipamiento remoto
+
+Resultado final aprobado con Node 24.13.0 y Chrome instalado. `pnpm typecheck`, `pnpm test` (87 pruebas), `pnpm build` y `PW_CHROME=1 PW_REUSE_SERVER=1 pnpm test:e2e` (12 pruebas). El build conserva el aviso por tamaño del motor.
+
+La comprobación `node tools/asset-pipeline/check-character-network.mjs` usa los servicios de los puertos 5181 y 2571 descritos abajo. Ahora comprueba el agarre Arma y el clip de disparo y de recarga observados por el otro cliente. Calcula la dirección desde Hammer hasta Muzzle y exige un producto escalar superior a 0.97 con la mirada oficial al apuntar hacia arriba y hacia abajo, incluyendo una comprobación agachado. Comprueba también conservación del aspecto e identidad al recargar.
+
+La captura `docs/evidence/remote-equipment/remote-pistol.png` se genera tras mover y orientar al observador mediante entradas. La prueba se realizó con dos contextos independientes de Chrome en un equipo. No acredita rendimiento de ocho equipos. La representación de manos recargando y del cuerpo eliminado queda pendiente por falta de clips en el paquete.
+
+
+## Personajes en sala
+
+Tipos, 87 pruebas unitarias e integración, ambos builds y 12 E2E aprobados. Las pruebas de protocolo incluyen apariencia válida, aspecto predeterminado y rechazo de identificadores y colores inválidos. Se actualizaron las entradas de prueba al protocolo 4.
+
+Comprobación adicional en Chrome con dos contextos independientes, WebSocket real y servidor local. Se verificaron cabezas distintas, materiales con colores distintos, transición a Caminar y Agachado_Idle observada por el otro cliente y conservación de identidad y apariencia tras recargar y reconectar.
+
+Para reproducir, abrir dos terminales desde la raíz y ejecutar respectivamente:
+
+```sh
+PORT=2571 HOST=127.0.0.1 CLIENT_ORIGINS=http://127.0.0.1:5181 pnpm --filter @office/game-server dev
+```
+
+```sh
+VITE_GAME_SERVER_URL=ws://127.0.0.1:2571 pnpm --filter @office/client dev --host 127.0.0.1 --port 5181 --bypass-lock
+```
+
+Con ambos servicios disponibles, ejecutar `node tools/asset-pipeline/check-character-network.mjs`. La suite general se ejecutó con `PW_CHROME=1 PW_REUSE_SERVER=1 pnpm test:e2e` sobre el cliente de desarrollo del puerto 5173. La prueba de reconexión requirió esperar a que el cliente terminara de cargar su diagnóstico después de recargar.
+
+
+## Creador de personaje · editor local
+
+- `pnpm typecheck`, `pnpm test` (83 unitarias e integración) y `pnpm build` (cliente y servidor) aprobados.
+- Suite final con Chrome instalado: **12 de 12 E2E aprobadas**. La prueba de audio espera que la simulación registre el botón suelto antes de pausar y que el navegador vuelva a capturar el mouse antes del segundo disparo. Un intento anterior del paso bajo coincidió con una recarga de Vite. La suite se repitió sin editar ni compilar durante la ejecución.
+- `pnpm test:e2e -- character-creator.spec.ts` cubre 19 miniaturas distintas de cabeza, cambio de pieza y color, giro, guardado y recarga, cancelar con Escape, importación desde la demo y rechazo de un identificador desconocido.
+- En macOS 13 ARM64, el instalador de Playwright rechazó Chromium. Para ejecutar la misma suite con Chrome instalado, usar `PW_CHROME=1 pnpm test:e2e`. Si el cliente de este repositorio ya corre en 127.0.0.1:5173, añadir `PW_REUSE_SERVER=1` a ese comando.
+- Comprobación de producción con `pnpm --filter @office/client exec vite preview --host 127.0.0.1 --port 4178`. Abrir `/?map=corporate-floor-practice&renderer=webgl2` en 1440 × 900 y `/?map=corporate-floor-practice` en 390 × 844. En ambas ventanas, abrir el editor, comprobar las miniaturas, pulsar **Al azar**, comprobar la categoría Accesorios y guardar. El GLB local respondió 200, hubo 19 imágenes distintas de cabeza y seis de accesorios, y la selección quedó en el navegador. La segunda ventana usó WebGPU. La comprobación se ejecutó en Chrome de escritorio con ambos tamaños de ventana.
+
 ## Audio de OW-2000 · entrega actual
 
 `pnpm check`: tipos, 83 pruebas unitarias/integración y build. `pnpm test:e2e`: diez pruebas del cliente, incluida activación de AudioContext por gesto, buffer PCM real, una reproducción por disparo confirmado, veinte solicitudes limitadas a doce voces y limpieza al terminar. `pnpm test:production`: tres pruebas con recursos locales y sin diagnóstico de desarrollo.

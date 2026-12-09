@@ -127,6 +127,17 @@ describe('Salas reales con SDK y WebSocket', () => {
     a.send('input', neutralInput(39));
     await waitSnapshot(b, (s) => s.metrics.rejectedInputs > rejected);
   });
+  it('acepta el origen HTTPS de un túnel de desarrollo', async () => {
+    const client = new Client(endpoint, { headers: { Origin: 'https://prueba.trycloudflare.com' } });
+    const room = await client.create(roomConfig.name, { version: networkConfig.protocolVersion, name: 'Tunel' });
+    rooms.push(room);
+    expect((await waitSnapshot(room)).players.some((player) => player.name === 'Tunel')).toBe(true);
+  });
+  it.each(['http://prueba.trycloudflare.com', 'https://prueba.trycloudflare.com.evil.example', 'https://trycloudflare.com'])(
+    'rechaza un origen que no coincide con el túnel permitido %s', async (origin) => {
+      const client = new Client(endpoint, { headers: { Origin: origin } });
+      await expect(client.create(roomConfig.name, { version: networkConfig.protocolVersion, name: 'Tunel' })).rejects.toBeDefined();
+    });
   it('rechaza un origen de navegador no permitido antes de abrir WebSocket', async () => {
     const client = new Client(endpoint, { headers: { Origin: 'https://origen-no-permitido.example' } });
     await expect(client.create(roomConfig.name, { version: 3, name: 'Origen' })).rejects.toThrow();

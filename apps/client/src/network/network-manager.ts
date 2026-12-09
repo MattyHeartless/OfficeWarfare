@@ -1,3 +1,4 @@
+import { readCharacterLook } from '../assets/character-catalog';
 import { Client } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
 import { arenaSnapshotSchema, guestSchema, neutralInput, pingSchema } from '@office/protocol';
@@ -32,7 +33,9 @@ export class NetworkManager {
   private receivedRate = 0;
   private generation = 0;
   private lastRoster = '';
-  private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
+  private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || (import.meta.env.DEV
+    ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`
+    : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`);
   constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, readonly mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.storageKey = `${storageKey}.${mapId}`; }
   private publish() { this.onStatus(this.status()); }
   private saveToken(token: string | null) {
@@ -48,7 +51,7 @@ export class NetworkManager {
     await this.open(() => new Client(this.endpoint).reconnect(token));
   }
   async join(name: string) {
-    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, mapId: this.mapId });
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId });
     if (!parsed.success) throw new Error('Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
     await this.open(() => new Client(this.endpoint).joinOrCreate(roomConfig.name, parsed.data));
   }

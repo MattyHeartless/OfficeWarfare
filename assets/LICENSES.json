@@ -31,6 +31,18 @@
       "licenseDocument": null,
       "projectPermission": "Creado para el uso solicitado en Office Warfare.",
       "sha256": "ad5f41e6bd558868665f52762c151a7746983ed11e8a0263ac0cef39cd081cc1"
+    },
+    {
+      "id": "office-worker",
+      "type": "character-model-and-catalog",
+      "providedBy": "Persona usuaria del proyecto",
+      "source": "assets/officewarfareCompleto/personaje/OWPersonaje.glb",
+      "sourceCatalog": "assets/officewarfareCompleto/personaje/catalogo.json",
+      "projectPermission": "Integración solicitada para Office Warfare.",
+      "licenseDocument": null,
+      "redistributionTerms": "El paquete no adjunta condiciones de redistribución separadas.",
+      "sha256": "5a0e5fcabd440991364191ad71d07c938cf27e4bcec1bfeb1f6c2a9ff99de2b7",
+      "catalogSha256": "5ec1d7df746116fc7985824bd69a5fadc6b462dc61af6e5a07495d0883d3e767"
     }
   ]
 }

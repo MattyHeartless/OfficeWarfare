@@ -12,9 +12,11 @@ test('desbloquea audio por gesto y reproduce un buffer real por disparo confirma
   await page.mouse.down();await expect.poll(async()=>(await state()).audio.shotsStarted).toBe(1);
   const tick=(await state()).tick;await expect.poll(async()=>(await state()).tick).toBeGreaterThan(tick+12);
   expect((await state()).audio.shotsStarted).toBe(1);expect((await state()).combat.shots).toBe(1);
-  await page.mouse.up();await expect.poll(async()=>(await state()).audio.activeVoices).toBe(0);
+  await page.mouse.up();await expect.poll(async()=>(await state()).combat.fireHeld).toBe(false);
+  await expect.poll(async()=>(await state()).audio.activeVoices).toBe(0);
   expect((await state()).audio.lastMix).toEqual({gain:1,pan:0});
   await page.keyboard.press('Escape');await page.getByRole('button',{name:/Continuar recorrido/}).click();
+  await expect.poll(async()=>(await state()).locked).toBe(true);
   await page.mouse.down();await expect.poll(async()=>(await state()).audio.shotsStarted).toBe(2);await page.mouse.up();
   const pool=await page.evaluate(async modulePath=>{
     const {CombatAudio}=await import(modulePath), audio=await CombatAudio.load();

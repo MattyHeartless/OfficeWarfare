@@ -12,6 +12,8 @@ import type { GameSession } from '../game/game-session';
 
 import type { Diagnostics } from '../game/performance-monitor';
 
+import { CharacterCreator } from './CharacterCreator';
+
 import { localNetworkStatus } from '../network/network-status';
 
 import type { NetworkStatus } from '../network/network-status';
@@ -43,6 +45,8 @@ export function App() {
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
 
   const [settings, setSettings] = useState<ViewSettings>({ ...defaultViewSettings });
+
+  const [creatingCharacter, setCreatingCharacter] = useState(false);
 
   const [mode, setMode] = useState<'solo' | 'group'>('solo');
 
@@ -175,6 +179,8 @@ export function App() {
 
         </div>}
 
+        {network.phase === 'local' && <button type="button" className="text-button character-menu-action" onClick={() => setCreatingCharacter(true)}>Crear personaje</button>}
+
         {error && <p role="alert" className="error-message">{error}</p>}
 
         {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> :
@@ -256,6 +262,8 @@ export function App() {
       {network.phase !== 'local' && <><dt>Pasos/s del servidor</dt><dd>{network.serverTickRate.toFixed(1)}</dd><dt>Simulación servidor</dt><dd>{network.serverSimulationMs.toFixed(2)} ms</dd><dt>Correcciones</dt><dd>{network.corrections}</dd><dt>Mensajes recibidos / enviados</dt><dd>{Math.round(network.receivedBytesPerSecond)} / {Math.round(network.sentBytesPerSecond)} B/s*</dd><dt>*Carga estimada</dt><dd>Representación JSON</dd></>}
 
     </dl></details>}
+
+    {creatingCharacter && <CharacterCreator onClose={() => setCreatingCharacter(false)} />}
 
   </main>;
 

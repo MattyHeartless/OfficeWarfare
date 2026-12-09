@@ -40,3 +40,11 @@ Salud y disponibilidad para nuevas salas separados; al cerrar instancia, dejar d
 
 ## Limitaciones del entorno
 Docker CLI y Compose instalados, pero consulta al motor rechazada por permisos en esta sesión. No se construyó imagen ni se verificó contenedor. Actualizar este documento cuando pueda ejecutarse `docker info` y una prueba de build/run real.
+
+## Desarrollo con Cloudflare Tunnel
+
+El cliente admite `.trycloudflare.com` en `apps/client/vite.config.ts` y escucha en todas las interfaces. `pnpm dev` utiliza esa configuración. Si ya había un servidor activo antes de añadir el archivo, reiniciarlo para que lea la configuración nueva.
+
+En desarrollo, el cliente conecta las salas a `/game` en el mismo dominio y puerto de la página. Vite reenvía HTTP y WebSocket al servidor local de 2567 y retira el prefijo. Un túnel dirigido a 5173 transporta la página y las salas. El servidor admite orígenes HTTPS de subdominios de trycloudflare.com en su configuración predeterminada. `CLIENT_ORIGINS` permite sustituir esa lista, incluyendo el marcador `https://*.trycloudflare.com` cuando corresponda.
+
+Ejecutar `pnpm dev` para mantener activos cliente y servidor. Para conectarse por el mismo túnel, dejar `VITE_GAME_SERVER_URL` vacío. Si esa variable tiene una dirección explícita, el cliente utiliza esa dirección. En producción se conserva la configuración de endpoint del servidor descrita arriba.

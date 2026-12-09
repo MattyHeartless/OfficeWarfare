@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Office Warfare · personaje</title>
+<style>
+  body{margin:0;overflow:hidden;font:14px system-ui;background:#9db4cc}
+  #panel{position:fixed;left:10px;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap}
+  #ayuda{position:fixed;left:10px;bottom:10px;background:#000a;color:#fff;padding:8px 12px;border-radius:8px}
+  button{padding:7px 11px;border:0;border-radius:6px;cursor:pointer}
+  button.activo{background:#ffcc00}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="panel"></div>
+<div id="ayuda">Cargando…</div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Personaje } from "./personaje.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9db4cc);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a5f52, 1.1));
+const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+sol.position.set(3, 8, 4);
+sol.castShadow = true;
+scene.add(sol, sol.target);
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0x8b9096 }));
+piso.rotation.x = -Math.PI / 2;
+piso.receiveShadow = true;
+scene.add(piso, new THREE.GridHelper(60, 60, 0x555a60, 0x72777d));
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 200);
+camera.position.set(2.4, 1.7, 3.2);
+const orbita = new OrbitControls(camera, renderer.domElement);
+orbita.target.set(0, 0.95, 0);
+orbita.enablePan = false;
+
+const base = await Personaje.cargarBase("./");
+const guardado = JSON.parse(localStorage.getItem("owPersonaje") ?? "null");
+const godin = new Personaje(base, guardado ?? {});
+scene.add(godin.objeto);
+godin.mallas.forEach((m) => (m.castShadow = true));
+const cargador = new GLTFLoader();
+const armas = {
+  pistola: (await cargador.loadAsync("armas/OW2000.glb")).scene,
+  m4: (await cargador.loadAsync("armas/OWM4.glb")).scene,
+};
+const huesos = new THREE.SkeletonHelper(godin.objeto);
+huesos.visible = false;
+scene.add(huesos);
+
+const estado = { agachado: false, apuntando: false, mirarArriba: 0, altura: 0, vy: 0 };
+const teclas = new Set();
+const panel = document.getElementById("panel");
+const grupos = {};
+function boton(grupo, texto, accion) {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  b.onclick = () => {
+    b.blur();
+    accion();
+    if (grupo) grupos[grupo].forEach((o) => o.classList.toggle("activo", o === b));
+  };
+  panel.appendChild(b);
+  if (grupo) (grupos[grupo] ??= []).push(b);
+  return b;
+}
+function arma(tipo) {
+  godin.armar(tipo ? armas[tipo] : null, tipo);
+  estado.apuntando = !!tipo;
+  const i = [null, "pistola", "m4"].indexOf(tipo);
+  grupos.arma.forEach((b, k) => b.classList.toggle("activo", k === i));
+}
+boton("arma", "1 · Sin arma", () => arma(null)).classList.add("activo");
+boton("arma", "2 · Pistola", () => arma("pistola"));
+boton("arma", "3 · M4", () => arma("m4"));
+boton(null, "✏️ Crear personaje", () => (location.href = "crear.html"));
+boton(null, "🎲 Al azar", () => godin.vestir(Personaje.alAzar(base.catalogo)));
+const bh = boton(null, "Ver esqueleto", () => {
+  huesos.visible = !huesos.visible;
+  bh.classList.toggle("activo", huesos.visible);
+});
+document.getElementById("ayuda").innerHTML =
+  "<b>WASD</b> moverse · <b>Shift</b> correr · <b>C</b> agacharse · <b>Espacio</b> saltar · <b>Q</b> apuntar/bajar el arma · <b>R / F</b> apuntar arriba/abajo · arrastra para girar la cámara";
+
+addEventListener("keydown", (e) => {
+  teclas.add(e.code);
+  if (e.code === "Space") { e.preventDefault(); if (estado.altura === 0) estado.vy = 4.4; }
+  if (e.repeat) return;
+  if (e.code === "KeyC") estado.agachado = !estado.agachado;
+  if (e.code === "KeyQ" && godin.arma) estado.apuntando = !estado.apuntando;
+  if (e.code === "Digit1") arma(null);
+  if (e.code === "Digit2") arma("pistola");
+  if (e.code === "Digit3") arma("m4");
+});
+addEventListener("keyup", (e) => teclas.delete(e.code));
+addEventListener("blur", () => teclas.clear());
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const dir = new THREE.Vector3();
+function paso(dt) {
+  const eje = (a, b) => (teclas.has(a) ? 1 : 0) - (teclas.has(b) ? 1 : 0);
+  const adelante = eje("KeyW", "KeyS"), lado = eje("KeyD", "KeyA");
+  estado.mirarArriba = THREE.MathUtils.clamp(estado.mirarArriba + eje("KeyR", "KeyF") * dt, -0.9, 0.9);
+  const p = godin.objeto.position;
+  let velocidad = 0, atras = false;
+  if (adelante || lado) {
+    camera.getWorldDirection(dir);
+    const rumboCamara = Math.atan2(dir.x, dir.z);
+    const correr = teclas.has("ShiftLeft") && !estado.agachado;
+    velocidad = estado.agachado ? 0.9 : correr ? 3.6 : 1.3;
+    const mov = rumboCamara - Math.atan2(lado, adelante);
+    // apuntando mira a donde mira la camara; sin apuntar, a donde camina
+    const rumbo = estado.apuntando ? rumboCamara : mov;
+    atras = estado.apuntando && adelante < 0;
+    const giro = Math.atan2(Math.sin(rumbo - godin.objeto.rotation.y), Math.cos(rumbo - godin.objeto.rotation.y));
+    godin.objeto.rotation.y += giro * Math.min(1, dt * 12);
+    const dx = Math.sin(mov) * velocidad * dt, dz = Math.cos(mov) * velocidad * dt;
+    p.x += dx; p.z += dz;
+    camera.position.x += dx; camera.position.z += dz;
+  }
+  estado.vy -= 14 * dt;
+  estado.altura = Math.max(0, estado.altura + estado.vy * dt);
+  if (estado.altura === 0) estado.vy = Math.max(0, estado.vy);
+  p.y = estado.altura;
+  godin.update(dt, { velocidad, atras, agachado: estado.agachado, enSuelo: estado.altura === 0,
+                     apuntando: estado.apuntando, mirarArriba: estado.mirarArriba });
+  orbita.target.set(p.x, 0.95, p.z);
+  sol.position.set(p.x + 3, 8, p.z + 4);
+  sol.target.position.copy(p);
+  orbita.update();
+}
+
+const reloj = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  paso(Math.min(reloj.getDelta(), 0.05));
+  renderer.render(scene, camera);
+});
+window.ow = { godin, estado, teclas, paso, arma, camera, orbita, THREE,
+              render: () => renderer.render(scene, camera) };
+</script>
+</body>
+</html>

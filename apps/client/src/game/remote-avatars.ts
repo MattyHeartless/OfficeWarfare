@@ -1,47 +1,196 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
+import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
+import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import type { ArenaPlayer } from '@office/protocol';
-interface Avatar { root: TransformNode; torso: Mesh; head: Mesh; legs: Mesh[]; label: Mesh; labelMaterial: StandardMaterial; texture: DynamicTexture; text: string }
-const colors = ['#df956b', '#b5c77c', '#71aebf', '#d2af5a', '#c37c85', '#92b3a5', '#baad92', '#d8c89f'];
-/** Avatares provisionales originales; no sustituyen el rig/GLB de fase 5. */
+import { characterCatalog, characterCategories, characterPieceColor, defaultCharacterLook } from '@office/game-config/characters';
+import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
+import type { Observer } from '@babylonjs/core/Misc/observable';
+import { AvatarAnimationLayer } from './avatar-animation-layer';
+import { weaponResourceUrls } from '../assets/weapon-resources';
+import modelUrl from '../../../../assets/optimized/characters/office-worker/office-worker.glb?url';
+
+interface Avatar {
+  root: TransformNode;
+  model: InstantiatedEntries;
+  labelMaterial: StandardMaterial;
+  texture: DynamicTexture;
+  materials: PBRMaterial[];
+  text: string;
+  lower: AvatarAnimationLayer;
+  upper: AvatarAnimationLayer;
+  weapon: InstantiatedEntries;
+  weaponClip: AnimationGroup | null;
+  hammer: TransformNode;
+  weaponPose: { node: TransformNode; position: Vector3; quaternion: Quaternion | null }[];
+  spine: { node: TransformNode; rest: Quaternion }[];
+  flash: ReturnType<typeof MeshBuilder.CreateSphere>;
+  flashMaterial: StandardMaterial;
+  shots: number;
+  reloads: number;
+  flashUntil: number;
+  yaw: number;
+  pitch: number;
+  aiming: boolean;
+  crouched: boolean;
+  airborne: boolean;
+  landingUntil: number;
+}
+
+/** La apariencia y la pose se dibujan a partir del estado oficial de la sala. */
 export class RemoteAvatars {
   private avatars = new Map<string, Avatar>();
-  private materials = new Map<string, StandardMaterial>();
-  constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {}
-  private material(color: string) {
-    let mat = this.materials.get(color);
-    if (!mat) { mat = new StandardMaterial(`avatar-${color}`, this.scene); mat.diffuseColor = Color3.FromHexString(color); mat.specularColor = Color3.Black(); this.materials.set(color, mat); }
-    return mat;
+  private previousTime: number | null = null;
+  private readonly beforeAnimation: Observer<Scene>;
+  private readonly afterAnimation: Observer<Scene>;
+
+  private constructor(
+    private readonly scene: Scene, private readonly shadows: ShadowGenerator,
+    private readonly library: AssetContainer, private readonly weaponLibrary: AssetContainer,
+  ) {
+    this.beforeAnimation = scene.onBeforeAnimationsObservable.add(() => {
+      for (const avatar of this.avatars.values()) {
+        for (const { node, rest } of avatar.spine) node.rotationQuaternion?.copyFrom(rest);
+      }
+    });
+    this.afterAnimation = scene.onAfterAnimationsObservable.add(() => {
+      for (const avatar of this.avatars.values()) {
+        const angle = avatar.pitch * (avatar.aiming ? 1 : 0.4) - (avatar.crouched ? Math.PI / 15 : 0);
+        for (const item of avatar.spine) {
+          const { node, rest } = item;
+          if (!node.rotationQuaternion || !node.parent) continue;
+          rest.copyFrom(node.rotationQuaternion);
+          node.parent.computeWorldMatrix(true);
+          const parentWorld = node.parent.getWorldMatrix();
+          const inverse = Matrix.Invert(parentWorld);
+          const axis = Vector3.TransformNormal(new Vector3(Math.cos(avatar.yaw), 0, -Math.sin(avatar.yaw)), inverse).normalize();
+          const direction = parentWorld.determinant() < 0 ? -1 : 1;
+          node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * direction / 2).multiply(rest);
+          node.computeWorldMatrix(true);
+        }
+      }
+    });
   }
+
+  static async load(scene: Scene, shadows: ShadowGenerator) {
+    registerBuiltInLoaders();
+    const library = await LoadAssetContainerAsync(modelUrl, scene, {
+      pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
+    });
+    try {
+      const weaponLibrary = await LoadAssetContainerAsync(weaponResourceUrls['ow-2000'], scene, {
+        pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
+      });
+      return new RemoteAvatars(scene, shadows, library, weaponLibrary);
+    } catch (error) {
+      library.dispose();
+      throw error;
+    }
+  }
+
   private create(player: ArenaPlayer): Avatar {
     const root = new TransformNode(`avatar-${player.id}`, this.scene);
-    const box = (name: string, w: number, h: number, d: number, x: number, y: number, color: string) => {
-      const mesh = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, this.scene);
-      mesh.parent = root; mesh.position.set(x, y, 0); mesh.material = this.material(color); this.shadows.addShadowCaster(mesh); return mesh;
-    };
-    const torso = box('jacket', 0.52, 0.62, 0.3, 0, 1.07, colors[player.slot] ?? colors[0]!);
-    box('arm-left', 0.14, 0.58, 0.17, -0.33, 1.02, '#e6c9a6');
-    box('arm-right', 0.14, 0.58, 0.17, 0.33, 1.02, '#e6c9a6');
-    const tie = box('tie', 0.09, 0.4, 0.035, 0, 1.1, '#25444b'); tie.position.z = 0.17;
-    const legs = [-0.16, 0.16].map((x) => box('leg', 0.19, 0.7, 0.22, x, 0.38, '#2a414b'));
-    const head = MeshBuilder.CreateSphere('head', { diameter: 0.39, segments: 4 }, this.scene);
-    head.parent = root; head.position.y = 1.6; head.material = this.material('#e6c9a6'); this.shadows.addShadowCaster(head);
-    const hair = box('hair', 0.36, 0.15, 0.32, 0, 1.76, '#3f3933');
+    const model = this.library.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    for (const node of model.rootNodes) node.parent = root;
+    // El personaje aportado mira hacia +Z tras la conversión del cargador glTF.
+    const descendants = model.rootNodes.flatMap((node) => [node, ...node.getDescendants()]);
+    const appearance = player.appearance ?? defaultCharacterLook;
+    const materials = new Set<PBRMaterial>();
+    for (const category of characterCategories) {
+      for (const piece of characterCatalog[category]) {
+        if (!piece.nodo) continue;
+        const nodes = descendants.filter(({ name }) => name === piece.nodo);
+        if (!nodes.length) throw new Error(`Falta la pieza del personaje ${piece.id}.`);
+        for (const node of nodes) node.setEnabled(piece.id === appearance[category]);
+        const meshes = root.getChildMeshes().filter((mesh) => nodes.some((node) => mesh === node || mesh.isDescendantOf(node)));
+        for (const mesh of meshes) {
+          if (!(mesh.material instanceof PBRMaterial)) continue;
+          const material = mesh.material.clone(`${player.id}-${mesh.name}`);
+          materials.add(material);
+          if (mesh.material.name === 'tela' && category !== 'cabeza') {
+            material.albedoColor = Color3.FromHexString(characterPieceColor(appearance, category)).toLinearSpace();
+          }
+          if (mesh.material.name === 'piel') material.albedoColor = Color3.FromHexString(characterPieceColor(appearance, 'piel')).toLinearSpace();
+          if (category === 'accesorio') material.backFaceCulling = false;
+          mesh.material = material;
+          mesh.isPickable = false;
+          if (piece.id === appearance[category]) this.shadows.addShadowCaster(mesh);
+        }
+      }
+    }
+    const upperPattern = /^(Spine|Chest|Neck|Head|Shoulder|UpperArm|Elbow|LowerArm|Hand|Fingers|Thumb)/;
+    const lowerClips: AnimationGroup[] = [];
+    const upperClips: AnimationGroup[] = [];
+    for (const source of model.animationGroups) {
+      const lower = new AnimationGroup(source.name, this.scene);
+      const upper = new AnimationGroup(source.name, this.scene);
+      for (const targeted of source.targetedAnimations) {
+        const layer = upperPattern.test(targeted.target.name) ? upper : lower;
+        layer.addTargetedAnimation(targeted.animation, targeted.target);
+      }
+      lowerClips.push(lower);
+      upperClips.push(upper);
+    }
+    const grip = descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Arma').at(-1);
+    if (!grip) throw new Error('Falta el punto de agarre de la pistola.');
+    const weapon = this.weaponLibrary.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    for (const node of weapon.rootNodes) {
+      node.parent = grip;
+      // El punto de agarre ya pertenece al espacio glTF convertido del personaje.
+      if (!(node instanceof TransformNode)) throw new Error('La raíz del arma no admite transformaciones.');
+      node.rotationQuaternion = Quaternion.Identity();
+      node.scaling.setAll(1);
+    }
+    const weaponNodes = weapon.rootNodes.flatMap((node) => [node, ...node.getDescendants()])
+      .filter((node): node is TransformNode => node instanceof TransformNode);
+    const muzzle = weaponNodes.find((node) => node.name === 'Muzzle');
+    const hammer = weaponNodes.find((node) => node.name === 'Hammer');
+    if (!hammer) throw new Error('Falta el martillo de la pistola remota.');
+    if (!muzzle) throw new Error('Falta la boca de la pistola remota.');
+    const flash = MeshBuilder.CreateSphere('remote-muzzle-flash', { diameter: 0.04, segments: 4 }, this.scene);
+    flash.parent = muzzle;
+    flash.isPickable = false;
+    const flashMaterial = new StandardMaterial('remote-muzzle-flash', this.scene);
+    flashMaterial.disableLighting = true;
+    flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35);
+    flash.material = flashMaterial;
+    flash.setEnabled(false);
+    for (const node of weapon.rootNodes) {
+      for (const mesh of node.getChildMeshes()) {
+        mesh.isPickable = false;
+        this.shadows.addShadowCaster(mesh);
+      }
+    }
+    const spine = ['Spine', 'Chest'].map((name) => {
+      const node = model.skeletons[0]?.bones.find((bone) => bone.name === name)?.getTransformNode();
+      if (!node?.rotationQuaternion) throw new Error(`Falta el hueso ${name}.`);
+      return { node, rest: node.rotationQuaternion.clone() };
+    });
     const label = MeshBuilder.CreatePlane('player-name', { width: 1.5, height: 0.3 }, this.scene);
-    label.parent = root; label.position.y = 2.07; label.billboardMode = 7;
+    label.parent = root; label.position.y = 2.35; label.billboardMode = 7;
     const texture = new DynamicTexture('player-name', { width: 512, height: 128 }, this.scene, false);
-    const labelMaterial = new StandardMaterial('player-label', this.scene); labelMaterial.diffuseTexture = texture;
-    labelMaterial.emissiveColor = Color3.White(); labelMaterial.backFaceCulling = false; label.material = labelMaterial;
-    hair.metadata = { originalY: hair.position.y };
-    return { root, torso, head, legs, label, labelMaterial, texture, text: '' };
+    const labelMaterial = new StandardMaterial('player-label', this.scene);
+    labelMaterial.diffuseTexture = texture; labelMaterial.emissiveColor = Color3.White();
+    labelMaterial.backFaceCulling = false; label.material = labelMaterial;
+    return { root, model, labelMaterial, texture, materials: [...materials], text: '',
+      lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
+      weapon, hammer, weaponClip: null,
+      weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })),
+      spine, flash, flashMaterial, shots: player.combat.shots, reloads: player.combat.reloads,
+      flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
+
   update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number) {
+    const elapsed = this.previousTime === null ? 0 : Math.max(0, Math.min(0.1, nowSeconds - this.previousTime));
+    this.previousTime = nowSeconds;
     const ids = new Set(players.filter((p) => p.id !== ownId).map((p) => p.id));
     for (const [id, avatar] of this.avatars) if (!ids.has(id)) { this.destroy(avatar); this.avatars.delete(id); }
     for (const player of players) {
@@ -50,20 +199,80 @@ export class RemoteAvatars {
       if (!avatar) { avatar = this.create(player); this.avatars.set(player.id, avatar); }
       avatar.root.setEnabled(player.combat.alive);
       const p = player.state.position;
-      avatar.root.position.set(p.x, p.y, p.z); avatar.root.rotation.y = player.yaw;
-      avatar.root.scaling.y = player.state.crouched ? 0.6 : 1;
+      avatar.root.position.set(p.x, p.y, p.z);
+      avatar.root.rotation.y = player.yaw;
       const speed = Math.hypot(player.state.velocity.x, player.state.velocity.z);
-      avatar.legs.forEach((leg, index) => { leg.rotation.x = player.state.grounded ? Math.sin(nowSeconds * 10 + index * Math.PI) * Math.min(speed / 12, 0.4) : 0.2; });
-      avatar.head.rotation.x = player.pitch;
-      avatar.torso.visibility = player.connected ? 1 : 0.5;
+      if (avatar.airborne && player.state.grounded) avatar.landingUntil = nowSeconds + 0.2;
+      avatar.airborne = !player.state.grounded;
+      const name = !player.state.grounded ? (player.state.velocity.y > 3 ? 'Salto_Inicio' : 'Salto_Aire')
+        : player.state.crouched ? (speed > 0.15 ? 'Agachado_Caminar' : 'Agachado_Idle')
+        : speed > 0.15 ? (speed > 5 ? 'Correr' : 'Caminar')
+        : nowSeconds < avatar.landingUntil ? 'Salto_Caer' : 'Idle';
+      const reference = name === 'Caminar' ? 1.2 : name === 'Correr' ? 2.8 : name === 'Agachado_Caminar' ? 0.83 : 0;
+      const backward = player.state.velocity.x * Math.sin(player.yaw) + player.state.velocity.z * Math.cos(player.yaw) < -0.1;
+      const speedRatio = reference ? Math.min(3, Math.max(0.6, speed / reference)) * (backward ? -1 : 1) : 1;
+      avatar.lower.update(name, speedRatio, elapsed);
+      avatar.aiming = player.combat.state === 'Aiming' || player.combat.state === 'Firing';
+      avatar.crouched = player.state.crouched;
+      avatar.yaw = player.yaw;
+      avatar.pitch = player.pitch;
+      // La pistola se sostiene al frente también al caminar y recargar.
+      avatar.upper.update('Apuntar_Pistola', 1, elapsed);
+      let weaponAction: string | null = null;
+      if (player.combat.reloads > avatar.reloads) weaponAction = player.combat.ammo === 0 ? 'ReloadEmpty' : 'Reload';
+      if (player.combat.shots > avatar.shots) {
+        weaponAction = player.combat.ammo === 0 ? 'FireLast' : 'Fire';
+        avatar.flashUntil = nowSeconds + 0.05;
+      }
+      avatar.shots = player.combat.shots;
+      avatar.reloads = player.combat.reloads;
+      if (weaponAction) {
+        for (const group of avatar.weapon.animationGroups) group.stop();
+        for (const pose of avatar.weaponPose) {
+          pose.node.position.copyFrom(pose.position);
+          if (pose.quaternion) pose.node.rotationQuaternion?.copyFrom(pose.quaternion);
+        }
+        avatar.weaponClip = avatar.weapon.animationGroups.find((group) => group.name === weaponAction) ?? null;
+        avatar.weaponClip?.start(false);
+      }
+      avatar.flash.setEnabled(player.combat.alive && nowSeconds < avatar.flashUntil);
       const text = `${player.name}${player.connected ? '' : ' · reconectando'}`;
       if (text !== avatar.text) { avatar.texture.drawText(text, null, 82, 'bold 40px sans-serif', '#f3f3d9', '#173337', true); avatar.text = text; }
     }
   }
+
   private destroy(avatar: Avatar) {
     for (const mesh of avatar.root.getChildMeshes()) this.shadows.removeShadowCaster(mesh);
-    avatar.root.dispose(); avatar.labelMaterial.dispose(); avatar.texture.dispose();
+    avatar.lower.dispose();
+    avatar.upper.dispose();
+    avatar.weapon.dispose();
+    avatar.flashMaterial.dispose();
+    avatar.model.dispose();
+    avatar.root.dispose();
+    avatar.labelMaterial.dispose();
+    avatar.texture.dispose();
+    for (const material of avatar.materials) material.dispose();
+  }
+  snapshot() {
+    return [...this.avatars].map(([id, avatar]) => ({
+      id, clip: avatar.lower.current?.name ?? null,
+      lowerBlend: avatar.lower.snapshot(), upperClip: avatar.upper.current?.name ?? null,
+      pitch: avatar.pitch, weaponClip: avatar.weaponClip?.name ?? null,
+      weaponAttached: avatar.weapon.rootNodes[0]?.parent?.name === 'Arma',
+      hammer: avatar.hammer.getAbsolutePosition().asArray(),
+      muzzle: avatar.flash.parent instanceof TransformNode ? avatar.flash.parent.getAbsolutePosition().asArray() : null,
+      meshes: avatar.root.getChildMeshes().filter((mesh) => mesh.isEnabled()).map((mesh) => ({
+        name: mesh.name, color: mesh.material instanceof PBRMaterial ? mesh.material.albedoColor.toHexString() : null,
+      })),
+    }));
   }
   get count() { return this.avatars.size; }
-  dispose() { for (const avatar of this.avatars.values()) this.destroy(avatar); this.avatars.clear(); for (const mat of this.materials.values()) mat.dispose(); this.materials.clear(); }
+  dispose() {
+    for (const avatar of this.avatars.values()) this.destroy(avatar);
+    this.avatars.clear();
+    this.scene.onBeforeAnimationsObservable.remove(this.beforeAnimation);
+    this.scene.onAfterAnimationsObservable.remove(this.afterAnimation);
+    this.weaponLibrary.dispose();
+    this.library.dispose();
+  }
 }

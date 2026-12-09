@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Office Warfare · prop hunt</title>
+<style>
+  body{margin:0;overflow:hidden;font:14px system-ui;background:#9db4cc}
+  #barra{position:fixed;left:10px;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  #ayuda{position:fixed;left:10px;bottom:10px;right:10px;background:#000a;color:#fff;padding:8px 12px;border-radius:8px}
+  #aviso{position:fixed;left:50%;top:60%;transform:translateX(-50%);background:#000b;color:#fff;padding:6px 14px;border-radius:20px;display:none;white-space:nowrap}
+  #estado{position:fixed;right:10px;top:52px;background:#000b;color:#fff;padding:8px 12px;border-radius:8px;display:none;text-align:right}
+  #mira{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:#fffc;box-shadow:0 0 3px #000}
+  button{padding:7px 11px;border:0;border-radius:6px;cursor:pointer}
+  button.activo{background:#ffcc00}
+  #semilla{width:90px;padding:6px;border-radius:6px;border:0}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="barra"></div>
+<div id="mira"></div>
+<div id="aviso"></div>
+<div id="estado"></div>
+<div id="ayuda">Cargando…</div>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Nivel } from "../escenario/nivel.js";
+import { Personaje } from "../personaje/personaje.js";
+import { Props } from "./prophunt.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9db4cc);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a5f52, 1.1));
+const sol = new THREE.DirectionalLight(0xffffff, 0.7);
+sol.position.set(12, 30, 18);
+scene.add(sol);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 300);
+camera.rotation.order = "YXZ";
+
+const nivel = await Nivel.cargar("./", "OWNivelPH.glb", "nivelPH.json");
+scene.add(nivel.objeto);
+const props = await Props.cargar("./", nivel);
+const base = await Personaje.cargarBase("../personaje/");
+
+const sonar = (ruta, segundos) => {
+  const a = new Audio(ruta);
+  if (segundos) { a.loop = true; setTimeout(() => a.pause(), segundos * 1000); }
+  a.play().catch(() => {});
+};
+nivel.alSonar = (n, _, s) => sonar(`../escenario/sonidos/${n}.wav`, s);
+
+const pos = new THREE.Vector3(7, 0.01, 0);
+const vel = new THREE.Vector3();
+const dir = new THREE.Vector3();
+let mirada = Math.PI / 2, cabeceo = -0.08;
+let disfraz = null, giro = 0, quieto = false;
+let caza = null;                       // { bots, vida, hallados }
+const teclas = new Set();
+
+// ------------------------------------------------------------------ interfaz
+const barra = document.getElementById("barra");
+const aviso = document.getElementById("aviso");
+const marcador = document.getElementById("estado");
+const boton = (texto, accion) => {
+  const b = document.createElement("button");
+  b.textContent = texto;
+  b.onclick = () => { b.blur(); accion(); };
+  barra.appendChild(b);
+  return b;
+};
+const campo = document.createElement("input");
+campo.id = "semilla";
+campo.title = "Semilla de la partida";
+barra.append("Semilla ", campo);
+campo.onchange = () => partida(Number(campo.value) || 1);
+boton("🎲 Nueva partida", () => partida());
+const botonCaza = boton("🔫 Probar de cazador", () => (caza ? terminarCaza() : empezarCaza()));
+nivel.datos.pisos.forEach((p, i) => boton(`${p.numero}`, () => ir(i)).title = p.nombre);
+document.getElementById("ayuda").innerHTML =
+  "<b>WASD</b> moverse · arrastra o <b>flechas</b> mirar · <b>E</b> puertas y ascensor · <b>F</b> convertirte en lo que miras · " +
+  "<b>Q / R</b> girar · <b>T</b> quedarte quieto · <b>X</b> volver a ser godín · cazando: <b>clic</b> dispara";
+
+let avisoHasta = 0;
+function decir(texto, segundos = 2) { avisoTexto = texto; avisoHasta = performance.now() + segundos * 1000; }
+let avisoTexto = "";
+
+// ------------------------------------------------------------------- partida
+function ir(i) {
+  nivel.olvidar(pos);
+  pos.set(8.2, i * 3.6 + 0.01, 0);
+  vel.set(0, 0, 0);
+  mirada = Math.PI / 2;
+}
+function partida(semilla = 1 + Math.floor(Math.random() * 999999)) {
+  terminarCaza();
+  revertir();
+  props.repartir(semilla);
+  campo.value = props.semilla;
+  decir(`Partida ${props.semilla}: ${props.lista.length} objetos repartidos`);
+}
+
+// ------------------------------------------------------------------ disfraz
+function convertir() {
+  if (caza) return decir("Los cazadores no se disfrazan");
+  camera.getWorldDirection(dir);
+  const p = props.apuntado(camera.position, dir, disfraz ? 6 : 4);
+  if (!p) return decir("Apunta a un objeto cercano");
+  const d = props.disfraz(p.id);
+  const prueba = pos.clone();
+  if (nivel.choques(prueba, d.radio, d.alto).length) prueba.y += 0.02;
+  if (nivel.choques(prueba, d.radio, d.alto).length) return decir("Aquí no cabes como " + d.nombre.toLowerCase());
+  revertir();
+  disfraz = d;
+  giro = p.giro;
+  scene.add(d.objeto);
+  sonar("sonidos/transformar.wav");
+  decir(`Ahora eres: ${d.nombre} (${d.vida} de vida)`);
+}
+function revertir() {
+  if (!disfraz) return;
+  disfraz.objeto.removeFromParent();
+  disfraz = null;
+  quieto = false;
+}
+
+// ------------------------------------------------------------------- cazador
+function empezarCaza() {
+  revertir();
+  props.repartir(props.semilla);
+  // tres escondidos de prueba: objetos extra, iguales a los demas
+  const reales = props.lista.filter((i) => props.tipos[i.id].lugar !== "colgado");
+  const bots = [];
+  for (let intento = 0; bots.length < 3 && intento < 600; intento++) {
+    const modelo = reales[Math.floor(Math.random() * reales.length)];
+    const piso = Math.floor(pos.y / 3.6 + 0.2);
+    const d = props.disfraz(modelo.id);
+    const sitio = new THREE.Vector3(-13 + Math.random() * 22, piso * 3.6 + 0.02, -8.5 + Math.random() * 17);
+    const caja = d.caja(sitio, modelo.giro);
+    if (nivel.choques(sitio, Math.max(caja[3] - caja[0], caja[5] - caja[2]) / 2 + 0.1, d.alto).length) continue;
+    d.objeto.position.copy(sitio);
+    d.objeto.rotation.y = modelo.giro;
+    scene.add(d.objeto);
+    bots.push({ ...d, pies: sitio, giro: modelo.giro, vivo: true, godin: null });
+  }
+  caza = { bots, vida: 100, hallados: 0 };
+  botonCaza.classList.add("activo");
+  decir(`Hay ${bots.length} escondidos en este piso. ¡Búscalos!`, 3);
+}
+function terminarCaza() {
+  if (!caza) return;
+  for (const b of caza.bots) { b.objeto.removeFromParent(); b.godin?.objeto.removeFromParent(); }
+  caza = null;
+  botonCaza.classList.remove("activo");
+}
+function disparar() {
+  camera.getWorldDirection(dir);
+  sonar("../armas/pistola/sonidos/pistola_disparo_1.wav");
+  const muro = nivel.rayo(camera.position, dir, 60);
+  let mejor = null, min = muro;
+  for (const b of caza.bots) {
+    if (!b.vivo) continue;
+    const t = Nivel.rayoCaja(camera.position, dir, b.caja(b.pies, b.giro));
+    if (t < min) { min = t; mejor = b; }
+  }
+  const real = props.apuntado(camera.position, dir, 60);
+  if (mejor && (!real || min <= real.distancia)) {
+    mejor.vida -= 34;
+    if (mejor.vida > 0) return decir("¡Es un jugador! Sigue disparando", 1);
+    // infeccion: el descubierto se vuelve cazador
+    mejor.vivo = false;
+    mejor.objeto.removeFromParent();
+    mejor.godin = new Personaje(base, Personaje.alAzar(base.catalogo));
+    mejor.godin.objeto.position.copy(mejor.pies);
+    scene.add(mejor.godin.objeto);
+    caza.hallados++;
+    sonar("sonidos/encontrado.wav");
+    decir(caza.hallados === caza.bots.length ? "¡Encontraste a todos! Ganan los cazadores"
+      : `¡Encontrado! Ahora ${mejor.nombre.toLowerCase()} caza contigo`, 3);
+  } else if (real) {
+    caza.vida = Math.max(0, caza.vida - 5);
+    decir(caza.vida ? `Era un objeto de verdad: ${real.nombre} (-5 de vida)` : "Te quedaste sin vida por disparar a todo", 1.5);
+  }
+}
+let delator = 12;
+
+// ------------------------------------------------------------------ controles
+addEventListener("keydown", (e) => {
+  if (e.target === campo) return;
+  teclas.add(e.code);
+  if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "KeyE") {
+    camera.getWorldDirection(dir);
+    const b = nivel.botonMirado(camera.position, dir, disfraz ? 5 : 3);
+    if (b) nivel.pulsar(b); else nivel.usar(pos);
+  }
+  if (e.code === "KeyF") convertir();
+  if (e.code === "KeyX") revertir();
+  if (e.code === "KeyT" && disfraz) { quieto = !quieto; decir(quieto ? "Inmóvil: puedes mirar alrededor" : "Ya te puedes mover"); }
+  const n = /^Digit([1-6])$/.exec(e.code);
+  if (n && nivel.dentroCabina(pos)) nivel.llamar(Number(n[1]) - 1);
+});
+addEventListener("keyup", (e) => teclas.delete(e.code));
+addEventListener("blur", () => teclas.clear());
+let arrastrando = false, recorrido = 0;
+renderer.domElement.addEventListener("pointerdown", () => { arrastrando = true; recorrido = 0; });
+addEventListener("pointerup", () => {
+  if (arrastrando && recorrido < 6 && caza && caza.vida > 0) disparar();
+  arrastrando = false;
+});
+addEventListener("pointermove", (e) => {
+  if (!arrastrando) return;
+  recorrido += Math.abs(e.movementX) + Math.abs(e.movementY);
+  mirada -= e.movementX * 0.0045;
+  cabeceo = THREE.MathUtils.clamp(cabeceo - e.movementY * 0.0045, -1.3, 1.3);
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// --------------------------------------------------------------------- bucle
+function paso(dt) {
+  nivel.update(dt);
+  const eje = (a, b) => (teclas.has(a) ? 1 : 0) - (teclas.has(b) ? 1 : 0);
+  mirada += eje("ArrowLeft", "ArrowRight") * 2.2 * dt;
+  cabeceo = THREE.MathUtils.clamp(cabeceo + eje("ArrowUp", "ArrowDown") * 1.4 * dt, -1.3, 1.3);
+  giro += eje("KeyQ", "KeyR") * 2.2 * dt;
+  const adelante = quieto ? 0 : eje("KeyW", "KeyS"), lado = quieto ? 0 : eje("KeyD", "KeyA");
+  const v = disfraz ? 3 : teclas.has("ShiftLeft") ? 7 : 4;
+  const largo = Math.hypot(adelante, lado) || 1;
+  vel.x = (-Math.sin(mirada) * adelante + Math.cos(mirada) * lado) / largo * v;
+  vel.z = (-Math.cos(mirada) * adelante - Math.sin(mirada) * lado) / largo * v;
+  if (!quieto) nivel.mover(pos, vel, dt, disfraz ? { radio: disfraz.radio, alto: disfraz.alto } : {});
+  nivel.mostrarAlrededor(pos.y);
+
+  camera.rotation.set(cabeceo, mirada, 0);
+  if (disfraz) {                      // camara por detras
+    disfraz.objeto.position.copy(pos);
+    disfraz.objeto.rotation.y = giro;
+    const foco = new THREE.Vector3(pos.x, pos.y + Math.min(2.2, disfraz.alto + 0.6), pos.z);
+    const atras = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation);
+    const lejos = Math.max(0.3, Math.min(2.6, nivel.rayo(foco, atras, 3) - 0.2));
+    camera.position.copy(foco).addScaledVector(atras, lejos);
+    // sonido delator
+    if ((delator -= dt) <= 0) {
+      delator = 20;
+      sonar(`sonidos/delator_${Math.random() < 0.5 ? "grapadora" : "telefono"}.wav`);
+    }
+  } else {
+    camera.position.set(pos.x, pos.y + 1.6, pos.z);
+  }
+  caza?.bots.forEach((b) => b.godin?.update(dt));
+
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(dir);
+  let texto = performance.now() < avisoHasta ? avisoTexto : "";
+  if (!texto && !caza) {
+    const p = props.apuntado(camera.position, dir, disfraz ? 6 : 4);
+    if (p) texto = `F: convertirte en ${p.nombre.toLowerCase()}`;
+  }
+  if (!texto) {
+    const puerta = nivel.puertaCercana(pos);
+    if (puerta) texto = puerta.tipo === "corrediza" ? "E: ascensor" : "E: puerta";
+  }
+  aviso.style.display = texto ? "block" : "none";
+  aviso.textContent = texto;
+  marcador.style.display = caza ? "block" : "none";
+  if (caza) marcador.innerHTML = `Vida ${caza.vida}<br>Encontrados ${caza.hallados} / ${caza.bots.length}`;
+}
+
+partida(2026);
+const reloj = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  paso(Math.min(reloj.getDelta(), 0.05));
+  renderer.render(scene, camera);
+});
+window.ow = { nivel, props, pos, paso, partida, convertir, revertir, empezarCaza, disparar, ir,
+              mirar: (m, c = -0.08) => { mirada = m; cabeceo = c; },
+              get disfraz() { return disfraz; }, get caza() { return caza; }, camera, THREE,
+              render: () => renderer.render(scene, camera), info: renderer.info };
+</script>
+</body>
+</html>

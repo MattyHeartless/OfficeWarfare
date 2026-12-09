@@ -1,3 +1,5 @@
+import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/characters';
+import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
 import { z } from 'zod';
 import { networkConfig } from '@office/game-config';
@@ -11,8 +13,15 @@ export const inputSchema = z.strictObject({
   reload: z.boolean(), slot: z.union([z.literal(1), z.literal(2)]), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null)
 });
 export type PlayerInput = z.infer<typeof inputSchema>;
+export const characterLookSchema = z.unknown().transform((value, ctx): CharacterLook => {
+  const look = parseCharacterLook(value);
+  if (look) return look;
+  ctx.addIssue({ code: 'custom', message: 'Aspecto de personaje inválido.' });
+  return z.NEVER;
+});
 export const guestSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion),
+  appearance: characterLookSchema.default(() => structuredClone(defaultCharacterLook)),
   mapId: z.enum(mapIds).default('corporate-floor-practice'),
   name: z.string().trim().min(1).max(20).regex(/^[\p{L}\p{N} _-]+$/u)
 });
@@ -34,6 +43,7 @@ export const combatStateSchema = z.strictObject({
 });
 export type CombatState = z.infer<typeof combatStateSchema>;
 export const arenaPlayerSchema = z.strictObject({
+  appearance: characterLookSchema.optional(),
   id: z.string().min(1).max(64), name: guestSchema.shape.name,
   slot: z.number().int().min(0).max(networkConfig.maxPlayers - 1), connected: z.boolean(),
   yaw: z.number().finite(), pitch: z.number().finite(),

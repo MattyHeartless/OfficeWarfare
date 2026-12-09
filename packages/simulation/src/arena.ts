@@ -1,3 +1,5 @@
+import { defaultCharacterLook } from '@office/game-config/characters';
+import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
 import { maps } from '@office/game-config/maps';
@@ -19,14 +21,14 @@ export class ArenaSimulation {
   readonly map;
   readonly environment: MapRuntime;
   constructor(id: MapId = 'corporate-floor-practice') { this.map = maps[id]; this.environment = new MapRuntime(id); }
-  addPlayer(id: string, name: string): ArenaPlayer {
+  addPlayer(id: string, name: string, appearance: CharacterLook = defaultCharacterLook): ArenaPlayer {
     if (this.players.has(id)) throw new Error('El jugador ya pertenece a la sala.');
     const occupied = new Set([...this.players.values()].map((p) => p.slot));
     const slot = this.map.spawns.findIndex((_, index) => !occupied.has(index));
     const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.combat.alive).map(playerCollider)];
     const spawn = this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids));
     if (!spawn || this.players.size >= networkConfig.maxPlayers) throw new Error('La sala está llena.');
-    const player: ArenaPlayer = { id, name, slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
+    const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.players.set(id, player); return player;
   }
   removePlayer(id: string) { this.players.delete(id); this.environment.remove(id); }
