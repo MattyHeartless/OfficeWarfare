@@ -1,0 +1,676 @@
+{
+ "porPiso": 46,
+ "pisos": [
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 2,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 2,
+   "archivero": 2,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "banco": 6,
+   "escoba": 10,
+   "trapeador": 8,
+   "cono_mojado": 8,
+   "escalera": 4,
+   "tambo": 6,
+   "tambo_rojo": 4,
+   "rollos": 4,
+   "librero": 4
+  },
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 2,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 12,
+   "archivero": 10,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "escritorio_mampara": 10,
+   "silla_verde": 8,
+   "carpetas": 8,
+   "poste": 2,
+   "librero": 4,
+   "hojas": 6
+  },
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 10,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 2,
+   "archivero": 12,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "escritorio": 10,
+   "sello": 4,
+   "poste": 8,
+   "sofa_azul": 4,
+   "pizarron": 4,
+   "casilleros": 4
+  },
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 2,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 2,
+   "archivero": 2,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "sofa_rojo": 6,
+   "silla_roja": 10,
+   "pastel": 2,
+   "pinata": 6,
+   "bandera": 4,
+   "costal": 2,
+   "rollos": 6,
+   "escritorio": 6,
+   "carpetas": 4
+  },
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 2,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 2,
+   "archivero": 2,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "rack": 10,
+   "silla_negra": 10,
+   "escritorio": 8,
+   "monitor_caja": 8,
+   "pizza": 8,
+   "casilleros": 4,
+   "pizarron": 4
+  },
+  {
+   "caja": 3,
+   "bote": 3,
+   "planta": 3,
+   "silla_azul": 2,
+   "garrafon": 1,
+   "impresora": 1,
+   "papeles": 2,
+   "archivero": 2,
+   "caja_grande": 1,
+   "tarima": 1,
+   "maquina": 1,
+   "planta_grande": 1,
+   "sofa_negro": 6,
+   "silla_roja": 6,
+   "poste": 6,
+   "globo": 2,
+   "librero": 6,
+   "rollos": 2,
+   "mesa": 4,
+   "escritorio_volcado": 4
+  }
+ ],
+ "props": [
+  {
+   "id": "silla_azul",
+   "nombre": "Silla azul",
+   "nodo": "Prop_silla_azul",
+   "lugar": "libre",
+   "tam": [
+    0.56,
+    1.06,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "silla_roja",
+   "nombre": "Silla roja",
+   "nodo": "Prop_silla_roja",
+   "lugar": "libre",
+   "tam": [
+    0.56,
+    1.06,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "silla_verde",
+   "nombre": "Silla verde",
+   "nodo": "Prop_silla_verde",
+   "lugar": "libre",
+   "tam": [
+    0.56,
+    1.06,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "silla_negra",
+   "nombre": "Silla negra",
+   "nodo": "Prop_silla_negra",
+   "lugar": "libre",
+   "tam": [
+    0.56,
+    1.06,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escritorio",
+   "nombre": "Escritorio",
+   "nodo": "Prop_escritorio",
+   "lugar": "libre",
+   "tam": [
+    1.6,
+    1.27,
+    0.8
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escritorio_mampara",
+   "nombre": "Cubículo",
+   "nodo": "Prop_escritorio_mampara",
+   "lugar": "libre",
+   "tam": [
+    1.75,
+    1.38,
+    0.885
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escritorio_volcado",
+   "nombre": "Escritorio volcado",
+   "nodo": "Prop_escritorio_volcado",
+   "lugar": "libre",
+   "tam": [
+    1.824,
+    1.06,
+    0.726
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "mesa",
+   "nombre": "Mesa",
+   "nodo": "Prop_mesa",
+   "lugar": "libre",
+   "tam": [
+    1.6,
+    0.76,
+    0.9
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "banco",
+   "nombre": "Mesa de trabajo",
+   "nodo": "Prop_banco",
+   "lugar": "pared",
+   "tam": [
+    2.2,
+    1.22,
+    0.8
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "archivero",
+   "nombre": "Archivero",
+   "nodo": "Prop_archivero",
+   "lugar": "pared",
+   "tam": [
+    0.5,
+    1.35,
+    0.625
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "librero",
+   "nombre": "Librero",
+   "nodo": "Prop_librero",
+   "lugar": "pared",
+   "tam": [
+    1.45,
+    2.005,
+    0.4
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "casilleros",
+   "nombre": "Casilleros",
+   "nodo": "Prop_casilleros",
+   "lugar": "pared",
+   "tam": [
+    1.83,
+    1.85,
+    0.53
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "maquina",
+   "nombre": "Máquina expendedora",
+   "nodo": "Prop_maquina",
+   "lugar": "pared",
+   "tam": [
+    1.1,
+    1.95,
+    0.815
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "impresora",
+   "nombre": "Impresora",
+   "nodo": "Prop_impresora",
+   "lugar": "pared",
+   "tam": [
+    0.82,
+    1.09,
+    0.875
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "garrafon",
+   "nombre": "Garrafón",
+   "nodo": "Prop_garrafon",
+   "lugar": "pared",
+   "tam": [
+    0.4,
+    1.48,
+    0.43
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sofa_rojo",
+   "nombre": "Sillón rojo",
+   "nodo": "Prop_sofa_rojo",
+   "lugar": "pared",
+   "tam": [
+    2.0,
+    0.85,
+    0.82
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sofa_azul",
+   "nombre": "Sillón azul",
+   "nodo": "Prop_sofa_azul",
+   "lugar": "pared",
+   "tam": [
+    2.0,
+    0.85,
+    0.82
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sofa_negro",
+   "nombre": "Sillón negro",
+   "nodo": "Prop_sofa_negro",
+   "lugar": "pared",
+   "tam": [
+    2.0,
+    0.85,
+    0.82
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "planta",
+   "nombre": "Planta",
+   "nodo": "Prop_planta",
+   "lugar": "libre",
+   "tam": [
+    0.568,
+    1.26,
+    0.557
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "planta_grande",
+   "nombre": "Planta grande",
+   "nodo": "Prop_planta_grande",
+   "lugar": "libre",
+   "tam": [
+    0.767,
+    1.701,
+    0.752
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "bote",
+   "nombre": "Bote de basura",
+   "nodo": "Prop_bote",
+   "lugar": "libre",
+   "tam": [
+    0.455,
+    0.415,
+    0.446
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "caja",
+   "nombre": "Caja",
+   "nodo": "Prop_caja",
+   "lugar": "libre",
+   "tam": [
+    0.656,
+    0.527,
+    0.65
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "caja_grande",
+   "nombre": "Caja grande",
+   "nodo": "Prop_caja_grande",
+   "lugar": "libre",
+   "tam": [
+    0.909,
+    0.727,
+    0.9
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "tarima",
+   "nombre": "Tarima de cajas",
+   "nodo": "Prop_tarima",
+   "lugar": "libre",
+   "tam": [
+    1.34,
+    1.924,
+    0.94
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "hojas",
+   "nombre": "Cajas de hojas",
+   "nodo": "Prop_hojas",
+   "lugar": "libre",
+   "tam": [
+    1.83,
+    1.165,
+    0.473
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "papeles",
+   "nombre": "Torre de papeles",
+   "nodo": "Prop_papeles",
+   "lugar": "libre",
+   "tam": [
+    0.532,
+    0.985,
+    0.617
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "carpetas",
+   "nombre": "Muro de carpetas",
+   "nodo": "Prop_carpetas",
+   "lugar": "libre",
+   "tam": [
+    1.79,
+    0.87,
+    0.286
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pizarron",
+   "nombre": "Pizarrón",
+   "nodo": "Prop_pizarron",
+   "lugar": "libre",
+   "tam": [
+    1.8,
+    1.9,
+    0.6
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "rollos",
+   "nombre": "Trinchera de rollos",
+   "nodo": "Prop_rollos",
+   "lugar": "libre",
+   "tam": [
+    2.04,
+    0.724,
+    0.34
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "cono_mojado",
+   "nombre": "Piso mojado",
+   "nodo": "Prop_cono_mojado",
+   "lugar": "libre",
+   "tam": [
+    0.32,
+    0.597,
+    0.435
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escoba",
+   "nombre": "Escoba",
+   "nodo": "Prop_escoba",
+   "lugar": "libre",
+   "tam": [
+    0.38,
+    1.57,
+    0.12
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "trapeador",
+   "nombre": "Cubeta y trapeador",
+   "nodo": "Prop_trapeador",
+   "lugar": "libre",
+   "tam": [
+    0.532,
+    1.406,
+    0.34
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escalera",
+   "nombre": "Escalera de mano",
+   "nodo": "Prop_escalera",
+   "lugar": "pared",
+   "tam": [
+    0.55,
+    2.377,
+    0.498
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "tambo",
+   "nombre": "Tambo",
+   "nodo": "Prop_tambo",
+   "lugar": "libre",
+   "tam": [
+    0.72,
+    0.95,
+    0.702
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "tambo_rojo",
+   "nombre": "Tambo rojo",
+   "nodo": "Prop_tambo_rojo",
+   "lugar": "libre",
+   "tam": [
+    0.72,
+    0.95,
+    0.702
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sello",
+   "nombre": "Sello gigante",
+   "nodo": "Prop_sello",
+   "lugar": "libre",
+   "tam": [
+    1.2,
+    1.675,
+    1.2
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "poste",
+   "nombre": "Postes de fila",
+   "nodo": "Prop_poste",
+   "lugar": "libre",
+   "tam": [
+    1.42,
+    1.075,
+    0.304
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "rack",
+   "nombre": "Rack de servidor",
+   "nodo": "Prop_rack",
+   "lugar": "pared",
+   "tam": [
+    0.7,
+    2.2,
+    0.919
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "monitor_caja",
+   "nombre": "Monitor en caja",
+   "nodo": "Prop_monitor_caja",
+   "lugar": "libre",
+   "tam": [
+    0.604,
+    0.51,
+    0.247
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pizza",
+   "nombre": "Torre de pizzas",
+   "nodo": "Prop_pizza",
+   "lugar": "libre",
+   "tam": [
+    0.693,
+    0.894,
+    0.693
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pastel",
+   "nombre": "Pastel",
+   "nodo": "Prop_pastel",
+   "lugar": "libre",
+   "tam": [
+    1.08,
+    0.72,
+    0.72
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pinata",
+   "nombre": "Piñata",
+   "nodo": "Prop_pinata",
+   "lugar": "colgado",
+   "tam": [
+    1.151,
+    1.606,
+    1.151
+   ],
+   "base": 1.774
+  },
+  {
+   "id": "bandera",
+   "nombre": "Bandera blanca",
+   "nodo": "Prop_bandera",
+   "lugar": "libre",
+   "tam": [
+    0.88,
+    2.1,
+    0.38
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "costal",
+   "nombre": "Costal del jefe",
+   "nodo": "Prop_costal",
+   "lugar": "libre",
+   "tam": [
+    0.54,
+    2.4,
+    0.548
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "globo",
+   "nombre": "Globo terráqueo",
+   "nodo": "Prop_globo",
+   "lugar": "libre",
+   "tam": [
+    0.84,
+    1.67,
+    0.87
+   ],
+   "base": 0.0
+  }
+ ]
+}

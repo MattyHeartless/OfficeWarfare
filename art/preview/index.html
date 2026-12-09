@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>OW-2000 · visor</title>
+<style>
+  body{margin:0;background:#8d949c;font:14px system-ui;overflow:hidden}
+  #ui{position:fixed;left:12px;bottom:12px;display:flex;gap:8px}
+  button{padding:8px 14px;border:0;border-radius:6px;cursor:pointer}
+  #info{position:fixed;left:12px;top:12px;color:#111}
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="info">Cargando…</div>
+<div id="ui">
+  <button data-clip="Fire">Disparar</button>
+  <button data-clip="FireLast">Último disparo</button>
+  <button data-clip="Reload">Recargar</button>
+  <button data-clip="ReloadEmpty">Recargar vacía</button>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8d949c);
+scene.environment = new THREE.PMREMGenerator(renderer)
+  .fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(1, 2, 1);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 10);
+camera.position.set(0.44, 0.07, -0.02);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, -0.005, -0.02);
+controls.update();
+
+const clock = new THREE.Clock();
+let mixer, actions = {};
+new GLTFLoader().load("../art/export/OW2000.glb", (gltf) => {
+  scene.add(gltf.scene);
+  mixer = new THREE.AnimationMixer(gltf.scene);
+  for (const clip of gltf.animations) {
+    const a = mixer.clipAction(clip);
+    a.setLoop(THREE.LoopOnce);
+    a.clampWhenFinished = clip.name === "FireLast"; // la corredera queda atrás
+    actions[clip.name] = a;
+  }
+  document.getElementById("info").textContent =
+    "Clips: " + gltf.animations.map((c) => c.name).join(", ");
+  window.ow = { play, mixer, actions, scene: gltf.scene,
+                render: () => renderer.render(scene, camera) };
+});
+
+function play(name) {
+  mixer.stopAllAction();
+  actions[name].reset().play();
+}
+document.querySelectorAll("button").forEach((b) =>
+  b.addEventListener("click", () => play(b.dataset.clip)));
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => {
+  mixer?.update(clock.getDelta());
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

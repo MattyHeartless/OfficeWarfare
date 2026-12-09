@@ -1,0 +1,309 @@
+{
+ "cabeza": [
+  {
+   "id": "godin",
+   "nombre": "Godín clásico",
+   "nodo": "Cabeza_godin"
+  },
+  {
+   "id": "chino",
+   "nombre": "El Chino",
+   "nodo": "Cabeza_chino"
+  },
+  {
+   "id": "queso",
+   "nombre": "Quesso Cheddar",
+   "nodo": "Cabeza_queso"
+  },
+  {
+   "id": "galleta",
+   "nombre": "Galletón",
+   "nodo": "Cabeza_galleta"
+  },
+  {
+   "id": "payaso",
+   "nombre": "El Payaso",
+   "nodo": "Cabeza_payaso"
+  },
+  {
+   "id": "auditor",
+   "nombre": "El Auditor",
+   "nodo": "Cabeza_auditor"
+  },
+  {
+   "id": "calaca",
+   "nombre": "Calaca godín",
+   "nodo": "Cabeza_calaca"
+  },
+  {
+   "id": "chongo",
+   "nombre": "La Licenciada",
+   "nodo": "Cabeza_chongo"
+  },
+  {
+   "id": "aguacate",
+   "nombre": "Aguacate",
+   "nodo": "Cabeza_aguacate"
+  },
+  {
+   "id": "monitor",
+   "nombre": "Soporte técnico",
+   "nodo": "Cabeza_monitor"
+  },
+  {
+   "id": "mantis",
+   "nombre": "La Mantis",
+   "nodo": "Cabeza_mantis"
+  },
+  {
+   "id": "taco",
+   "nombre": "Don Taco",
+   "nodo": "Cabeza_taco"
+  },
+  {
+   "id": "concha",
+   "nombre": "La Concha",
+   "nodo": "Cabeza_concha"
+  },
+  {
+   "id": "luchador",
+   "nombre": "El Enmascarado",
+   "nodo": "Cabeza_luchador"
+  },
+  {
+   "id": "taza",
+   "nombre": "Cafecito",
+   "nodo": "Cabeza_taza"
+  },
+  {
+   "id": "cactus",
+   "nombre": "El Cactus",
+   "nodo": "Cabeza_cactus"
+  },
+  {
+   "id": "tiburon",
+   "nombre": "El de Ventas",
+   "nodo": "Cabeza_tiburon"
+  },
+  {
+   "id": "alien",
+   "nombre": "Becario nuevo",
+   "nodo": "Cabeza_alien"
+  },
+  {
+   "id": "foco",
+   "nombre": "El de las Ideas",
+   "nodo": "Cabeza_foco"
+  }
+ ],
+ "torso": [
+  {
+   "id": "camisa",
+   "nombre": "Camisa y corbata",
+   "nodo": "Torso_camisa",
+   "color": "#cfe3f5"
+  },
+  {
+   "id": "polo",
+   "nombre": "Polo",
+   "nodo": "Torso_polo",
+   "color": "#2e7d4f"
+  },
+  {
+   "id": "sudadera",
+   "nombre": "Sudadera",
+   "nodo": "Torso_sudadera",
+   "color": "#2e3338"
+  },
+  {
+   "id": "saco",
+   "nombre": "Saco de jefe",
+   "nodo": "Torso_saco",
+   "color": "#1c2233"
+  },
+  {
+   "id": "chaleco",
+   "nombre": "Chaleco",
+   "nodo": "Torso_chaleco",
+   "color": "#3f6f9f"
+  },
+  {
+   "id": "jersey",
+   "nombre": "Jersey del viernes",
+   "nodo": "Torso_jersey",
+   "color": "#b3202c"
+  },
+  {
+   "id": "guayabera",
+   "nombre": "Guayabera",
+   "nodo": "Torso_guayabera",
+   "color": "#f4f4f0"
+  },
+  {
+   "id": "hawaiana",
+   "nombre": "Hawaiana",
+   "nodo": "Torso_hawaiana",
+   "color": "#1b7fd1"
+  },
+  {
+   "id": "mandil",
+   "nombre": "Mandil",
+   "nodo": "Torso_mandil",
+   "color": "#e0b21a"
+  },
+  {
+   "id": "supergodin",
+   "nombre": "Súper Godín",
+   "nodo": "Torso_supergodin",
+   "color": "#1d4fbf"
+  }
+ ],
+ "piernas": [
+  {
+   "id": "vestir",
+   "nombre": "De vestir",
+   "nodo": "Piernas_vestir",
+   "color": "#3a3f4b"
+  },
+  {
+   "id": "mezclilla",
+   "nombre": "Mezclilla",
+   "nodo": "Piernas_mezclilla",
+   "color": "#3d5a7a"
+  },
+  {
+   "id": "shorts",
+   "nombre": "Shorts",
+   "nodo": "Piernas_shorts",
+   "color": "#8a7a55"
+  },
+  {
+   "id": "deportivo",
+   "nombre": "Pants",
+   "nodo": "Piernas_deportivo",
+   "color": "#202329"
+  },
+  {
+   "id": "falda",
+   "nombre": "Falda",
+   "nodo": "Piernas_falda",
+   "color": "#2b2b33"
+  },
+  {
+   "id": "cargo",
+   "nombre": "Cargo",
+   "nodo": "Piernas_cargo",
+   "color": "#5c6b3a"
+  },
+  {
+   "id": "pijama",
+   "nombre": "Pijama",
+   "nodo": "Piernas_pijama",
+   "color": "#6a3d9a"
+  },
+  {
+   "id": "charro",
+   "nombre": "De charro",
+   "nodo": "Piernas_charro",
+   "color": "#14161c"
+  }
+ ],
+ "zapatos": [
+  {
+   "id": "vestir",
+   "nombre": "De vestir",
+   "nodo": "Zapatos_vestir",
+   "color": "#2a1c14"
+  },
+  {
+   "id": "tenis",
+   "nombre": "Tenis",
+   "nodo": "Zapatos_tenis",
+   "color": "#c62828"
+  },
+  {
+   "id": "botas",
+   "nombre": "Botas",
+   "nodo": "Zapatos_botas",
+   "color": "#8a5a2b"
+  },
+  {
+   "id": "chanclas",
+   "nombre": "Chanclas",
+   "nodo": "Zapatos_chanclas",
+   "color": "#1b7fd1"
+  },
+  {
+   "id": "pantuflas",
+   "nombre": "Pantuflas",
+   "nodo": "Zapatos_pantuflas",
+   "color": "#f4f4f0"
+  },
+  {
+   "id": "huaraches",
+   "nombre": "Huaraches",
+   "nodo": "Zapatos_huaraches",
+   "color": "#6b4423"
+  },
+  {
+   "id": "patines",
+   "nombre": "Patines",
+   "nodo": "Zapatos_patines",
+   "color": "#e83e8c"
+  },
+  {
+   "id": "payaso",
+   "nombre": "De payaso",
+   "nodo": "Zapatos_payaso",
+   "color": "#c62828"
+  }
+ ],
+ "accesorio": [
+  {
+   "id": "ninguno",
+   "nombre": "Nada",
+   "nodo": null
+  },
+  {
+   "id": "mochila",
+   "nombre": "Mochila",
+   "nodo": "Accesorio_mochila",
+   "color": "#2e7d4f"
+  },
+  {
+   "id": "capa",
+   "nombre": "Capa",
+   "nodo": "Accesorio_capa",
+   "color": "#c62828"
+  },
+  {
+   "id": "garrafon",
+   "nombre": "Garrafón",
+   "nodo": "Accesorio_garrafon"
+  },
+  {
+   "id": "cangurera",
+   "nombre": "Cangurera",
+   "nodo": "Accesorio_cangurera",
+   "color": "#e0731a"
+  },
+  {
+   "id": "armadura",
+   "nombre": "Armadura de cartón",
+   "nodo": "Accesorio_armadura"
+  },
+  {
+   "id": "alas",
+   "nombre": "Alas de post-it",
+   "nodo": "Accesorio_alas"
+  }
+ ],
+ "pieles": [
+  "#f1c7a5",
+  "#e8b796",
+  "#d99f7c",
+  "#c68a66",
+  "#a86f4c",
+  "#7a4a30"
+ ]
+}
