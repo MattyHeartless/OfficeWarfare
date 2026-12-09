@@ -17,6 +17,9 @@ import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { AvatarAnimationLayer } from './avatar-animation-layer';
 import { weaponResourceUrls } from '../assets/weapon-resources';
+import { weaponSlots } from '@office/game-config';
+import { weaponAssets } from '@office/game-config/weapon-assets';
+import type { WeaponAssetId } from '@office/game-config/weapon-assets';
 import modelUrl from '../../../../assets/optimized/characters/office-worker/office-worker.glb?url';
 
 interface Avatar {
@@ -31,7 +34,13 @@ interface Avatar {
   upper: AvatarAnimationLayer;
   weapon: InstantiatedEntries;
   weaponClip: AnimationGroup | null;
-  hammer: TransformNode;
+  hammer: TransformNode | null;
+  vest: TransformNode[];
+  alive: boolean;
+  deathName: string;
+  deathUntil: number;
+  weaponId: WeaponAssetId;
+  grip: TransformNode;
   weaponPose: { node: TransformNode; position: Vector3; quaternion: Quaternion | null }[];
   spine: { node: TransformNode; rest: Quaternion }[];
   flash: ReturnType<typeof MeshBuilder.CreateSphere>;
@@ -56,7 +65,7 @@ export class RemoteAvatars {
 
   private constructor(
     private readonly scene: Scene, private readonly shadows: ShadowGenerator,
-    private readonly library: AssetContainer, private readonly weaponLibrary: AssetContainer,
+    private readonly library: AssetContainer, private readonly weaponLibraries: Record<WeaponAssetId, AssetContainer>,
   ) {
     this.beforeAnimation = scene.onBeforeAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
@@ -65,7 +74,7 @@ export class RemoteAvatars {
     });
     this.afterAnimation = scene.onAfterAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
-        const angle = avatar.pitch * (avatar.aiming ? 1 : 0.4) - (avatar.crouched ? Math.PI / 15 : 0);
+        const angle = avatar.alive ? avatar.pitch * (avatar.aiming ? 1 : 0.4) - (avatar.crouched ? Math.PI / 15 : 0) : 0;
         for (const item of avatar.spine) {
           const { node, rest } = item;
           if (!node.rotationQuaternion || !node.parent) continue;
@@ -87,15 +96,50 @@ export class RemoteAvatars {
     const library = await LoadAssetContainerAsync(modelUrl, scene, {
       pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
     });
+    const libraries: Partial<Record<WeaponAssetId, AssetContainer>> = {};
     try {
-      const weaponLibrary = await LoadAssetContainerAsync(weaponResourceUrls['ow-2000'], scene, {
-        pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
-      });
-      return new RemoteAvatars(scene, shadows, library, weaponLibrary);
+      for (const id of weaponSlots) {
+        libraries[id] = await LoadAssetContainerAsync(weaponResourceUrls[id], scene, {
+          pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
+        });
+      }
+      return new RemoteAvatars(scene, shadows, library, libraries as Record<WeaponAssetId, AssetContainer>);
     } catch (error) {
+      for (const container of Object.values(libraries)) container.dispose();
       library.dispose();
       throw error;
     }
+  }
+
+  private buildWeapon(grip: TransformNode, id: WeaponAssetId) {
+    const weapon = this.weaponLibraries[id].instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    for (const node of weapon.rootNodes) {
+      node.parent = grip;
+      // El punto de agarre ya pertenece al espacio glTF convertido del personaje.
+      if (!(node instanceof TransformNode)) throw new Error('La raíz del arma no admite transformaciones.');
+      node.rotationQuaternion = Quaternion.Identity();
+      node.scaling.setAll(1);
+    }
+    const weaponNodes = weapon.rootNodes.flatMap((node) => [node, ...node.getDescendants()])
+      .filter((node): node is TransformNode => node instanceof TransformNode);
+    const muzzle = weaponNodes.find((node) => node.name === weaponAssets[id].sockets.muzzle);
+    const hammer = weaponNodes.find((node) => node.name === 'Hammer') ?? null;
+    if (!muzzle) throw new Error(`Falta la boca del arma remota ${id}.`);
+    const flash = MeshBuilder.CreateSphere('remote-muzzle-flash', { diameter: 0.04, segments: 4 }, this.scene);
+    flash.parent = muzzle;
+    flash.isPickable = false;
+    const flashMaterial = new StandardMaterial('remote-muzzle-flash', this.scene);
+    flashMaterial.disableLighting = true;
+    flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35);
+    flash.material = flashMaterial;
+    flash.setEnabled(false);
+    for (const node of weapon.rootNodes) {
+      for (const mesh of node.getChildMeshes()) {
+        mesh.isPickable = false;
+        this.shadows.addShadowCaster(mesh);
+      }
+    }
+    return { weapon, hammer, weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })), flash, flashMaterial, weaponId: id, grip };
   }
 
   private create(player: ArenaPlayer): Avatar {
@@ -120,34 +164,7 @@ export class RemoteAvatars {
     }
     const grip = descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Arma').at(-1);
     if (!grip) throw new Error('Falta el punto de agarre de la pistola.');
-    const weapon = this.weaponLibrary.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
-    for (const node of weapon.rootNodes) {
-      node.parent = grip;
-      // El punto de agarre ya pertenece al espacio glTF convertido del personaje.
-      if (!(node instanceof TransformNode)) throw new Error('La raíz del arma no admite transformaciones.');
-      node.rotationQuaternion = Quaternion.Identity();
-      node.scaling.setAll(1);
-    }
-    const weaponNodes = weapon.rootNodes.flatMap((node) => [node, ...node.getDescendants()])
-      .filter((node): node is TransformNode => node instanceof TransformNode);
-    const muzzle = weaponNodes.find((node) => node.name === 'Muzzle');
-    const hammer = weaponNodes.find((node) => node.name === 'Hammer');
-    if (!hammer) throw new Error('Falta el martillo de la pistola remota.');
-    if (!muzzle) throw new Error('Falta la boca de la pistola remota.');
-    const flash = MeshBuilder.CreateSphere('remote-muzzle-flash', { diameter: 0.04, segments: 4 }, this.scene);
-    flash.parent = muzzle;
-    flash.isPickable = false;
-    const flashMaterial = new StandardMaterial('remote-muzzle-flash', this.scene);
-    flashMaterial.disableLighting = true;
-    flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35);
-    flash.material = flashMaterial;
-    flash.setEnabled(false);
-    for (const node of weapon.rootNodes) {
-      for (const mesh of node.getChildMeshes()) {
-        mesh.isPickable = false;
-        this.shadows.addShadowCaster(mesh);
-      }
-    }
+    const held = this.buildWeapon(grip, player.combat.weapon);
     const spine = ['Spine', 'Chest'].map((name) => {
       const node = model.skeletons[0]?.bones.find((bone) => bone.name === name)?.getTransformNode();
       if (!node?.rotationQuaternion) throw new Error(`Falta el hueso ${name}.`);
@@ -161,10 +178,9 @@ export class RemoteAvatars {
     labelMaterial.backFaceCulling = false; label.material = labelMaterial;
     return { root, label, model, labelMaterial, texture, materials, text: '',
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
-      weapon, hammer, weaponClip: null,
-      weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })),
-      spine, flash, flashMaterial, shots: player.combat.shots, reloads: player.combat.reloads,
-      flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
+      ...held, weaponClip: null,
+      spine, shots: player.combat.shots, reloads: player.combat.reloads,
+      vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
 
   update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number) {
@@ -176,10 +192,19 @@ export class RemoteAvatars {
       if (player.id === ownId) continue;
       let avatar = this.avatars.get(player.id);
       if (!avatar) { avatar = this.create(player); this.avatars.set(player.id, avatar); }
-      avatar.root.setEnabled(player.combat.alive && !player.disguise);
+      // Al morir se elige al azar una de las 3 caídas y el cuerpo se queda tirado unos segundos.
+      if (avatar.alive && !player.combat.alive) { avatar.deathName = `Muerte_${1 + Math.floor(Math.random() * 3)}`; avatar.deathUntil = nowSeconds + 6; }
+      avatar.alive = player.combat.alive;
+      // Con armadura se les ve el chaleco puesto.
+      for (const node of avatar.vest) node.setEnabled(player.combat.armor > 0);
+      avatar.root.setEnabled((player.combat.alive || nowSeconds < avatar.deathUntil) && !player.disguise);
       // Un escondido no lleva nombre ni arma: delatarían dónde está.
       const hiding = player.role === 'hidden';
       avatar.label.setEnabled(!hiding);
+      if (player.combat.weapon !== avatar.weaponId) {
+        avatar.weapon.dispose(); avatar.flash.dispose(); avatar.flashMaterial.dispose();
+        Object.assign(avatar, this.buildWeapon(avatar.grip, player.combat.weapon)); avatar.weaponClip = null;
+      }
       for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding);
       const p = player.state.position;
       avatar.root.position.set(p.x, p.y, p.z);
@@ -194,6 +219,10 @@ export class RemoteAvatars {
       const reference = name === 'Caminar' ? 1.2 : name === 'Correr' ? 2.8 : name === 'Agachado_Caminar' ? 0.83 : 0;
       const backward = player.state.velocity.x * Math.sin(player.yaw) + player.state.velocity.z * Math.cos(player.yaw) < -0.1;
       const speedRatio = reference ? Math.min(3, Math.max(0.6, speed / reference)) * (backward ? -1 : 1) : 1;
+      if (!avatar.alive) {
+        avatar.lower.update(avatar.deathName, 1, elapsed, false); avatar.upper.update(avatar.deathName, 1, elapsed, false);
+        avatar.flash.setEnabled(false); continue;
+      }
       avatar.lower.update(name, speedRatio, elapsed);
       avatar.aiming = player.combat.state === 'Aiming' || player.combat.state === 'Firing';
       avatar.crouched = player.state.crouched;
@@ -242,7 +271,7 @@ export class RemoteAvatars {
       lowerBlend: avatar.lower.snapshot(), upperClip: avatar.upper.current?.name ?? null,
       pitch: avatar.pitch, weaponClip: avatar.weaponClip?.name ?? null,
       weaponAttached: avatar.weapon.rootNodes[0]?.parent?.name === 'Arma',
-      hammer: avatar.hammer.getAbsolutePosition().asArray(),
+      hammer: avatar.hammer?.getAbsolutePosition().asArray() ?? null, weapon: avatar.weaponId,
       muzzle: avatar.flash.parent instanceof TransformNode ? avatar.flash.parent.getAbsolutePosition().asArray() : null,
       meshes: avatar.root.getChildMeshes().filter((mesh) => mesh.isEnabled()).map((mesh) => ({
         name: mesh.name, color: mesh.material instanceof PBRMaterial ? mesh.material.albedoColor.toHexString() : null,
@@ -255,7 +284,7 @@ export class RemoteAvatars {
     this.avatars.clear();
     this.scene.onBeforeAnimationsObservable.remove(this.beforeAnimation);
     this.scene.onAfterAnimationsObservable.remove(this.afterAnimation);
-    this.weaponLibrary.dispose();
+    for (const container of Object.values(this.weaponLibraries)) container.dispose();
     this.library.dispose();
   }
 }

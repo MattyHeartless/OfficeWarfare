@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "ow-engrapadora",
+  "name": "OW-ENGRAPADORA",
+  "category": "sidearm",
+  "version": 1,
+  "model": "ow-engrapadora.glb",
+  "source": "art/scripts/stapler_build.py",
+  "editableBlend": "art/blender/OWStapler.blend",
+  "units": "meters",
+  "authoredOrientation": {
+    "up": "+Y",
+    "forward": "-Z"
+  },
+  "pivot": "Punto de apoyo de la mano",
+  "triangles": 9260,
+  "meshes": 3,
+  "materials": [
+    "M_Chrome",
+    "M_Navy",
+    "M_Steel",
+    "M_Dark",
+    "M_Staple"
+  ],
+  "textures": "Sin texturas: materiales de color",
+  "sockets": {
+    "muzzle": "Muzzle",
+    "eject": "EjectPort"
+  },
+  "animations": {
+    "fire": "Fire",
+    "fireLast": "FireLast",
+    "reload": "Reload",
+    "reloadEmpty": "ReloadEmpty",
+    "equip": "Equip"
+  },
+  "lods": [],
+  "colliders": "No se utiliza la geometría del recurso para colisión física o resultados de combate.",
+  "importProcessing": "Copia byte a byte del GLB exportado de Blender, sin diezmar ni recomprimir.",
+  "sha256": "ebd033785983031bf64bb58a52c4ec233b2143c554431cd7326abef3d561a207",
+  "provenance": "assets/LICENSES.json#ow-engrapadora",
+  "audio": {
+    "fire.wav": "assets/optimized/weapons/ow-engrapadora/fire.wav",
+    "reload.wav": "assets/optimized/weapons/ow-engrapadora/reload.wav"
+  }
+}

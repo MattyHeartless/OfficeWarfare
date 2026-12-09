@@ -19,7 +19,7 @@ describe('Taza granada', () => {
     const { world, a } = duel(30);
     throwMug(world);
     expect(world.grenades.list).toHaveLength(0);
-    expect(a.combat.grenadeReadyTick).toBeGreaterThan(world.tick + grenadeConfig.cooldownSeconds * hz - 2);
+    expect(a.combat.mugs).toBe(0); // se gastó la única taza del inicio
     run(world, 0.5);
     const mug = world.grenades.list[0]!; expect(mug.exploded).toBe(false); expect(mug.owner).toBe('a');
     run(world, grenadeConfig.fuseSeconds + 0.2);

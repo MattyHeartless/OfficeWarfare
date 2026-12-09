@@ -9,6 +9,8 @@ import type { CharacterLook } from '@office/game-config/characters';
 export function dressCharacter(root: TransformNode, look: CharacterLook, key: string, onWorn?: (mesh: AbstractMesh) => void): PBRMaterial[] {
   const descendants = root.getDescendants();
   const materials = new Set<PBRMaterial>();
+  // El equipo suelto (chaleco antibalas) no es una pieza del catálogo: se muestra solo cuando el juego lo pida.
+  for (const node of descendants) if (node.name.startsWith('Equipo_')) (node as TransformNode).setEnabled(false);
   for (const category of characterCategories) {
     for (const piece of characterCatalog[category]) {
       if (!piece.nodo) continue;

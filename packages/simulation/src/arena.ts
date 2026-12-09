@@ -14,8 +14,9 @@ import { bodyHeight, movePlayer } from './hunt-rules';
 import { PropHunt } from './prop-hunt';
 import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
-import { createCombatState, stepCombat } from './combat';
+import { createCombatState, stepCombat, regenerate } from './combat';
 import { GrenadeSystem } from './grenade';
+import { PickupSystem, pickupSpots } from './pickups';
 import { defaultFfaSettings, ffaConfig } from '@office/game-config/ffa';
 import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
 import type { Vec3 } from '@office/shared';
@@ -34,11 +35,13 @@ export class ArenaSimulation {
   readonly hunt: PropHunt | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
+  readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem;
   private readonly spawnSelector: SpawnSelector;
   private readonly lastSpawns = new Map<string, Vec3>();
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.spawnSelector = new SpawnSelector(seed);
-    this.map = maps[id]; this.environment = new MapRuntime(id);
+    this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed);
+    this.map = maps[id]; this.environment = new MapRuntime(id); this.resetVests();
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
     if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby, (tick, players) => this.placePlayers(players, tick)); this.environment.seed = this.hunt.state.seed; }
     if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: id === 'corporate-floor-practice' ? id : 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
@@ -53,8 +56,13 @@ export class ArenaSimulation {
     if (!ffa || this.lobby?.phase !== 'loading' || this.map.id !== mapId || ffa.revision !== revision || !this.players.get(id)?.connected) return;
     if (!ffa.loaded.includes(id)) ffa.loaded.push(id);
   }
+  /** En Prop Hunt no hay chalecos. */
+  private resetVests() {
+    const none = !!this.hunt || this.map.id === 'office-tower-props';
+    for (const system of [this.vests, this.mugs, this.medkits]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isTower(this.map.id)));
+  }
   private resetPlayers() {
-    this.environment = new MapRuntime(this.map.id); this.grenades.clear();
+    this.environment = new MapRuntime(this.map.id); this.grenades.clear(); this.resetVests();
     for (const p of this.players.values()) {
       p.combat = createCombatState(this.tick); p.points = 0;
       p.state = createMovementState(this.map.spawns[p.slot % this.map.spawns.length]!);
@@ -226,11 +234,14 @@ export class ArenaSimulation {
     }
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!this.hunt) regenerate(player, this.tick);
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
       if (this.ffaLimit()) return;
     }
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+    for (const system of [this.vests, this.mugs, this.medkits]) system.step([...this.players.values()], this.tick);
+    for (const player of this.players.values()) this.grenades.recharge(player, this.tick);
     this.ffaLimit();
   }
   snapshot(): ArenaPlayer[] { return structuredClone([...this.players.values()]); }

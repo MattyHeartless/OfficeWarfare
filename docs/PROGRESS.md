@@ -417,3 +417,25 @@ Disparo de la OW-2000 (0.6 s) y del OW-M4 (0.5 s), generados con IA, pasados a m
 
 Recarga de la OW-2000 (1.8 s) y del OW-M4 (2.4 s), grabadas como recarga con el arma vacía (terminan con el golpe del carro o del cerrojo). Se usan para las dos recargas, la normal y la vacía; si falta el archivo se vuelve al tono provisional. Verificado en navegador que el sonido arranca al recargar con cada arma; no se midió el tiempo exacto porque el panel iba a 2 cuadros por segundo.
 
+
+- Armas de oficina (engrapadora, rayo, impresora) integradas: protocolo 13, 5 slots, proyectiles y marcas por arma, mancha de café de la taza, avatares remotos con su arma. Sin probar aún en partida con dos jugadores.
+
+## Relevo (9 dic 2026, protocolo 15)
+
+Hecho:
+- Música y sonidos del menú; armas OW-ENGRAPADORA, OW-RAYO y OW-IMPRESORA (teclas 3-5).
+- Lobby 3D con HUD; aviso "Haz clic para jugar" en vez del menú de inicio de partida.
+- Piezas nuevas de personaje, 3 caídas al azar y cámara que cae al morir.
+- Chaleco (50 de armadura), curación sola tras 8 s sin daño y pantalla verde al curarse.
+- Tazas: inventario de 4, +1 cada 20 s, 120 de daño pegado, radio 5 m, explosión más grande.
+- Recogibles en el piso: chaleco, taza y botiquín (`pickupConfig`, `packages/simulation/src/pickups.ts`).
+
+Sin probar jugando:
+- Caída de cámara, curación y pantalla verde, explosión nueva.
+- Muertes y chaleco vistos en otro jugador; todo en una partida real de 2 o más.
+- Los e2e no se corrieron (tsc y 178 tests unitarios sí pasan).
+
+Pendiente:
+- Tamaño de las armas en tercera persona y balance de daño.
+- Los recogibles usan los puntos de aparición de jugadores; conviene darles posiciones propias.
+- Cómo correr sin pnpm: `tsx src/main.ts` en `apps/game-server` y `vite` en `apps/client`, con los binarios de `node_modules/.bin`.

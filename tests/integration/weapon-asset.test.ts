@@ -27,3 +27,18 @@ it('importa el GLB real y conserva geometría, clips y puntos de efectos', async
     container.dispose();
   } finally { scene.dispose(); engine.dispose(); }
 });
+
+for (const id of ['ow-engrapadora', 'ow-rayo', 'ow-impresora'] as const) it(`el GLB de ${id} trae todos sus clips y puntos de efectos`, async () => {
+  registerBuiltInLoaders(); const engine = new NullEngine(); const scene = new Scene(engine);
+  try {
+    const bytes = await readFile(`assets/optimized/weapons/${id}/${id}.glb`);
+    const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, { pluginExtension: '.glb', pluginOptions: { gltf: { skipMaterials: true, animationStartMode: 0 } } });
+    expect(container.meshes.some((mesh) => mesh.getTotalVertices() > 0)).toBe(true);
+    const clips = container.animationGroups.map((clip) => clip.name);
+    for (const name of Object.values(weaponAssets[id].animations)) expect(clips).toContain(name);
+    const nodes = [...container.meshes, ...container.transformNodes];
+    for (const socket of Object.values(weaponAssets[id].sockets)) expect(nodes.some((node) => node.name === socket)).toBe(true);
+    for (const clip of container.animationGroups) { expect(clip.targetedAnimations.length).toBeGreaterThan(0); expect(clip.to).toBeGreaterThan(clip.from); }
+    container.dispose();
+  } finally { scene.dispose(); engine.dispose(); }
+});

@@ -5,6 +5,7 @@ import { ffaMaps, ffaChoices } from '@office/game-config/ffa';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { networkConfig, weaponSlots } from '@office/game-config';
+import type { WeaponId } from '@office/game-config';
 export const inputSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), type: z.literal('input'),
   sequence: z.number().int().min(0).max(2 ** 31 - 1),
@@ -12,7 +13,7 @@ export const inputSchema = z.strictObject({
   yaw: z.number().finite().min(-Math.PI).max(Math.PI),
   pitch: z.number().finite().min(-Math.PI / 2).max(Math.PI / 2),
   jump: z.boolean(), sprint: z.boolean(), crouch: z.boolean(), fire: z.boolean(), aim: z.boolean(),
-  reload: z.boolean(), slot: z.union([z.literal(1), z.literal(2)]), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
+  reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
   transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false),
   turn: z.number().int().min(-1).max(1).default(0)
 });
@@ -35,12 +36,17 @@ export type Guest = z.infer<typeof guestSchema>;
 export interface ServerNotice { readonly type: 'notice'; readonly code: 'version-mismatch' | 'invalid-input' | 'rate-limited' | 'room-full' }
 const vectorSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
 export const movementStateSchema = z.strictObject({ position: vectorSchema, velocity: vectorSchema, grounded: z.boolean(), crouched: z.boolean(), jumpHeld: z.boolean() });
+const ammoSchema = z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() });
 export const combatStateSchema = z.strictObject({
   health: z.number().int().min(0).max(160), alive: z.boolean(),
+  // Armadura del chaleco: recibe el daño antes que la vida.
+  armor: z.number().int().min(0).max(50),
+  // Tazas granada en el inventario (máximo 4).
+  mugs: z.number().int().min(0).max(4),
   ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative(),
   weapon: z.enum(weaponSlots),
   // Munición guardada de cada arma; ammo y reserve son las de la arma en mano.
-  stash: z.strictObject({ 'ow-2000': z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() }), 'ow-m4': z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() }) }),
+  stash: z.strictObject(Object.fromEntries(weaponSlots.map((id) => [id, ammoSchema])) as Record<WeaponId, typeof ammoSchema>),
   state: z.enum(['Idle', 'Equipping', 'Firing', 'Reloading', 'Aiming', 'Sprinting', 'Empty']),
   readyTick: z.number().int().nonnegative(), respawnTick: z.number().int().nonnegative(),
   protectedUntilTick: z.number().int().nonnegative(), fireHeld: z.boolean(),
@@ -125,7 +131,7 @@ export type GrenadeState = z.infer<typeof grenadeSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;

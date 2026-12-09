@@ -29,5 +29,6 @@
 | MAP-02 | Puertas con caja cerrada durante apertura; hojas abiertas sin collider fino | Aproximación del paquete, sin física de hoja giratoria | Refinar si afecta al combate; no aceptar pose del cliente |
 | MAP-03 | Ascensor conserva X/Z del pasajero; datos originales incluyen losas en el hueco | No se camina/salta durante viaje; transporte oficial evita losas intermedias | Ver ADR-006; refinar antes de movilidad avanzada |
 | MAP-04 | Marcas de objetos del JSON conservadas solo como fuente | Sin recogida de munición/arsenal o editor ficticio | Implementar con sus sistemas, sin controles vacíos |
+| AUD-01 | La música del menú es el tema de *The Office*, sin licencia de uso | Aceptable solo para uso interno entre compañeros | Antes de publicar el juego, quitarla o cambiarla por una pista propia o con licencia (`assets/optimized/audio/home-theme.mp3`) |
 
 Reconexión, salas, avatares provisionales, OW-2000 GLB, combate, salud, recarga y reapariciones funcionan. Faltan rig, manos, arma remota, bots, salas privadas, modos completos y despliegue público. Las pruebas multicliente son automatizadas; la prueba humana desde otros equipos queda a cargo de la sesión LAN solicitada.

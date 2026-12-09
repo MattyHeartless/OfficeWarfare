@@ -1,0 +1,53 @@
+{
+  "id": "ow-engrapadora",
+  "bytes": 204652,
+  "sha256": "ebd033785983031bf64bb58a52c4ec233b2143c554431cd7326abef3d561a207",
+  "sourceArchive": "creación propia (Blender), ver assets/LICENSES.json#ow-engrapadora",
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "nodes": [
+    "Arm",
+    "Body",
+    "EjectPort",
+    "Muzzle",
+    "Staples",
+    "OWStapler"
+  ],
+  "meshCount": 3,
+  "triangles": 9260,
+  "materials": [
+    "M_Chrome",
+    "M_Navy",
+    "M_Steel",
+    "M_Dark",
+    "M_Staple"
+  ],
+  "images": [],
+  "extensionsUsed": [],
+  "animations": [
+    {
+      "name": "Fire",
+      "durationSeconds": 0.18333333333333332,
+      "channels": 6
+    },
+    {
+      "name": "FireLast",
+      "durationSeconds": 0.18333333333333332,
+      "channels": 6
+    },
+    {
+      "name": "Reload",
+      "durationSeconds": 1.1666666666666667,
+      "channels": 6
+    },
+    {
+      "name": "ReloadEmpty",
+      "durationSeconds": 1.3,
+      "channels": 6
+    },
+    {
+      "name": "Equip",
+      "durationSeconds": 0.43333333333333335,
+      "channels": 6
+    }
+  ]
+}

@@ -31,7 +31,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
     if (!surface) return;
     let disposed = false;
     void import('../game/lobby-preview').then(async ({ createLobbyPreview }) => {
-      const view = await createLobbyPreview(surface);
+      const view = await createLobbyPreview(surface, undefined, false, true);
       if (disposed) { view.dispose(); return; }
       preview.current = view; setLoaded(true);
     }).catch((error: unknown) => { console.error('No se pudo mostrar a los personajes.', error); if (!disposed) setFailed(true); });
@@ -41,7 +41,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const members = network.players;
   const looks = JSON.stringify(members.map((p) => [p.id, p.appearance]));
   useEffect(() => {
-    if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })));
+    if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })), network.sessionId);
   }, [loaded, looks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lobby = network.lobby!;

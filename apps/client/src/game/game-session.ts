@@ -1,4 +1,6 @@
-import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell } from '@office/simulation';
+import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell, pickupSpots } from '@office/simulation';
+import { createPickupEffects } from './pickup-effects';
+import type { PickupKind } from '@office/game-config';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
@@ -6,7 +8,7 @@ import { isTower } from '@office/game-config/maps';
 import type { HuntSettings } from '@office/game-config/prop-hunt';
 import type { FfaSettings } from '@office/game-config/ffa';
 import type { MovementState } from '@office/simulation';
-import { defaultViewSettings, fpsConfig } from '@office/game-config';
+import { defaultViewSettings, fpsConfig, grenadeConfig } from '@office/game-config';
 import type { ViewSettings, WeaponId } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -76,7 +78,14 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const earPosition = () => ({ x: current.position.x, y: current.position.y + 1.6, z: current.position.z });
     const worldSolids = () => network.active ? network.solids() : local.environment.solids(local.tick);
     const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
-    const grenadeEffects = await createGrenadeEffects(world.scene, emitSound);
+    let deathStart: number | null = null; const deathRoll = (Math.random() < 0.5 ? -1 : 1) * 1.1;
+    const pickupEffects = await createPickupEffects(world.scene);
+    let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [] };
+    const grenadeEffects = await createGrenadeEffects(world.scene, (name, source) => {
+      emitSound(name, source);
+      // La taza al explotar deja una mancha de café en el piso.
+      if (name === 'explode') bulletEffects.splat('coffee', { x: source.x, y: source.y - grenadeConfig.radius + 0.01, z: source.z }, { x: 0, y: 1, z: 0 }, 1.8, performance.now());
+    });
     const emitNearest = (name: string, sources: { x: number; y: number; z: number }[]) => {
       const ear = earPosition(); let best = sources[0]; let bestD = Infinity;
       for (const s of sources) { const d = Math.hypot(s.x - ear.x, s.y - ear.y, s.z - ear.z); if (d < bestD) { bestD = d; best = s; } }
@@ -163,11 +172,24 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const riding = mapNow.lift.riders.includes(own.id);
       const rideY = (s: MovementState): MovementState => riding ? { ...s, position: { ...s.position, y: liftY } } : s;
       grenadeEffects.update(network.active ? network.grenades : local.grenades.list, network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds));
+      // Chalecos del piso: los puntos salen del mapa; cuáles están en su lugar, del servidor (o de la simulación local).
+      const pickupMap = network.active ? network.mapId : mapId;
+      if (pickupMapKey !== pickupMap) { pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isTower(pickupMap)); }
+      pickupEffects.update('vest', pickupPositions.vest, network.active ? network.vests : local.vests.list(), now);
+      pickupEffects.update('mug', pickupPositions.mug, network.active ? network.mugs : local.mugs.list(), now);
+      pickupEffects.update('medkit', pickupPositions.medkit, network.active ? network.medkits : local.medkits.list(), now);
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
       camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
+      // Al morir, la cámara se desploma al piso y se ladea, como el cuerpo cayendo.
+      if (!own.combat.alive && !menuView) {
+        deathStart ??= now;
+        const k = Math.min(1, (now - deathStart) / 700), fall = 1 - (1 - k) ** 3, cam = camera.camera;
+        cam.position.y = cam.position.y + (current.position.y + 0.22 - cam.position.y) * fall;
+        cam.rotation.z = deathRoll * fall; cam.rotation.x = Math.max(cam.rotation.x, 0.15 * fall);
+      } else deathStart = null;
       if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
         network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);
       // La vista de fondo del menú no necesita 60 dibujos/s. La red y el paso fijo siguen activos.

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "ow-rayo",
+  "name": "OW-RAYO",
+  "category": "sidearm",
+  "version": 1,
+  "model": "ow-rayo.glb",
+  "source": "art/scripts/rayo_build.py",
+  "editableBlend": "art/blender/OWRayo.blend",
+  "units": "meters",
+  "authoredOrientation": {
+    "up": "+Y",
+    "forward": "-Z"
+  },
+  "pivot": "Punto de apoyo de la mano",
+  "triangles": 11086,
+  "meshes": 7,
+  "materials": [
+    "M_Bola",
+    "M_Amarillo",
+    "M_Negro",
+    "M_Rojo",
+    "M_Cinta",
+    "M_Regla",
+    "M_Liga",
+    "M_CD",
+    "M_CDcentro"
+  ],
+  "textures": "Sin texturas: materiales de color",
+  "sockets": {
+    "muzzle": "Muzzle",
+    "eject": "EjectPort"
+  },
+  "animations": {
+    "fire": "Fire",
+    "fireLast": "FireLast",
+    "reload": "Reload",
+    "reloadEmpty": "ReloadEmpty",
+    "equip": "Equip"
+  },
+  "lods": [],
+  "colliders": "No se utiliza la geometría del recurso para colisión física o resultados de combate.",
+  "importProcessing": "Copia byte a byte del GLB exportado de Blender, sin diezmar ni recomprimir.",
+  "sha256": "84f7242a0c85c44591b1f56f7bc7cc6c3a0852581a28d239728ce3673021520c",
+  "provenance": "assets/LICENSES.json#ow-rayo",
+  "audio": {
+    "fire.wav": "assets/optimized/weapons/ow-rayo/fire.wav",
+    "fire_2.wav": "assets/optimized/weapons/ow-rayo/fire_2.wav",
+    "fire_3.wav": "assets/optimized/weapons/ow-rayo/fire_3.wav",
+    "reload.wav": "assets/optimized/weapons/ow-rayo/reload.wav"
+  }
+}

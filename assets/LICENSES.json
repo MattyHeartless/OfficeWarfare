@@ -5,11 +5,11 @@
       "id": "ow-2000",
       "type": "weapon-model",
       "providedBy": "Persona usuaria del proyecto",
-      "provenance": "Paquete suministrado en el repositorio; la persona usuaria indica generaci\u00f3n con Blender.",
+      "provenance": "Paquete suministrado en el repositorio; la persona usuaria indica generación con Blender.",
       "sourceArchive": "assets/weapons/Heckler & Koch P2000-officewarfareAsssets.zip",
-      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversaci\u00f3n.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
       "licenseDocument": null,
-      "redistributionTerms": "No se adjunt\u00f3 un documento de licencia o condiciones de redistribuci\u00f3n.",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
       "sha256": "dfdc87c85e0fab644e17b5a01257c4f73efbc3c8e7da07c0a718ff50514bb65d"
     },
     {
@@ -43,6 +43,63 @@
       "redistributionTerms": "El paquete no adjunta condiciones de redistribución separadas.",
       "sha256": "5a0e5fcabd440991364191ad71d07c938cf27e4bcec1bfeb1f6c2a9ff99de2b7",
       "catalogSha256": "5ec1d7df746116fc7985824bd69a5fadc6b462dc61af6e5a07495d0883d3e767"
+    },
+    {
+      "id": "ow-engrapadora",
+      "type": "weapon-model-and-audio",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender con scripts del repositorio de arte (art/scripts/stapler_build.py); sonidos generados con un generador de audio por IA a partir de prompts propios, recortados y mezclados por el equipo.",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros.",
+      "sha256": "ebd033785983031bf64bb58a52c4ec233b2143c554431cd7326abef3d561a207"
+    },
+    {
+      "id": "ow-rayo",
+      "type": "weapon-model-and-audio",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender con scripts del repositorio de arte (art/scripts/rayo_build.py); sonidos generados con un generador de audio por IA a partir de prompts propios, recortados y mezclados por el equipo.",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros.",
+      "sha256": "84f7242a0c85c44591b1f56f7bc7cc6c3a0852581a28d239728ce3673021520c"
+    },
+    {
+      "id": "ow-impresora",
+      "type": "weapon-model-and-audio",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender con scripts del repositorio de arte (art/scripts/impresora_build.py); sonidos generados con un generador de audio por IA a partir de prompts propios, recortados y mezclados por el equipo.",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros.",
+      "sha256": "1ad66657b9340afcd3cc0beeda2dcde95fbef6af170169fc8ffdf3985b903f6f"
+    },
+    {
+      "id": "projectile-grapa",
+      "type": "effect-model",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender (art/scripts).",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros."
+    },
+    {
+      "id": "projectile-rayo-laser",
+      "type": "effect-model",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender (art/scripts).",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros."
+    },
+    {
+      "id": "projectile-hoja",
+      "type": "effect-model",
+      "providedBy": "Creación propia del proyecto",
+      "provenance": "Modelado en Blender (art/scripts).",
+      "projectPermission": "Uso en Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "Material propio, sin recursos de terceros."
     }
   ]
 }

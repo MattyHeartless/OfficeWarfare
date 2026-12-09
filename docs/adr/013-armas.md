@@ -48,3 +48,12 @@ Antes todos los disfraces usaban un cuerpo cuadrado de hasta 0.42 m de radio, as
 ## Sol, cielo y paisaje exterior (edificio)
 - `apps/client/src/game/outdoors.ts` dibuja lo que se ve por las ventanas del edificio (Shooter y Prop Hunt): cielo azul con sol y nubes, pasto, plaza de concreto, una calle, árboles y una ciudad lejana con neblina y lomas. Es procedural (sin archivos) y sin colisión; la cámara del edificio ve hasta 1500 m.
 - Luz de día soleado: sol cálido y más bajo (`building-sun`) y relleno azulado del cielo. El edificio proyecta sombra (fachada, losas, concreto y azotea), así que el sol solo entra por las ventanas y deja manchas de luz en el piso. Con las sombras apagadas en Opciones, el sol baja de intensidad para que el interior no se queme.
+
+## Armas de oficina: OW-ENGRAPADORA, OW-RAYO y OW-IMPRESORA (protocolo 13)
+
+- Teclas 3, 4 y 5; los slots viven en `weaponSlots` y cada arma tiene su cargador, reserva y sonidos (mono, 44.1 kHz).
+- `weaponEffects` (en `weapon-assets.ts`) describe el proyectil visible (grapa, rayo, hoja) y la marca de impacto: grapa clavada, quemadura con aro rojo que se enfría, hoja pegada 30 s. Todo es presentación; el daño sigue siendo hitscan del servidor.
+- La impresora puede atorarse (sonido `atorada.wav`); el rayo elige al azar entre 3 variantes de disparo sin repetir.
+- Los avatares remotos cargan el modelo del arma que lleva cada jugador (`combat.weapon`) y lo cambian en vivo.
+- La taza de café deja una mancha en el piso al explotar (`bullets.splat('coffee', ...)`).
+- La posición en mano (`firstPerson`) se afinó a ojo con `window.__weaponTuning` (solo en desarrollo); falta revisar el tamaño en tercera persona. El balance es provisional.

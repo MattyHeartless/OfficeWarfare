@@ -1,4 +1,4 @@
-import { combatConfig, fpsConfig, movementConfig, networkConfig, weaponSlots, weaponStats } from '@office/game-config';
+import { combatConfig, grenadeConfig, fpsConfig, movementConfig, networkConfig, regenConfig, weaponSlots, weaponStats } from '@office/game-config';
 import { rayBox, lookDirection } from './geometry';
 import { hitBox } from './hunt-rules';
 import type { PropHunt } from './prop-hunt';
@@ -8,15 +8,29 @@ import type { ArenaPlayer, CombatState, PlayerInput } from '@office/protocol';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createCombatState(tick = 0): CombatState {
   const first = weaponStats[weaponSlots[0]];
-  return { health: combatConfig.maxHealth, alive: true, ammo: first.magazineSize, weapon: first.id,
-    stash: { 'ow-2000': { ammo: weaponStats['ow-2000'].magazineSize, reserve: weaponStats['ow-2000'].reserveAmmo }, 'ow-m4': { ammo: weaponStats['ow-m4'].magazineSize, reserve: weaponStats['ow-m4'].reserveAmmo } },
+  return { health: combatConfig.maxHealth, armor: 0, mugs: 1, alive: true, ammo: first.magazineSize, weapon: first.id,
+    stash: Object.fromEntries(weaponSlots.map((id) => [id, { ammo: weaponStats[id].magazineSize, reserve: weaponStats[id].reserveAmmo }])) as CombatState['stash'],
     reserve: first.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(first.equipSeconds),
-    respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false, grenadeReadyTick: 0,
+    respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false, grenadeReadyTick: tick + ticks(grenadeConfig.cooldownSeconds),
     shots: 0, reloads: 0, eliminations: 0, deaths: 0, lastShot: null, lastElimination: null, lastDamage: null };
 }
 function beginReload(c: CombatState, tick: number) {
   const weapon = weaponStats[c.weapon];
   c.state = 'Reloading'; c.readyTick = tick + ticks(c.ammo === 0 ? weapon.reloadEmptySeconds : weapon.reloadSeconds); c.reloads++;
+}
+/** Aplica daño: primero se gasta la armadura y lo que sobra baja la vida. Devuelve el daño total absorbido (armadura + vida). */
+export function applyDamage(target: ArenaPlayer, amount: number, tick: number, origin: { x: number; y: number; z: number }) {
+  const c = target.combat, total = Math.min(amount, c.health + c.armor);
+  if (total <= 0) return 0;
+  const absorbed = Math.min(c.armor, total); c.armor -= absorbed; c.health -= total - absorbed;
+  c.lastDamage = { tick, origin: { ...origin }, amount: total };
+  return total;
+}
+/** Sin daño por 8 s la vida sube de a poco (5 por segundo). El chaleco no se recupera. */
+export function regenerate(player: ArenaPlayer, tick: number, maxHealth: number = combatConfig.maxHealth) {
+  const c = player.combat, since = c.lastDamage ? tick - c.lastDamage.tick : 0;
+  if (!c.alive || !c.lastDamage || c.health >= maxHealth || since < ticks(regenConfig.delaySeconds)) return;
+  if ((since - ticks(regenConfig.delaySeconds)) % Math.round(networkConfig.simulationHz / regenConfig.healthPerSecond) === 0) c.health = Math.min(maxHealth, c.health + 1);
 }
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
 export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
@@ -24,7 +38,7 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   if (!c.alive) return;
   // En Prop Hunt solo disparan los cazadores, y solo durante la cacería.
   if (hunt && (player.role !== 'hunter' || hunt.state.phase !== 'hunting')) { if (input) c.fireHeld = input.fire; return; }
-  // Cambio de arma (teclas 1 y 2): no se puede en plena recarga. Cada arma conserva su munición.
+  // Cambio de arma (teclas 1 a 5): no se puede en plena recarga. Cada arma conserva su munición.
   const wanted = input ? weaponSlots[input.slot - 1] : undefined;
   if (input && wanted && wanted !== c.weapon && c.state !== 'Reloading') {
     c.stash[c.weapon] = { ammo: c.ammo, reserve: c.reserve };
@@ -66,8 +80,7 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   }
   let damage = 0;
   if (target && (hunt || tick >= target.combat.protectedUntilTick)) {
-    damage = Math.min(w.damage, target.combat.health); target.combat.health -= damage;
-    if (damage > 0) target.combat.lastDamage = { tick, origin: { ...origin }, amount: damage };
+    damage = applyDamage(target, w.damage, tick, origin);
     if (target.combat.health === 0) {
       target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
       target.combat.lastElimination = { tick, byId: player.id, byName: player.name, cause: 'shot' };

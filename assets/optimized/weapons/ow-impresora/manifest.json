@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "ow-impresora",
+  "name": "OW-IMPRESORA",
+  "category": "smg",
+  "version": 1,
+  "model": "ow-impresora.glb",
+  "source": "art/scripts/impresora_build.py",
+  "editableBlend": "art/blender/OWImpresora.blend",
+  "units": "meters",
+  "authoredOrientation": {
+    "up": "+Y",
+    "forward": "-Z"
+  },
+  "pivot": "Punto de apoyo de la mano",
+  "triangles": 3236,
+  "meshes": 5,
+  "materials": [
+    "M_Cuerpo",
+    "M_Tapa",
+    "M_Negro",
+    "M_Papel",
+    "M_Empunadura",
+    "M_LedRojo",
+    "M_LedVerde",
+    "M_Boton",
+    "M_Pantalla",
+    "M_Tinta",
+    "M_Cian",
+    "M_Magenta",
+    "M_Amarillo"
+  ],
+  "textures": "Sin texturas: materiales de color",
+  "sockets": {
+    "muzzle": "Muzzle",
+    "eject": "EjectPort"
+  },
+  "animations": {
+    "fire": "Fire",
+    "fireLast": "FireLast",
+    "reload": "Reload",
+    "reloadEmpty": "ReloadEmpty",
+    "equip": "Equip"
+  },
+  "lods": [],
+  "colliders": "No se utiliza la geometría del recurso para colisión física o resultados de combate.",
+  "importProcessing": "Copia byte a byte del GLB exportado de Blender, sin diezmar ni recomprimir.",
+  "sha256": "1ad66657b9340afcd3cc0beeda2dcde95fbef6af170169fc8ffdf3985b903f6f",
+  "provenance": "assets/LICENSES.json#ow-impresora",
+  "audio": {
+    "fire.wav": "assets/optimized/weapons/ow-impresora/fire.wav",
+    "reload.wav": "assets/optimized/weapons/ow-impresora/reload.wav",
+    "atorada.wav": "assets/optimized/weapons/ow-impresora/atorada.wav"
+  }
+}

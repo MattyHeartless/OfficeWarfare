@@ -7,13 +7,13 @@ export class AvatarAnimationLayer {
 
   constructor(readonly clips: readonly AnimationGroup[]) {}
 
-  update(name: string, speed: number, elapsed: number) {
+  update(name: string, speed: number, elapsed: number, loop = true) {
     const next = this.clips.find((clip) => clip.name === name);
     if (!next) throw new Error(`Falta la animación de personaje ${name}.`);
     if (next !== this.current) {
       const initial = this.current ? 0 : 1;
       if (!this.active.has(next)) {
-        next.start(true, speed);
+        next.start(loop, speed);
         next.setWeightForAllAnimatables(initial);
         this.active.set(next, initial);
       }

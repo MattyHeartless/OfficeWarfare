@@ -1,5 +1,5 @@
 import { networkConfig, fpsConfig, movementConfig, weaponStats } from '@office/game-config';
-import { weaponAssets } from '@office/game-config/weapon-assets';
+import { weaponAssets, weaponEffects } from '@office/game-config/weapon-assets';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -13,7 +13,7 @@ import { soundBlocked } from './sound-occlusion';
 import { eliminationFeed, personalElimination } from './elimination-messages';
 import { DamageFeedback } from './damage-feedback';
 import type { DamageFeedbackState } from './damage-feedback';
-export interface CombatHUD { mug: number; weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
+export interface CombatHUD { mug: number; mugs: number; weapon: string; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
   private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
@@ -29,7 +29,7 @@ export class CombatPresentation {
   private material: StandardMaterial;
   constructor(scene: Scene, private weapon: WeaponArsenal, private publish: (hud: CombatHUD) => void, private audio: CombatAudio, private bullets: BulletEffects) {
     this.material = new StandardMaterial('virtual-impact', scene); this.material.emissiveColor = Color3.FromHexString('#d8f39b'); this.material.disableLighting = true;
-    this.impacts = Array.from({ length: 12 }, () => { const mesh = MeshBuilder.CreateSphere('virtual-impact', { diameter: 0.09, segments: 4 }, scene); mesh.material = this.material; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, until: 0 }; });
+    this.impacts = Array.from({ length: 12 }, () => { const mesh = MeshBuilder.CreateSphere('virtual-impact', { diameter: 0.09, segments: 4 }, scene); mesh.material = this.material.clone('virtual-impact'); mesh.isPickable = false; mesh.setEnabled(false); return { mesh, until: 0 }; });
   }
   unlockAudio() { return this.audio.unlock(); }
   audioSnapshot() { return this.audio.snapshot(); }
@@ -47,14 +47,16 @@ export class CombatPresentation {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
           if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000;
         }
-        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null);
+        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon);
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
-        item.mesh.position.set(p.x, p.y, p.z); item.mesh.setEnabled(true); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
+        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(true); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
         const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
         this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
+        // Última bala: la impresora se atora (suena unos instantes después; las demás armas no tienen este sonido).
+        if (c.ammo === 0) this.audio.jam(c.weapon, c.lastShot.origin, ear, listenerYaw, player.id === own.id, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
       }
-      if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(c.weapon); }
+      if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(c.weapon, c.ammo === 0); }
       else if (before && c.reloads > before.reloads) {
         // Recarga de otro jugador: se oye desde donde está, más baja si hay un muro en medio.
         const b = own.state.position, ear = { ...b, y: b.y + movementConfig.standingHeight - fpsConfig.eyeInset }, p = player.state.position, at = { x: p.x, y: p.y + 1.1, z: p.z };
@@ -70,7 +72,7 @@ export class CombatPresentation {
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);
     this.bullets.update(now, solids);
     const c = own.combat;
-    const hud: CombatHUD = { mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, health: c.health, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
+    const hud: CombatHUD = { mugs: c.mugs, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }

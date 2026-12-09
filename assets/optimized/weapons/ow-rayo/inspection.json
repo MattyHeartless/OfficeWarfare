@@ -1,0 +1,61 @@
+{
+  "id": "ow-rayo",
+  "bytes": 278372,
+  "sha256": "84f7242a0c85c44591b1f56f7bc7cc6c3a0852581a28d239728ce3673021520c",
+  "sourceArchive": "creación propia (Blender), ver assets/LICENSES.json#ow-rayo",
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "nodes": [
+    "Ball",
+    "Battery",
+    "Body",
+    "Disc1",
+    "Disc2",
+    "Disc3",
+    "EjectPort",
+    "Muzzle",
+    "Trigger",
+    "OWRayo"
+  ],
+  "meshCount": 7,
+  "triangles": 11086,
+  "materials": [
+    "M_Bola",
+    "M_Amarillo",
+    "M_Negro",
+    "M_Rojo",
+    "M_Cinta",
+    "M_Regla",
+    "M_Liga",
+    "M_CD",
+    "M_CDcentro"
+  ],
+  "images": [],
+  "extensionsUsed": [],
+  "animations": [
+    {
+      "name": "Fire",
+      "durationSeconds": 0.2,
+      "channels": 15
+    },
+    {
+      "name": "FireLast",
+      "durationSeconds": 0.2,
+      "channels": 15
+    },
+    {
+      "name": "Reload",
+      "durationSeconds": 1.3333333333333333,
+      "channels": 18
+    },
+    {
+      "name": "ReloadEmpty",
+      "durationSeconds": 1.1666666666666667,
+      "channels": 18
+    },
+    {
+      "name": "Equip",
+      "durationSeconds": 0.5,
+      "channels": 18
+    }
+  ]
+}

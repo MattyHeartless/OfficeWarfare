@@ -25,7 +25,7 @@ for (const map of ['office-tower', 'office-tower-props']) test(`dos clientes emp
     expect(Math.abs(data[0]!.state.position.y - data[1]!.state.position.y)).toBeGreaterThan(3);
     if (map === 'office-tower-props') await expect.poll(async () => (await snapshot(a))?.network.authoritative?.hunt?.phase, { timeout: 20000 }).toBe('hunting');
     for (const [i, p] of pages.entries()) {
-      await p.getByRole('button', { name: 'Entrar a la partida' }).click();
+      await p.getByRole('button', { name: 'Haz clic para jugar' }).click();
       const height = (await snapshot(p))!.state.position.y;
       await expect.poll(async () => (await snapshot(p))?.locked).toBe(true);
       await p.screenshot({ path: info.outputPath(`floor-${i}.png`) });

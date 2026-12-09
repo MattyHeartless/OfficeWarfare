@@ -1,0 +1,65 @@
+{
+  "id": "ow-impresora",
+  "bytes": 99892,
+  "sha256": "1ad66657b9340afcd3cc0beeda2dcde95fbef6af170169fc8ffdf3985b903f6f",
+  "sourceArchive": "creación propia (Blender), ver assets/LICENSES.json#ow-impresora",
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "nodes": [
+    "Body",
+    "EjectPort",
+    "Lid",
+    "Muzzle",
+    "Sheet",
+    "Toner",
+    "Trigger",
+    "OWImpresora"
+  ],
+  "meshCount": 5,
+  "triangles": 3236,
+  "materials": [
+    "M_Cuerpo",
+    "M_Tapa",
+    "M_Negro",
+    "M_Papel",
+    "M_Empunadura",
+    "M_LedRojo",
+    "M_LedVerde",
+    "M_Boton",
+    "M_Pantalla",
+    "M_Tinta",
+    "M_Cian",
+    "M_Magenta",
+    "M_Amarillo"
+  ],
+  "images": [],
+  "extensionsUsed": [
+    "KHR_materials_emissive_strength"
+  ],
+  "animations": [
+    {
+      "name": "Fire",
+      "durationSeconds": 0.2,
+      "channels": 12
+    },
+    {
+      "name": "FireLast",
+      "durationSeconds": 0.2,
+      "channels": 12
+    },
+    {
+      "name": "Reload",
+      "durationSeconds": 1.3333333333333333,
+      "channels": 12
+    },
+    {
+      "name": "ReloadEmpty",
+      "durationSeconds": 1.5333333333333334,
+      "channels": 12
+    },
+    {
+      "name": "Equip",
+      "durationSeconds": 0.5,
+      "channels": 12
+    }
+  ]
+}

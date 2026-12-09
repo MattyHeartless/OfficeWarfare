@@ -1,9 +1,9 @@
 import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-assets';
 import { weaponSlots } from '@office/game-config';
-import type { WeaponAssetId } from '@office/game-config/weapon-assets';
+import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, mugSoundUrls, mapSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
@@ -20,11 +20,23 @@ export function shotMix(source: Vec3, listener: Vec3, yaw: number, local: boolea
   return { gain: distance>=maximum ? 0 : reference/Math.max(reference,distance)*(1-(distance/maximum)**2),
     pan: horizontal<0.001 ? 0 : Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/horizontal)) };
 }
+/** Elige una variación al azar (`roll` entre 0 y 1) que no sea la anterior. */
+export function pickVariant(count: number, last: number, roll: number) {
+  if (count <= 1) return 0;
+  const pick = Math.min(count - 2, Math.floor(roll * (count - 1)));
+  return pick >= last && last >= 0 ? pick + 1 : pick;
+}
 interface Voice { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
 /** Un buffer por arma, voces acotadas y AudioContext activado mediante gesto de entrada. */
 export class CombatAudio {
   private context: AudioContext | null = null;
-  private buffers = new Map<WeaponAssetId, AudioBuffer>();
+  /** Variaciones del disparo de cada arma (una sola en la mayoría). */
+  private buffers = new Map<WeaponAssetId, AudioBuffer[]>();
+  private lastVariant = new Map<WeaponAssetId, number>();
+  private extraBytes = new Map<string, ArrayBuffer>();
+  private extraBuffers = new Map<string, AudioBuffer>();
+  private reloadElement: HTMLAudioElement | null = null;
+  private reloadTimer = 0;
   private reloadBuffers = new Map<WeaponAssetId, AudioBuffer>();
   private effectBytes = new Map<string, ArrayBuffer>();
   private effectBuffers = new Map<string, AudioBuffer>();
@@ -37,18 +49,24 @@ export class CombatAudio {
   private started = 0;
   private stolen = 0;
   private lastMix: { gain: number; pan: number } | null = null;
-  private constructor(private bytes: Map<WeaponAssetId, ArrayBuffer>, private reloadBytes: Map<WeaponAssetId, ArrayBuffer>, readonly id: WeaponAssetId) {}
+  private constructor(private bytes: Map<WeaponAssetId, ArrayBuffer[]>, private reloadBytes: Map<WeaponAssetId, ArrayBuffer>, readonly id: WeaponAssetId) {}
   static async load(id: WeaponAssetId = initialWeaponAssetId) {
-    const bytes=new Map<WeaponAssetId, ArrayBuffer>(), reloadBytes=new Map<WeaponAssetId, ArrayBuffer>();
+    const bytes=new Map<WeaponAssetId, ArrayBuffer[]>(), reloadBytes=new Map<WeaponAssetId, ArrayBuffer>();
     for(const weapon of weaponSlots){
-      const response=await fetch(weaponAudioUrls[weapon]);
-      if(!response.ok)throw new Error(`No se pudo cargar el sonido de ${weaponAssets[weapon].name}.`);
-      bytes.set(weapon,await response.arrayBuffer());
+      const variants:ArrayBuffer[]=[];
+      for(const url of weaponAudioUrls[weapon]){
+        const response=await fetch(url);
+        if(!response.ok)throw new Error(`No se pudo cargar el sonido de ${weaponAssets[weapon].name}.`);
+        variants.push(await response.arrayBuffer());
+      }
+      bytes.set(weapon,variants);
       // La recarga es opcional: si falta, se usa el tono provisional.
       const reload=await fetch(weaponReloadUrls[weapon]).catch(()=>null);
       if(reload?.ok)reloadBytes.set(weapon,await reload.arrayBuffer());
     }
     const audio=new CombatAudio(bytes,reloadBytes,id);
+    // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
+    for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
     for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
@@ -59,22 +77,26 @@ export class CombatAudio {
     await this.context.resume();
     const context=this.context;
     this.decoding??=(async()=>{
-      for(const [weapon,data] of this.bytes) this.buffers.set(weapon,await context.decodeAudioData(data.slice(0)));
+      for(const [weapon,list] of this.bytes){const decoded:AudioBuffer[]=[];for(const data of list)decoded.push(await context.decodeAudioData(data.slice(0)));this.buffers.set(weapon,decoded);}
+      for(const [name,data] of this.extraBytes) this.extraBuffers.set(name,await context.decodeAudioData(data.slice(0)));
       for(const [weapon,data] of this.reloadBytes) this.reloadBuffers.set(weapon,await context.decodeAudioData(data.slice(0)));
       for(const [name,data] of this.effectBytes) this.effectBuffers.set(name,await context.decodeAudioData(data.slice(0)));
     })();
     await this.decoding;
   }
   fire(source: Vec3, listener: Vec3, yaw: number, local: boolean, weapon: WeaponAssetId = this.id, blocked = false) {
-    const context=this.context, buffer=this.buffers.get(weapon), config=weaponAssets[weapon].audio;
-    if(this.disposed||context?.state!=='running'||!buffer)return;
+    const context=this.context, variants=this.buffers.get(weapon), config=weaponAssets[weapon].audio;
+    if(this.disposed||context?.state!=='running'||!variants?.length)return;
+    // Con varias variaciones se elige una al azar sin repetir la anterior, y el tono cambia un 3 % arriba o abajo.
+    const index=pickVariant(variants.length,this.lastVariant.get(weapon)??-1,Math.random());this.lastVariant.set(weapon,index);
+    const buffer=variants[index]!;
     const mix=shotMix(source,listener,yaw,local,config.referenceDistance,config.maxDistance);
     if(mix.gain<=0)return;
     while(this.voices.size>=config.maxVoices) {
       const oldest=this.voices.values().next().value!;oldest.source.stop();this.release(oldest);this.stolen++;
     }
     const voice:Voice={source:context.createBufferSource(),gain:context.createGain(),pan:context.createStereoPanner()};
-    voice.source.buffer=buffer;voice.gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);voice.pan.pan.value=mix.pan;
+    voice.source.buffer=buffer;if(variants.length>1)voice.source.playbackRate.value=0.97+Math.random()*0.06;voice.gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);voice.pan.pan.value=mix.pan;
     if(blocked){const filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=blockedCutoff;voice.source.connect(filter);filter.connect(voice.gain);}
     else voice.source.connect(voice.gain);
     voice.gain.connect(voice.pan);voice.pan.connect(context.destination);
@@ -84,13 +106,26 @@ export class CombatAudio {
     if(!this.voices.delete(voice))return;
     voice.source.disconnect();voice.gain.disconnect();voice.pan.disconnect();voice.source.onended=null;
   }
-  reload(weapon: WeaponAssetId = this.id) {
+  reload(weapon: WeaponAssetId = this.id, empty = false) {
     const context=this.context;if(this.disposed||context?.state!=='running')return;
-    const buffer=this.reloadBuffers.get(weapon);
+    const buffer=this.reloadBuffers.get(weapon),config: WeaponAssetDefinition['audio']=weaponAssets[weapon].audio;
+    const rate=(empty?config.reloadEmptyRate:config.reloadRate)??1;
+    if(buffer&&rate!==1){
+      // Un buffer de Web Audio cambia el tono al acelerarse: para que el sonido quepa en la animación sin sonar
+      // más agudo se usa un elemento de audio con preservesPitch.
+      this.stopReload();
+      const element=new Audio(weaponReloadUrls[weapon]);
+      element.preservesPitch=true;element.playbackRate=rate;element.volume=Math.min(1,config.reloadGain);
+      this.reloadElement=element;
+      const delay=empty?(config.reloadEmptyDelaySeconds??0):0;
+      const start=()=>{void element.play().catch(()=>undefined);};
+      if(delay>0)this.reloadTimer=window.setTimeout(start,delay*1000);else start();
+      this.reloadsStarted++;return;
+    }
     if(buffer){
       this.stopReload();
       const source=context.createBufferSource(),gain=context.createGain();
-      source.buffer=buffer;gain.gain.value=weaponAssets[weapon].audio.reloadGain;
+      source.buffer=buffer;gain.gain.value=config.reloadGain;
       source.connect(gain);gain.connect(context.destination);
       const voice={source,gain};this.reloadVoice=voice;
       source.onended=()=>{source.disconnect();gain.disconnect();if(this.reloadVoice===voice)this.reloadVoice=null;};
@@ -140,12 +175,26 @@ export class CombatAudio {
     const loop=this.loop;if(!loop)return;
     this.loop=null;try{loop.source.stop();}catch{/* ya terminó */}loop.source.disconnect();loop.filter.disconnect();loop.gain.disconnect();loop.pan.disconnect();
   }
+  /** Papel atorado tras el último disparo de la impresora: suena unos instantes después, desde donde está el arma. */
+  jam(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, local: boolean, blocked: boolean) {
+    const config: WeaponAssetDefinition['audio']=weaponAssets[weapon].audio,buffer=this.extraBuffers.get(`${weapon}:atorada`),context=this.context;
+    if(this.disposed||context?.state!=='running'||!buffer)return;
+    const mix=shotMix(source,listener,yaw,local,config.referenceDistance,config.maxDistance);
+    if(mix.gain<=0.005)return;
+    const node=context.createBufferSource(),gain=context.createGain(),pan=context.createStereoPanner();
+    node.buffer=buffer;gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);pan.pan.value=mix.pan;
+    node.connect(gain);gain.connect(pan);pan.connect(context.destination);
+    node.onended=()=>{node.disconnect();gain.disconnect();pan.disconnect();};
+    node.start(context.currentTime+(config.jamDelaySeconds??0));
+  }
   private stopReload() {
+    window.clearTimeout(this.reloadTimer);
+    if(this.reloadElement){this.reloadElement.pause();this.reloadElement.removeAttribute('src');this.reloadElement.load();this.reloadElement=null;}
     const voice=this.reloadVoice;if(!voice)return;
     this.reloadVoice=null;voice.source.onended=null;try{voice.source.stop();}catch{/* ya terminó */}voice.source.disconnect();voice.gain.disconnect();
   }
   snapshot() { return { reloadReady:this.reloadBuffers.has(this.id),reloadsStarted:this.reloadsStarted, id:this.id,state:this.context?.state??'locked',bufferReady:this.buffers.has(this.id),
-    duration:this.buffers.get(this.id)?.duration??0,shotsStarted:this.started,activeVoices:this.voices.size,stolenVoices:this.stolen,lastMix:this.lastMix }; }
+    duration:this.buffers.get(this.id)?.[0]?.duration??0,variants:this.buffers.get(this.id)?.length??0,shotsStarted:this.started,activeVoices:this.voices.size,stolenVoices:this.stolen,lastMix:this.lastMix }; }
   dispose() {
     this.disposed=true;this.stopReload();this.loopStop();for(const voice of [...this.voices]){voice.source.stop();this.release(voice);}
     if(this.context)void this.context.close().catch((error:unknown)=>console.warn('No se pudo cerrar audio.',error));

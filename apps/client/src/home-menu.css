@@ -35,6 +35,12 @@
 .office-home button:focus-visible { outline: 3px solid #fff8dc; outline-offset: 5px; }
 .desk-note { align-self: flex-end; margin: 24px 8px 0 0; padding: 12px 24px; font-size: 16px; line-height: 1.4; background: #ffde83; color: #563a24; box-shadow: 2px 5px 8px #172b4444; transform: rotate(5deg); }
 .desk-note strong { font-size: 20px; }
+.home-mute { position: absolute; top: 20px; left: 24px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; color: var(--office-ink); background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; font: 700 13px 'Trebuchet MS', sans-serif; cursor: pointer; }
+.home-mute span { font-size: 20px; line-height: 1; }
+.home-mute:hover { background: #fff6e5; }
+.home-mute:active { transform: translateY(3px); box-shadow: 0 1px 0 #715840; }
+.home-mute[aria-pressed="true"] { background: #e9c9c0; border-color: #b9786a; }
+.home-mute:focus-visible { outline: 3px solid #2c668e; outline-offset: 2px; }
 .home-location { position: absolute; right: 24px; bottom: 20px; display: flex; gap: 12px; align-items: center; max-width: 46%; padding: 12px 20px; color: #4f3b2b; background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; }
 .home-location i { color: #58806d; font-size: 12px; font-style: normal; }
 .home-location small { display: block; font-size: 10px; letter-spacing: 1.2px; margin-bottom: 4px; }

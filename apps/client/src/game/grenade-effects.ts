@@ -15,7 +15,7 @@ import { mugModelUrl } from '../assets/weapon-resources';
 type Point = { x: number; y: number; z: number };
 
 /** La taza real mide 11 cm; se agranda para que se vea al volar. */
-const mugScale = 2.5, dropPool = 96, dropsPerBlast = 28, puddlePool = 6, puddleSeconds = 4;
+const mugScale = 2.5, dropPool = 96, dropsPerBlast = 60, puddlePool = 6, puddleSeconds = 4;
 interface Visual { pivot: TransformNode; explode: AnimationGroup | null; position: Vector3; velocity: Vector3; bounces: number; exploded: boolean; spin: Vector3; id: number; free: boolean }
 interface Drop { mesh: Mesh; velocity: Vector3; life: number; landed: boolean; floorY: number }
 interface Puddle { mesh: Mesh; age: number; active: boolean }
@@ -41,6 +41,15 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
     mesh.material = coffee; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, velocity: Vector3.Zero(), life: 0, landed: false, floorY: 0 };
   });
   let dropCursor = 0;
+  // Onda de la explosión: esfera de café que crece hasta ~60 % del radio de daño y se desvanece, más un aro en el piso.
+  const blastMaterial = new StandardMaterial('virtual-blast', scene); blastMaterial.emissiveColor = new Color3(1, 0.62, 0.25); blastMaterial.disableLighting = true; blastMaterial.backFaceCulling = false;
+  const ringMaterial = new StandardMaterial('virtual-blast-ring', scene); ringMaterial.emissiveColor = new Color3(0.55, 0.32, 0.14); ringMaterial.disableLighting = true; ringMaterial.backFaceCulling = false;
+  const blasts = Array.from({ length: 6 }, (_, i) => {
+    const sphere = MeshBuilder.CreateSphere(`virtual-blast-${i}`, { diameter: 2, segments: 12 }, scene); sphere.material = blastMaterial.clone(`virtual-blast-m-${i}`); sphere.isPickable = false; sphere.setEnabled(false);
+    const ring = MeshBuilder.CreateDisc(`virtual-blast-ring-${i}`, { radius: 1, tessellation: 40 }, scene); ring.rotation.x = Math.PI / 2; ring.material = ringMaterial.clone(`virtual-blast-ring-m-${i}`); ring.isPickable = false; ring.setEnabled(false);
+    return { sphere, ring, age: 0, active: false };
+  });
+  let blastCursor = 0; const blastSeconds = 0.45, blastReach = grenadeConfig.blastRadius * 0.6;
   // Charco: mancha irregular que crece y se desvanece.
   const texture = new DynamicTexture('virtual-puddle', { width: 256, height: 256 }, scene, true);
   const context = texture.getContext() as unknown as CanvasRenderingContext2D;
@@ -64,10 +73,12 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
     v.pivot.rotation.set(0, v.pivot.rotation.y, 0); v.pivot.position.set(p.x, floorY + 0.055 * mugScale, p.z);
     if (v.explode) v.explode.start(false);
     for (let i = 0; i < dropsPerBlast; i++) {
-      const drop = drops[dropCursor++ % dropPool]!, a = rand(0, Math.PI * 2), speed = rand(2.5, 7);
+      const drop = drops[dropCursor++ % dropPool]!, a = rand(0, Math.PI * 2), speed = rand(3, 11);
       drop.mesh.position.set(p.x, floorY + 0.15, p.z); drop.mesh.scaling.setAll(rand(0.7, 1.6));
       drop.velocity.set(Math.cos(a) * speed, rand(3, 8), Math.sin(a) * speed); drop.life = 0; drop.landed = false; drop.floorY = floorY + 0.03; drop.mesh.setEnabled(true);
     }
+    const wave = blasts[blastCursor++ % blasts.length]!;
+    wave.sphere.position.set(p.x, floorY + 0.6, p.z); wave.ring.position.set(p.x, floorY + 0.03, p.z); wave.age = 0; wave.active = true; wave.sphere.setEnabled(true); wave.ring.setEnabled(true);
     const puddle = puddles[puddleCursor++ % puddlePool]!;
     puddle.mesh.position.set(p.x, floorY + 0.012, p.z); puddle.mesh.rotation.y = rand(0, Math.PI * 2); puddle.mesh.scaling.setAll(0.05);
     puddle.mesh.visibility = 1; puddle.age = 0; puddle.active = true; puddle.mesh.setEnabled(true);
@@ -110,6 +121,13 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
           else if (drop.life > 2) drop.mesh.setEnabled(false);
         } else if (drop.life > 3.2) drop.mesh.setEnabled(false);
       }
+      for (const wave of blasts) {
+        if (!wave.active) continue;
+        wave.age += dt; const k = Math.min(1, wave.age / blastSeconds), grow = 1 - (1 - k) ** 3;
+        if (k >= 1) { wave.active = false; wave.sphere.setEnabled(false); wave.ring.setEnabled(false); continue; }
+        wave.sphere.scaling.setAll(0.3 + grow * (blastReach - 0.3)); wave.sphere.visibility = 0.55 * (1 - k) ** 1.5;
+        wave.ring.scaling.setAll(0.3 + grow * (grenadeConfig.blastRadius - 0.3)); wave.ring.visibility = 0.6 * (1 - k);
+      }
       for (const puddle of puddles) {
         if (!puddle.active) continue;
         puddle.age += dt;
@@ -122,10 +140,11 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
       for (const v of visuals) { v.free = true; v.id = -1; v.pivot.setEnabled(false); v.explode?.stop(); }
       for (const d of drops) d.mesh.setEnabled(false);
       for (const p of puddles) { p.active = false; p.mesh.setEnabled(false); }
+      for (const w of blasts) { w.active = false; w.sphere.setEnabled(false); w.ring.setEnabled(false); }
     },
     stats: () => ({ thrown, exploded, flying: visuals.filter((v) => !v.free && !v.exploded).length, visible: visuals.filter((v) => !v.free).length, drops: drops.filter((d) => d.mesh.isEnabled()).length, puddles: puddles.filter((p) => p.active).length,
       first: (() => { const v = visuals.find((x) => !x.free); return v ? { position: v.position.asArray(), exploded: v.exploded } : null; })() }),
-    dispose() { container.dispose(); for (const v of visuals) v.pivot.dispose(false, true); for (const d of drops) d.mesh.dispose(); for (const p of puddles) p.mesh.dispose(); coffee.dispose(); puddleMaterial.dispose(); texture.dispose(); }
+    dispose() { container.dispose(); for (const v of visuals) v.pivot.dispose(false, true); for (const d of drops) d.mesh.dispose(); for (const p of puddles) p.mesh.dispose(); for (const w of blasts) { w.sphere.dispose(); w.ring.dispose(); } blastMaterial.dispose(); ringMaterial.dispose(); coffee.dispose(); puddleMaterial.dispose(); texture.dispose(); }
   };
 }
 export type GrenadeEffects = Awaited<ReturnType<typeof createGrenadeEffects>>;

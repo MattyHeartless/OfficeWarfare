@@ -140,6 +140,9 @@ export class NetworkManager {
   get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
   get hunt() { return this.snapshot?.hunt; }
   get grenades() { return this.snapshot?.grenades ?? []; }
+  get vests() { return this.snapshot?.vests ?? []; }
+  get mugs() { return this.snapshot?.mugs ?? []; }
+  get medkits() { return this.snapshot?.medkits ?? []; }
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
   step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {

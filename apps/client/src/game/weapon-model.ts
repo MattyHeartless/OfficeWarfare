@@ -53,6 +53,8 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     muzzleFlash.material = flashMaterial; muzzleFlash.isPickable = false; muzzleFlash.setEnabled(false);
     let flashRemaining = 0, recoil = 0;
     const basePosition = anchor.position.clone(), { reloadOffset, rotation } = definition.firstPerson;
+    // Solo en desarrollo: deja mover y escalar cada arma en mano desde la consola para afinar `firstPerson` a ojo.
+    if (import.meta.env.DEV) { const tuning = ((window as unknown as { __weaponTuning?: Record<string, unknown> }).__weaponTuning ??= {}); tuning[id] = { anchor, basePosition }; }
     let active: AnimationGroup | null = null, elapsed = 0, duration = 0, playing = false, clock = 0;
     const restore = () => {
       for (const group of clips.values()) group.stop();
@@ -71,7 +73,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     };
     const snapshot = (): WeaponModelSnapshot => ({ id, meshes: container.meshes.filter((mesh) => mesh.getTotalVertices() > 0).length,
       triangles: container.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0), texturesReady: container.textures.every((texture) => texture.isReady()), clips: [...clips.keys()], activeClip: active?.name ?? null, playing, elapsedSeconds: elapsed, durationSeconds: duration, sockets: Object.values(definition.sockets),
-      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver')!; muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
+      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver') ?? anchor; /* sin pieza trasera propia (armas de oficina): se compara con el punto de la mano */ muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
       pose: Object.fromEntries(nodes.filter((node) => ['Slide', 'Magazine'].includes(node.name)).map((node) => [node.name, node.position.asArray()])) });
     /** Posición del cañón en el espacio de la cámara del arma (x derecha, y arriba, z al frente). */
     const muzzleNode = nodes.find((node) => node.name === definition.sockets.muzzle)!;

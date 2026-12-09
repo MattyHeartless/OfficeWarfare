@@ -1,6 +1,8 @@
 import { it,expect } from 'vitest';
 import { shotMix } from '../../apps/client/src/game/combat-audio';
 import { readFileSync } from 'node:fs';
+import { weaponSlots } from '../../packages/game-config/src/index';
+import { weaponAssets } from '../../packages/game-config/src/weapon-assets';
 it('atenua disparos en tres dimensiones y los distribuye segun la vista',()=>{
   const origin={x:0,y:0,z:0};
   expect(shotMix({x:2,y:0,z:0},origin,0,true,2,40)).toEqual({gain:1,pan:0});
@@ -10,8 +12,9 @@ it('atenua disparos en tres dimensiones y los distribuye segun la vista',()=>{
   expect(shotMix({x:5,y:18,z:0},origin,0,false,2,40).gain).toBeLessThan(right.gain);
   expect(shotMix({x:0,y:40,z:0},origin,0,false,2,40).gain).toBe(0);
 });
-for (const weapon of ['ow-2000', 'ow-m4']) it(`el sonido de disparo de ${weapon} tiene señal, duración corta y margen sin clipping`,()=>{
-  const bytes=readFileSync(`assets/optimized/weapons/${weapon}/fire.wav`);
+const fireFiles=weaponSlots.flatMap((weapon)=>[weaponAssets[weapon].audio.fire].flat().map((file)=>[weapon,file] as const));
+for (const [weapon,file] of fireFiles) it(`el sonido de disparo ${file} de ${weapon} tiene señal, duración corta y margen sin clipping`,()=>{
+  const bytes=readFileSync(file);
   expect(bytes.toString('ascii',0,4)).toBe('RIFF');expect(bytes.toString('ascii',8,12)).toBe('WAVE');
   const rate=bytes.readUInt32LE(24);
   expect(bytes.readUInt16LE(22)).toBe(1);expect(rate).toBeGreaterThanOrEqual(44100);expect(bytes.readUInt16LE(34)).toBe(16);

@@ -1,19 +1,39 @@
-import type { WeaponAssetId } from '@office/game-config/weapon-assets';
+import type { WeaponAssetId, ProjectileModelId } from '@office/game-config/weapon-assets';
 import ow2000Url from '../../../../assets/optimized/weapons/ow-2000/ow-2000.glb?url';
 import owM4Url from '../../../../assets/optimized/weapons/ow-m4/ow-m4.glb?url';
+import engrapadoraUrl from '../../../../assets/optimized/weapons/ow-engrapadora/ow-engrapadora.glb?url';
+import rayoUrl from '../../../../assets/optimized/weapons/ow-rayo/ow-rayo.glb?url';
+import impresoraUrl from '../../../../assets/optimized/weapons/ow-impresora/ow-impresora.glb?url';
 /** Vite sirve el recurso local y publica una URL con hash en el build. */
-export const weaponResourceUrls = { 'ow-2000': ow2000Url, 'ow-m4': owM4Url } satisfies Record<WeaponAssetId, string>;
+export const weaponResourceUrls = { 'ow-2000': ow2000Url, 'ow-m4': owM4Url, 'ow-engrapadora': engrapadoraUrl, 'ow-rayo': rayoUrl, 'ow-impresora': impresoraUrl } satisfies Record<WeaponAssetId, string>;
 
 import fireUrl from '../../../../assets/optimized/weapons/ow-2000/fire.wav?url';
 import m4FireUrl from '../../../../assets/optimized/weapons/ow-m4/fire.wav?url';
-export const weaponAudioUrls = { 'ow-2000': fireUrl, 'ow-m4': m4FireUrl } satisfies Record<WeaponAssetId, string>;
+import engrapadoraFireUrl from '../../../../assets/optimized/weapons/ow-engrapadora/fire.wav?url';
+import rayoFireUrl from '../../../../assets/optimized/weapons/ow-rayo/fire.wav?url';
+import rayoFire2Url from '../../../../assets/optimized/weapons/ow-rayo/fire_2.wav?url';
+import rayoFire3Url from '../../../../assets/optimized/weapons/ow-rayo/fire_3.wav?url';
+import impresoraFireUrl from '../../../../assets/optimized/weapons/ow-impresora/fire.wav?url';
+/** Variaciones del disparo de cada arma: la pistola de rayos trae tres, las demás una. */
+export const weaponAudioUrls = { 'ow-2000': [fireUrl], 'ow-m4': [m4FireUrl], 'ow-engrapadora': [engrapadoraFireUrl], 'ow-rayo': [rayoFireUrl, rayoFire2Url, rayoFire3Url], 'ow-impresora': [impresoraFireUrl] } satisfies Record<WeaponAssetId, readonly string[]>;
 
 import bulletUrl from '../../../../assets/optimized/effects/bullet.glb?url';
+import grapaUrl from '../../../../assets/optimized/effects/grapa.glb?url';
+import rayoLaserUrl from '../../../../assets/optimized/effects/rayo-laser.glb?url';
+import hojaUrl from '../../../../assets/optimized/effects/hoja.glb?url';
 export const bulletModelUrl = bulletUrl;
+/** Modelos de los proyectiles que se ven volar, por el id que usa `weaponEffects`. */
+export const projectileModelUrls: Record<ProjectileModelId, string> = { bullet: bulletUrl, grapa: grapaUrl, 'rayo-laser': rayoLaserUrl, hoja: hojaUrl };
 
 import reloadUrl from '../../../../assets/optimized/weapons/ow-2000/reload.wav?url';
 import m4ReloadUrl from '../../../../assets/optimized/weapons/ow-m4/reload.wav?url';
-export const weaponReloadUrls = { 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl } satisfies Record<WeaponAssetId, string>;
+import engrapadoraReloadUrl from '../../../../assets/optimized/weapons/ow-engrapadora/reload.wav?url';
+import rayoReloadUrl from '../../../../assets/optimized/weapons/ow-rayo/reload.wav?url';
+import impresoraReloadUrl from '../../../../assets/optimized/weapons/ow-impresora/reload.wav?url';
+export const weaponReloadUrls = { 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl, 'ow-engrapadora': engrapadoraReloadUrl, 'ow-rayo': rayoReloadUrl, 'ow-impresora': impresoraReloadUrl } satisfies Record<WeaponAssetId, string>;
+/** Sonidos sueltos de un arma, con la clave `arma:nombre` (el papel atorado de la impresora). */
+import impresoraJamUrl from '../../../../assets/optimized/weapons/ow-impresora/atorada.wav?url';
+export const weaponExtraAudioUrls: Record<string, string> = { 'ow-impresora:atorada': impresoraJamUrl };
 
 import mugUrl from '../../../../assets/optimized/weapons/taza/taza.glb?url';
 import mugThrowUrl from '../../../../assets/optimized/weapons/taza/throw.wav?url';

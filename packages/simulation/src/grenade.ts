@@ -1,9 +1,10 @@
-import { combatConfig, fpsConfig, grenadeConfig, movementConfig, networkConfig } from '@office/game-config';
+import { combatConfig, fpsConfig, grenadeConfig, pickupConfig, movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
 import type { ArenaPlayer, GrenadeState, PlayerInput } from '@office/protocol';
 import { sweepAxis } from './collision';
 import { lookDirection, rayBox } from './geometry';
 import { hitBox } from './hunt-rules';
+import { applyDamage } from './combat';
 import type { PropHunt } from './prop-hunt';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 const dt = 1 / networkConfig.simulationHz;
@@ -21,13 +22,21 @@ export class GrenadeSystem {
   get list(): GrenadeState[] { return this.live.map(({ explodeTick, removeTick, bornTick, ...state }) => state); }
   clear() { this.live = []; this.pending = []; }
   remove(owner: string) { this.pending = this.pending.filter(p => p.owner !== owner); }
+  /** Cada 20 s se recarga 1 taza, hasta el tope. */
+  recharge(player: ArenaPlayer, tick: number) {
+    const c = player.combat;
+    if (!c.alive || c.mugs >= pickupConfig.mug.cap || tick < c.grenadeReadyTick) return;
+    c.mugs++; c.grenadeReadyTick = c.mugs >= pickupConfig.mug.cap ? 0 : tick + ticks(pickupConfig.mug.rechargeSeconds);
+  }
   /** G: empieza el lanzamiento si hay taza lista. La taza sale a los `releaseSeconds`, como el gesto de la mano. */
   request(player: ArenaPlayer, input: PlayerInput | undefined, tick: number, hunt?: PropHunt) {
     const c = player.combat;
-    if (!input?.grenade || !c.alive || !player.connected || tick < c.grenadeReadyTick) return;
+    if (!input?.grenade || !c.alive || !player.connected || c.mugs <= 0 || this.pending.some(p => p.owner === player.id)) return;
     if (hunt && (player.role !== 'hunter' || hunt.state.phase !== 'hunting')) return;
     if (this.live.length + this.pending.length >= grenadeConfig.maxActive) return;
-    c.grenadeReadyTick = tick + ticks(grenadeConfig.cooldownSeconds);
+    // Con el inventario lleno empieza a correr la recarga de la siguiente taza.
+    if (c.mugs >= pickupConfig.mug.cap) c.grenadeReadyTick = tick + ticks(pickupConfig.mug.rechargeSeconds);
+    c.mugs--;
     c.protectedUntilTick = 0;
     this.pending.push({ owner: player.id, releaseTick: tick + ticks(grenadeConfig.releaseSeconds) });
   }
@@ -98,10 +107,7 @@ export class GrenadeSystem {
       const falloff = 1 - distance / grenadeConfig.blastRadius;
       let damage = Math.round(grenadeConfig.minDamage + (grenadeConfig.maxDamage - grenadeConfig.minDamage) * falloff);
       if (isOwner) damage = Math.round(damage * grenadeConfig.selfDamageFactor);
-      damage = Math.min(damage, target.combat.health);
-      if (damage <= 0) continue;
-      target.combat.health -= damage;
-      target.combat.lastDamage = { tick, origin: { ...center }, amount: damage };
+      if (applyDamage(target, damage, tick, center) <= 0) continue;
       if (target.combat.health > 0) continue;
       target.combat.alive = false; target.combat.deaths++; target.combat.state = 'Empty';
       target.combat.lastElimination = owner ? { tick, byId: owner.id, byName: owner.name, cause: 'grenade' } : null;

@@ -44,7 +44,7 @@ test('dos navegadores cargan otro mapa, juegan, ven resultados y vuelven a la mi
       await expect.poll(async () => (await snapshot(p))?.network.lobby?.phase, { timeout: 60000 }).toBe('playing');
       expect((await snapshot(p))!.network.roomId).toBe(room);
     }
-    await a.getByRole('button', { name: 'Entrar a la partida' }).click();
+    await a.getByRole('button', { name: 'Haz clic para jugar' }).click();
     await expect.poll(async () => (await snapshot(a))?.locked).toBe(true);
     await a.keyboard.down('Tab'); await expect(a.getByRole('region', { name: 'Marcador de Todos contra todos' })).toBeVisible(); await a.keyboard.up('Tab');
     await a.keyboard.down('c'); await a.keyboard.down('w');
@@ -87,8 +87,8 @@ test('diez eliminaciones con entradas reales cierran la partida y muestran el ga
     await a.getByLabel('Límite de eliminaciones', { exact: true }).selectOption('10');
     await expect.poll(async () => (await snapshot(b))?.network.lobby?.ffa?.settings.eliminationLimit).toBe(10);
     await b.getByRole('button', { name: 'Estoy listo' }).click(); await a.getByRole('button', { name: 'Iniciar partida' }).click();
-    await expect(a.getByRole('button', { name: 'Entrar a la partida' })).toBeVisible({ timeout: 15000 });
-    await a.getByRole('button', { name: 'Entrar a la partida' }).click();
+    await expect(a.getByRole('button', { name: 'Haz clic para jugar' })).toBeVisible({ timeout: 15000 });
+    await a.getByRole('button', { name: 'Haz clic para jugar' }).click();
     await expect.poll(async () => (await snapshot(a))?.locked).toBe(true);
     await a.keyboard.press('2'); await expect.poll(async () => (await snapshot(a))?.combat.weapon).toBe('ow-m4');
     await a.mouse.move(0, 0);

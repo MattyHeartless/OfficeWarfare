@@ -94,6 +94,16 @@
    "id": "foco",
    "nombre": "El de las Ideas",
    "nodo": "Cabeza_foco"
+  },
+  {
+   "id": "pelirrojo",
+   "nombre": "El Pelirrojo",
+   "nodo": "Cabeza_pelirrojo"
+  },
+  {
+   "id": "zorro",
+   "nombre": "Furro zorro",
+   "nodo": "Cabeza_zorro"
   }
  ],
  "torso": [
@@ -156,6 +166,11 @@
    "nombre": "Súper Godín",
    "nodo": "Torso_supergodin",
    "color": "#1d4fbf"
+  },
+  {
+   "id": "desnudo",
+   "nombre": "Sin camisa",
+   "nodo": "Torso_desnudo"
   }
  ],
  "piernas": [
@@ -206,6 +221,12 @@
    "nombre": "De charro",
    "nodo": "Piernas_charro",
    "color": "#14161c"
+  },
+  {
+   "id": "tanga",
+   "nombre": "Tanga",
+   "nodo": "Piernas_tanga",
+   "color": "#e83e8c"
   }
  ],
  "zapatos": [
@@ -256,6 +277,11 @@
    "nombre": "De payaso",
    "nodo": "Zapatos_payaso",
    "color": "#c62828"
+  },
+  {
+   "id": "descalzo",
+   "nombre": "Descalzo",
+   "nodo": "Zapatos_descalzo"
   }
  ],
  "accesorio": [
@@ -296,6 +322,31 @@
    "id": "alas",
    "nombre": "Alas de post-it",
    "nodo": "Accesorio_alas"
+  },
+  {
+   "id": "cola_zorro",
+   "nombre": "Cola de zorro",
+   "nodo": "Accesorio_cola_zorro"
+  },
+  {
+   "id": "escusado",
+   "nombre": "Escusado de baño",
+   "nodo": "Accesorio_escusado"
+  },
+  {
+   "id": "caja_herramientas",
+   "nombre": "Caja de herramientas",
+   "nodo": "Accesorio_caja_herramientas"
+  },
+  {
+   "id": "guitarra",
+   "nombre": "Guitarra eléctrica",
+   "nodo": "Accesorio_guitarra"
+  },
+  {
+   "id": "raton_electrico",
+   "nombre": "Voltio, el ratón eléctrico",
+   "nodo": "Accesorio_raton_electrico"
   }
  ],
  "pieles": [
@@ -304,6 +355,7 @@
   "#d99f7c",
   "#c68a66",
   "#a86f4c",
-  "#7a4a30"
+  "#7a4a30",
+  "#e8873a"
  ]
 }

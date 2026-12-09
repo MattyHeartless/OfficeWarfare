@@ -53,6 +53,15 @@ export function App() {
 
   const [area, setArea] = useState(0);
   const [combat, setCombat] = useState<CombatHUD | null>(null);
+  // Mientras la vida sube sola, la pantalla se tiñe de verde (igual que el rojo del daño, pero suave).
+  const [healing, setHealing] = useState(false);
+  const lastHealth = useRef(0); const healTimer = useRef<number>(0);
+  useEffect(() => {
+    const health = combat?.alive ? combat.health : 0;
+    if (health > lastHealth.current && lastHealth.current > 0) { setHealing(true); window.clearTimeout(healTimer.current); healTimer.current = window.setTimeout(() => setHealing(false), 700); }
+    if (health < lastHealth.current) { setHealing(false); window.clearTimeout(healTimer.current); }
+    lastHealth.current = health;
+  }, [combat?.health, combat?.alive]);
   const [hunt, setHunt] = useState<HuntHUD | null>(null);
 
   const [ready, setReady] = useState(false);
@@ -185,6 +194,7 @@ export function App() {
   return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''} ${mainMenu ? 'is-home' : ''} ${mainMenu && step === 'setup' ? 'is-setup' : ''}`}>
 
     <div ref={canvasRef} className="game-view" />
+    {healing && !inLobby && !preparing && (inRoom || locked) && <div className="heal-feedback" data-testid="heal-feedback" aria-hidden="true"><div className="heal-vignette" /></div>}
     {combat?.damage && !inLobby && !preparing && (inRoom || locked) && <DamageOverlay damage={combat.damage} />}
     {error && (inLobby || inResults || preparing) && <div className="room-error" role="alert">{error}{fatal && <button type="button" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar el mapa</button>}</div>}
     {network.lobby?.ffa && <FfaMatch network={network} showScores={showScores} onAgain={() => connection.sendLobby({ type: 'again' })} onLeave={() => { void leave(); }} />}
@@ -207,9 +217,9 @@ export function App() {
 
       {combat && <>
 
-        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong></span><span>{combat.weapon} <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
+        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong>{combat.armor > 0 && <> + <strong className="armor" data-testid="armor" title="Chaleco antibalas">🦺 {combat.armor}</strong></>}</span><span>{combat.weapon} <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
 
-          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? (combat.reserve > 0 ? 'Recarga automática…' : 'Sin munición de reserva') : combat.protected ? 'Protección de aparición' : `Click: disparar · R: recargar · 1/2: arma · G: taza ${combat.mug > 0 ? `(${combat.mug} s)` : 'lista'}`}</small></div>}
+          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? (combat.reserve > 0 ? 'Recarga automática…' : 'Sin munición de reserva') : combat.protected ? 'Protección de aparición' : `Click: disparar · R: recargar · 1-5: arma · G: taza ×${combat.mugs}${combat.mugs < 4 && combat.mug > 0 ? ` (+1 en ${combat.mug} s)` : ''}`}</small></div>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
@@ -234,7 +244,10 @@ export function App() {
     {inLobby && <Lobby onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
       onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
 
-    {paused && <div className="menu-backdrop pause-backdrop"><section className="pause-menu" aria-label="Menú de pausa">
+    {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
+    {paused && !started && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>Haz clic para jugar</p></div>}
+
+    {paused && (started || showOptions) && <div className="menu-backdrop pause-backdrop"><section className="pause-menu" aria-label="Menú de pausa">
       {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : <>
         <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
         {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
