@@ -29,6 +29,6 @@ export { layoutProps, propBody, propBox, propTypes } from './prop-layout';
 export type { PlacedProp } from './prop-layout';
 export { PropHunt } from './prop-hunt';
 export { GrenadeSystem } from './grenade';
-export { rideMove } from './ride';
+export { rideMove, cabinShell } from './ride';
 
 export { MapRuntime, createMapState, mapSolids, insideLift, liftHeight } from './map-runtime';

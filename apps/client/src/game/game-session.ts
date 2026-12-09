@@ -1,4 +1,4 @@
-import { createMovementState, ArenaSimulation, aimOrigin, liftHeight } from '@office/simulation';
+import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell } from '@office/simulation';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
@@ -154,7 +154,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
-      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? [] : solids(),
+      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
       if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
         network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);

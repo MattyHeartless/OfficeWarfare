@@ -39,3 +39,5 @@ Puertas (abrir 0.78 s, cerrar 0.55 s), puertas del ascensor (un solo sonido para
 
 ## Moverse dentro del ascensor
 Antes quien subía quedaba clavado. Ahora `rideMove` (`packages/simulation/src/ride.ts`) deja caminar dentro de la cabina mientras se mueve: sin saltar, sin salir de sus paredes (`towerData.ascensor.interior`) y con la altura mandada por la cabina. El servidor y la predicción del cliente usan la misma función, y ya no se reinicia la posición con cada snapshot.
+
+Disfrazado de objeto (Prop Hunt): al ir en la cabina la cámara en tercera persona se limita con las paredes y el techo de la cabina (`cabinShell`), para que no se salga al hueco del ascensor, y el movimiento usa el radio real del objeto.
