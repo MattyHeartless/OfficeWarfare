@@ -15,6 +15,7 @@ import { PropHunt } from './prop-hunt';
 import { propBody } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat } from './combat';
+import { GrenadeSystem } from './grenade';
 export function playerCollider(player: Pick<ArenaPlayer, 'id' | 'state' | 'disguise'>): BoxCollider {
   const p = player.state.position, r = player.disguise ? propBody(player.disguise.prop).radius : movementConfig.radius;
   return { id: `player-${player.id}`, min: { x: p.x - r, y: p.y, z: p.z - r }, max: { x: p.x + r, y: p.y + bodyHeight(player), z: p.z + r } };
@@ -27,6 +28,7 @@ export class ArenaSimulation {
   readonly environment: MapRuntime;
   readonly hunt: PropHunt | undefined;
   readonly lobby: LobbyState | undefined;
+  readonly grenades = new GrenadeSystem();
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.map = maps[id]; this.environment = new MapRuntime(id);
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
@@ -55,7 +57,7 @@ export class ArenaSimulation {
   start(id: string): boolean {
     const lobby = this.lobby;
     if (!lobby || lobby.phase !== 'lobby' || id !== lobby.host || this.startBlocker()) return false;
-    lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1;
+    lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1; this.grenades.clear();
     this.hunt?.newMatch(lobby.settings);
     const players = [...this.players.values()];
     for (const player of players) {
@@ -79,7 +81,7 @@ export class ArenaSimulation {
     this.players.set(id, player); return player;
   }
   removePlayer(id: string) {
-    this.players.delete(id); this.environment.remove(id); this.hunt?.remove(id);
+    this.players.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
     if (!this.lobby) return;
     this.lobby.ready = this.lobby.ready.filter(other => other !== id);
     if (this.lobby.host === id) this.lobby.host = this.players.keys().next().value ?? '';
@@ -93,6 +95,7 @@ export class ArenaSimulation {
     // En la sala de espera y en el podio nadie se mueve ni dispara.
     if (this.lobby && this.lobby.phase !== 'playing') {
       for (const [id, input] of inputs) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
+      this.grenades.clear();
       return;
     }
     this.environment.update(this.tick, [...this.players.values()]);
@@ -102,7 +105,7 @@ export class ArenaSimulation {
       if (finished && this.lobby) {
         const players = [...this.players.values()];
         if (this.lobby.round < this.lobby.settings.rounds && players.filter(p => p.connected).length >= huntConfig.minPlayers) {
-          this.lobby.round++;
+          this.lobby.round++; this.grenades.clear();
           this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed;
         } else { this.lobby.phase = 'results'; this.hunt.reset(players); }
         return;
@@ -133,6 +136,8 @@ export class ArenaSimulation {
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id)))
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+    for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
+    this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
   }
   snapshot(): ArenaPlayer[] { return structuredClone([...this.players.values()]); }
 }

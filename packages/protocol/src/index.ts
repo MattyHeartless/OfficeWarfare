@@ -42,6 +42,8 @@ export const combatStateSchema = z.strictObject({
   state: z.enum(['Idle', 'Equipping', 'Firing', 'Reloading', 'Aiming', 'Sprinting', 'Empty']),
   readyTick: z.number().int().nonnegative(), respawnTick: z.number().int().nonnegative(),
   protectedUntilTick: z.number().int().nonnegative(), fireHeld: z.boolean(),
+  // Tick en que vuelve a haber una taza granada lista.
+  grenadeReadyTick: z.number().int().nonnegative(),
   shots: z.number().int().nonnegative(), reloads: z.number().int().nonnegative(),
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
@@ -94,10 +96,16 @@ export const mapStateSchema = z.strictObject({
     arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(5)).max(6), riders: z.array(z.string()).max(8) })
 });
 export type MapState = z.infer<typeof mapStateSchema>;
+export const grenadeSchema = z.strictObject({
+  id: z.number().int().nonnegative(), owner: z.string().max(64),
+  position: vectorSchema, velocity: vectorSchema, bounces: z.number().int().nonnegative(),
+  exploded: z.boolean()
+});
+export type GrenadeState = z.infer<typeof grenadeSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;

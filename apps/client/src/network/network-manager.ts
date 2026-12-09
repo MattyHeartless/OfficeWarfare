@@ -136,9 +136,10 @@ export class NetworkManager {
   get players() { return this.snapshot?.players ?? []; }
   get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
   get hunt() { return this.snapshot?.hunt; }
+  get grenades() { return this.snapshot?.grenades ?? []; }
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
-  step(intent: MovementInput & { fire?: boolean; reload?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
+  step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
     if (!this.connected || this.lobby?.phase === 'lobby' || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;

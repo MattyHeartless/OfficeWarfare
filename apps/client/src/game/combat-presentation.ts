@@ -9,7 +9,7 @@ import type { CombatAudio } from './combat-audio';
 import type { WeaponArsenal } from './weapon-arsenal';
 import type { BulletEffects } from './bullet-effects';
 import type { BoxCollider } from '@office/game-config';
-export interface CombatHUD { weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string }
+export interface CombatHUD { mug: number; weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
   private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
@@ -59,7 +59,7 @@ export class CombatPresentation {
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);
     this.bullets.update(now, solids);
     const c = own.combat;
-    const hud: CombatHUD = { weapon: weaponStats[c.weapon].name, health: c.health, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
+    const hud: CombatHUD = { mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, health: c.health, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '' };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }

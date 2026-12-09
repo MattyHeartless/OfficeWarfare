@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 8, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 9, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
@@ -60,4 +60,10 @@ export const weaponStats = {
 export type WeaponId = keyof typeof weaponStats;
 export const weaponSlots = ['ow-2000', 'ow-m4'] as const satisfies readonly WeaponId[];
 export const initialWeaponId: WeaponId = 'ow-2000';
+/** Taza granada: se lanza con G, rebota, explota en café y se recarga con el tiempo. */
+export const grenadeConfig = Object.freeze({
+  cooldownSeconds: 20, releaseSeconds: 0.33, fuseSeconds: 2, throwSpeed: 13, throwLift: 0.14, inheritVelocity: 0.5,
+  gravity: -12, radius: 0.08, restitution: 0.45, friction: 0.75,
+  blastRadius: 4, maxDamage: 100, minDamage: 15, selfDamageFactor: 0.5, lingerSeconds: 2, maxActive: 16
+});
 export const combatConfig = Object.freeze({ maxHealth: 100, respawnSeconds: 3, spawnProtectionSeconds: 1, weapon: weaponStats['ow-2000'], weapons: weaponStats });

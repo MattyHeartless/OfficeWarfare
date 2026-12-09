@@ -14,3 +14,10 @@ export const bulletModelUrl = bulletUrl;
 import reloadUrl from '../../../../assets/optimized/weapons/ow-2000/reload.wav?url';
 import m4ReloadUrl from '../../../../assets/optimized/weapons/ow-m4/reload.wav?url';
 export const weaponReloadUrls = { 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl } satisfies Record<WeaponAssetId, string>;
+
+import mugUrl from '../../../../assets/optimized/weapons/taza/taza.glb?url';
+import mugThrowUrl from '../../../../assets/optimized/weapons/taza/throw.wav?url';
+import mugBounceUrl from '../../../../assets/optimized/weapons/taza/bounce.wav?url';
+import mugExplodeUrl from '../../../../assets/optimized/weapons/taza/explode.wav?url';
+export const mugModelUrl = mugUrl;
+export const mugSoundUrls = { throw: mugThrowUrl, bounce: mugBounceUrl, explode: mugExplodeUrl } as const;

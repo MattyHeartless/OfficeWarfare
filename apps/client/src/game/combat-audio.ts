@@ -3,7 +3,7 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, mugSoundUrls } from '../assets/weapon-resources';
 export function shotMix(source: Vec3, listener: Vec3, yaw: number, local: boolean, reference: number, maximum: number) {
   if (local) return { gain: 1, pan: 0 };
   const dx=source.x-listener.x, dy=source.y-listener.y, dz=source.z-listener.z;
@@ -17,6 +17,8 @@ export class CombatAudio {
   private context: AudioContext | null = null;
   private buffers = new Map<WeaponAssetId, AudioBuffer>();
   private reloadBuffers = new Map<WeaponAssetId, AudioBuffer>();
+  private effectBytes = new Map<string, ArrayBuffer>();
+  private effectBuffers = new Map<string, AudioBuffer>();
   private reloadsStarted = 0;
   private reloadVoice: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private decoding: Promise<void> | null = null;
@@ -36,7 +38,10 @@ export class CombatAudio {
       const reload=await fetch(weaponReloadUrls[weapon]).catch(()=>null);
       if(reload?.ok)reloadBytes.set(weapon,await reload.arrayBuffer());
     }
-    return new CombatAudio(bytes,reloadBytes,id);
+    const audio=new CombatAudio(bytes,reloadBytes,id);
+    // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
+    for(const [name,url] of Object.entries(mugSoundUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    return audio;
   }
   async unlock() {
     if(this.disposed)return;
@@ -46,6 +51,7 @@ export class CombatAudio {
     this.decoding??=(async()=>{
       for(const [weapon,data] of this.bytes) this.buffers.set(weapon,await context.decodeAudioData(data.slice(0)));
       for(const [weapon,data] of this.reloadBytes) this.reloadBuffers.set(weapon,await context.decodeAudioData(data.slice(0)));
+      for(const [name,data] of this.effectBytes) this.effectBuffers.set(name,await context.decodeAudioData(data.slice(0)));
     })();
     await this.decoding;
   }
@@ -83,6 +89,15 @@ export class CombatAudio {
     gain.gain.setValueAtTime(0.025,now);gain.gain.exponentialRampToValueAtTime(0.001,now+0.11);
     oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(now+0.12);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+  }
+  /** Sonido suelto (taza: lanzar, rebotar, explotar) con volumen ya calculado por distancia. */
+  effect(name: 'throw' | 'bounce' | 'explode', gain: number) {
+    const context=this.context,buffer=this.effectBuffers.get(name);
+    if(this.disposed||context?.state!=='running'||!buffer||gain<=0.01)return;
+    const source=context.createBufferSource(),node=context.createGain();
+    source.buffer=buffer;node.gain.value=Math.min(1,gain)*(name==='explode'?0.9:0.7);
+    source.connect(node);node.connect(context.destination);
+    source.onended=()=>{source.disconnect();node.disconnect();};source.start();
   }
   private stopReload() {
     const voice=this.reloadVoice;if(!voice)return;

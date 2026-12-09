@@ -11,7 +11,7 @@ export function createCombatState(tick = 0): CombatState {
   return { health: combatConfig.maxHealth, alive: true, ammo: first.magazineSize, weapon: first.id,
     stash: { 'ow-2000': { ammo: weaponStats['ow-2000'].magazineSize, reserve: weaponStats['ow-2000'].reserveAmmo }, 'ow-m4': { ammo: weaponStats['ow-m4'].magazineSize, reserve: weaponStats['ow-m4'].reserveAmmo } },
     reserve: first.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(first.equipSeconds),
-    respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false,
+    respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false, grenadeReadyTick: 0,
     shots: 0, reloads: 0, eliminations: 0, deaths: 0, lastShot: null };
 }
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
