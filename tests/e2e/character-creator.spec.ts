@@ -56,3 +56,20 @@ test('carga el aspecto copiado de la demo y rechaza piezas desconocidas', async 
   const { nombre: _name, ...appearance } = look;
   expect(stored).toEqual(appearance);
 });
+
+test.describe('sin personaje guardado', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test('no deja entrar ni guardar sin nombre', async ({ page }) => {
+    await page.goto('/?renderer=webgl2&map=corporate-floor-practice');
+    await expect(page.getByRole('button', { name: 'Entrar a la oficina' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Crea tu personaje para entrar/ }).click();
+    const editor = page.getByRole('dialog', { name: 'Crear personaje' });
+    const save = editor.getByRole('button', { name: 'Guardar personaje' });
+    await expect(save).toBeDisabled();
+    await editor.getByLabel('Tu nombre').fill('Ana');
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByRole('button', { name: 'Entrar a la oficina' })).toBeVisible();
+  });
+});
+

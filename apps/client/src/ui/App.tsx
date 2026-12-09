@@ -25,7 +25,7 @@ import { localNetworkStatus } from '../network/network-status';
 
 import type { NetworkStatus } from '../network/network-status';
 
-import { characterStorageKey, readPlayerName } from '../assets/character-catalog';
+import { hasPlayableCharacter, readPlayerName } from '../assets/character-catalog';
 import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-assets';
 
 const connectionLabels = { local: 'Práctica local', connecting: 'Conectando…', connected: 'En sala', reconnecting: 'Reconectando…', disconnected: 'Sin conexión' } as const;
@@ -59,7 +59,7 @@ export function App() {
 
   const [creatingCharacter, setCreatingCharacter] = useState(false);
   // El personaje se guarda en este navegador; sin guardar, todos salen con el predeterminado.
-  const [hasCharacter, setHasCharacter] = useState(() => { try { return localStorage.getItem(characterStorageKey) !== null; } catch { return false; } });
+  const [hasCharacter, setHasCharacter] = useState(hasPlayableCharacter);
 
   const [mode, setMode] = useState<'solo' | 'group'>('solo');
 
@@ -128,6 +128,8 @@ export function App() {
   async function enter() {
 
     setError('');
+    // Sin personaje y nombre no se entra: se abre el creador.
+    if (!hasCharacter) { setCreatingCharacter(true); return; }
 
     try { if (mode === 'group' && !inRoom) await session.current?.join(guestName); else await session.current?.lock(); }
 
@@ -236,13 +238,13 @@ export function App() {
 
         </div>}
 
-        {network.phase === 'local' && <button type="button" className="character-menu-action" onClick={() => setCreatingCharacter(true)}><span>{hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'}</span><small>{hasCharacter ? `Jugarás como ${guestName} · se guarda en este navegador` : 'Elige tu nombre y cómo te verán los demás'}</small><i aria-hidden="true">☻</i></button>}
+        {network.phase === 'local' && <button type="button" className="character-menu-action" onClick={() => setCreatingCharacter(true)}><span>{hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'}</span><small>{hasCharacter ? `Jugarás como ${guestName} · se guarda en este navegador` : 'Necesitas uno para entrar: elige tu nombre y tu aspecto'}</small><i aria-hidden="true">☻</i></button>}
 
         {error && <p role="alert" className="error-message">{error}</p>}
 
         {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> :
 
-          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : mode === 'group' ? 'Conectar a una sala' : 'Entrar a la oficina'} <span>↗</span></button>}
+          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Conectar a una sala' : 'Entrar a la oficina'} <span>↗</span></button>}
 
         <button type="button" className="text-button" onClick={() => setShowOptions(true)}>Opciones</button>
 
@@ -302,7 +304,7 @@ export function App() {
 
     </dl></details>}
 
-    {creatingCharacter && <CharacterCreator onClose={() => { setCreatingCharacter(false); setGuestName(readPlayerName()); try { setHasCharacter(localStorage.getItem(characterStorageKey) !== null); } catch { /* sin almacenamiento */ } }} />}
+    {creatingCharacter && <CharacterCreator onClose={() => { setCreatingCharacter(false); setGuestName(readPlayerName()); setHasCharacter(hasPlayableCharacter()); }} />}
 
   </main>;
 

@@ -16,7 +16,7 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createCharacterPreview>> | null>(null);
   const [look, setLook] = useState(readCharacterLook);
-  const [name, setName] = useState(() => { const saved = readPlayerName(); return saved === 'Invitado' ? '' : saved; });
+  const [name, setName] = useState(readPlayerName);
   const [category, setCategory] = useState<CharacterCategory>('cabeza');
   const [ready, setReady] = useState(false);
   const [previewError, setPreviewError] = useState('');
@@ -63,10 +63,12 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
     }
   }, [ready, category]);
 
+  const nameReady = name.trim().length > 0;
   function save() {
+    if (!nameReady) return;
     try {
       localStorage.setItem(characterStorageKey, JSON.stringify(look));
-      localStorage.setItem(playerNameStorageKey, name.trim() || 'Invitado');
+      localStorage.setItem(playerNameStorageKey, name.trim());
       onClose();
     } catch (error) {
       console.error('No se pudo guardar el personaje.', error);
@@ -115,7 +117,7 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
         </header>
         <div className="character-name">
           <label htmlFor="player-name">Tu nombre</label>
-          <input id="player-name" value={name} maxLength={20} placeholder="Invitado" autoComplete="nickname" onChange={(event) => setName(cleanPlayerName(event.target.value))} />
+          <input id="player-name" value={name} maxLength={20} placeholder="Escribe tu nombre" required autoComplete="nickname" onChange={(event) => setName(cleanPlayerName(event.target.value))} />
         </div>
         <div className="character-categories" role="group" aria-label="Categorías de vestuario">
           {characterCategories.map((item) => <button key={item} type="button"
@@ -151,7 +153,8 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
         </div>
         <footer className="character-footer">
           {saveError && <p className="error-message" role="alert">{saveError}</p>}
-          <button type="button" className="primary" onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
+          {!nameReady && <p className="character-required" role="status">Escribe tu nombre para poder guardar.</p>}
+          <button type="button" className="primary" disabled={!nameReady} onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
         </footer>
       </section>
     </div>

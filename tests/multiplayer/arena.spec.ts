@@ -9,7 +9,7 @@ let proxy: NetworkProxy;
 let logs = '';
 async function debug(page: Page) { return page.evaluate(() => { if (!window.__officeDebug) throw new Error('Falta diagnóstico.'); return window.__officeDebug.snapshot(); }); }
 async function join(page: Page, name: string, map = 'corporate-floor-practice') {
-  await page.addInitScript((value) => localStorage.setItem('ow.player-name.v1', value), name);
+  await page.addInitScript((value) => { localStorage.setItem('ow.player-name.v1', value); localStorage.setItem('ow.character-look.v1', '{"cabeza":"queso","torso":"camisa","piernas":"vestir","zapatos":"vestir","accesorio":"ninguno","colores":{}}'); }, name);
   await page.goto(`/?map=${map}&renderer=webgl2`);
   await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled({ timeout: 30000 });
   await page.getByRole('button', { name: 'Opciones' }).click();
