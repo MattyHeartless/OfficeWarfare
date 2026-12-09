@@ -44,3 +44,7 @@ Disfrazado de objeto (Prop Hunt): al ir en la cabina la cámara en tercera perso
 
 ## Los objetos chocan con su tamaño real (Prop Hunt)
 Antes todos los disfraces usaban un cuerpo cuadrado de hasta 0.42 m de radio, así que un banco o un sofá (2 m de largo) metían un extremo dentro de las paredes. Ahora el cuerpo es un rectángulo con el tamaño real del objeto según hacia dónde mira (`propHalf`): para moverse, para los choques con otros jugadores (`playerCollider`) y dentro de la cabina del ascensor. Al transformarte, si el objeto quedaría dentro de algo, te acomoda en el hueco libre más cercano (hasta 1.2 m); y no gira si al girar quedaría dentro de una pared. La altura sigue limitada a 1.9 m. Consecuencia de juego: los objetos largos ya no caben por puertas de 1.2 m de ancho si están atravesados.
+
+## Sol, cielo y paisaje exterior (edificio)
+- `apps/client/src/game/outdoors.ts` dibuja lo que se ve por las ventanas del edificio (Shooter y Prop Hunt): cielo azul con sol y nubes, pasto, plaza de concreto, una calle, árboles y una ciudad lejana con neblina y lomas. Es procedural (sin archivos) y sin colisión; la cámara del edificio ve hasta 1500 m.
+- Luz de día soleado: sol cálido y más bajo (`building-sun`) y relleno azulado del cielo. El edificio proyecta sombra (fachada, losas, concreto y azotea), así que el sol solo entra por las ventanas y deja manchas de luz en el piso. Con las sombras apagadas en Opciones, el sol baja de intensidad para que el interior no se queme.

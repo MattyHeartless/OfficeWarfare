@@ -44,6 +44,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   try {
     const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
+    // El edificio tiene cielo y ciudad a lo lejos: hay que ver más allá de los 100 m.
+    if (isTower(mapId)) camera.camera.maxZ = 1500;
     // El cañón se dibuja con otra cámara (la del arma). Para que la bala salga de él, se proyecta su punto
     // en pantalla sobre un rayo de la cámara del mundo, un poco por delante de los ojos.
     const muzzleInWorld = (id: WeaponId) => {

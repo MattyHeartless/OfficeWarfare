@@ -4,7 +4,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
@@ -12,6 +12,7 @@ import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTa
 import { RawCubeTexture } from '@babylonjs/core/Materials/Textures/rawCubeTexture';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { createOutdoors } from './outdoors';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
@@ -29,11 +30,13 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
   // Prop Hunt usa el mismo edificio sin muebles sueltos: los objetos se reparten en cada ronda.
   const modelUrl = propHunt ? emptyUrl : furnishedUrl;
   registerBuiltInLoaders();
-  const scene = new Scene(engine); scene.clearColor = new Color4(0.12, 0.16, 0.2, 1);
+  const scene = new Scene(engine);
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
   scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  const ambient = new HemisphericLight('building-fill', new Vector3(0, 1, 0), scene); ambient.intensity = 1.1; ambient.groundColor = new Color3(0.45, 0.48, 0.52);
-  const sun = new DirectionalLight('building-sun', new Vector3(-0.4, -1, 0.5), scene); sun.position.set(20, 40, -15); sun.intensity = 1.2;
+  // Luz de un día soleado: el cielo azul rellena y el sol, bajo y cálido, da el brillo principal.
+  const ambient = new HemisphericLight('building-fill', new Vector3(0, 1, 0), scene); ambient.intensity = 0.95; ambient.diffuse = new Color3(0.82, 0.9, 1); ambient.groundColor = new Color3(0.5, 0.47, 0.42);
+  const sun = new DirectionalLight('building-sun', new Vector3(-0.55, -0.72, 0.42), scene); sun.position.set(30, 40, -25); sun.intensity = 1.9; sun.diffuse = new Color3(1, 0.93, 0.8);
+  const outdoors = createOutdoors(scene, sun.direction);
   const faces = [[190,205,220], [145,163,181], [240,235,218], [100,110,120], [190,200,210], [170,185,195]].map(color => {
     const data = new Uint8Array(16*16*4); for (let i=0; i<256; i++) data.set([...color, 255], i*4); return data;
   });
@@ -71,6 +74,10 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
     });
     const shadows = new ShadowGenerator(fpsConfig.shadowMapSize, sun); shadows.bias = 0.001; shadows.normalBias = 0.04;
     const shadowMap = shadows.getShadowMap(); if (shadowMap) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
+    // El edificio proyecta sombra: el sol solo entra por las ventanas y deja manchas de luz en el piso. Fachada, losas, muros de concreto y azotea.
+    shadows.usePercentageCloserFiltering = true; shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    const roofRoot = nodes.find(n => n.name === 'Azotea');
+    for (const mesh of container.meshes) if (/^P\d_(fachada|losa|concreto)$/.test(mesh.name) || (roofRoot && mesh.isDescendantOf(roofRoot) && mesh.getTotalVertices() > 0)) shadows.addShadowCaster(mesh, false);
     // La luz ambiental sostiene interiores. Solo cuerpos remotos proyectan sombras dinamicas.
     for (const mesh of container.meshes) { mesh.receiveShadows = true; mesh.isPickable = false; }
     const texture = new DynamicTexture('lift-floor-display', {width:256,height:128}, scene, false);
@@ -97,7 +104,7 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
     const stopMotor = () => { clearTimeout(motorTimer); sink?.motor.stop(); };
     let activeFloors: number[] = [];
     return { scene, shadows, enableAudio: () => {}, setAudioSink: (next: BuildingAudioSink | null) => { sink = next; },
-      setShadows: (enabled: boolean) => { scene.shadowsEnabled=enabled; }, setDynamicShadows: (_enabled: boolean) => {},
+      setShadows: (enabled: boolean) => { scene.shadowsEnabled=enabled; sun.intensity = enabled ? 1.9 : 1.15; }, setDynamicShadows: (_enabled: boolean) => {},
       update: (y: number, state: MapState, tick: number, liftY: number) => {
         const floor = Math.max(0,Math.min(5,Math.floor((y+0.4)/mapInteractionConfig.floorHeight)));
         activeFloors=[]; floors.forEach((root,i)=>{ const enabled=Math.abs(i-floor)<=1; root.setEnabled(enabled); if(enabled)activeFloors.push(i+1); }); roof.setEnabled(floor>=4);
@@ -135,7 +142,7 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
         liftMoving=moving; previousFloor=state.lift.floor;
       },
       snapshot: () => ({ id:'office-tower', meshes:container.meshes.filter(m=>m.getTotalVertices()>0).length, triangles:container.meshes.reduce((n,m)=>n+m.getTotalIndices()/3,0), texturesReady:container.textures.every(t=>t.isReady()), activeFloors, animations:container.animationGroups.length }),
-      dispose: () => { stopMotor(); }
+      dispose: () => { stopMotor(); outdoors.dispose(); }
     };
   } catch(error) {scene.dispose();throw error;}
 }
