@@ -325,3 +325,7 @@ Modelo de bala y casquillo en Blender (`tools/asset-pipeline/bala_build.py`), ba
 
 Disparo de la OW-2000 (0.6 s) y del OW-M4 (0.5 s), generados con IA, pasados a mono, recortados y nivelados (48 kHz, 16 bits, pico ~-1 dB). Verificado en navegador: el audio carga y suena una vez por bala (10 por segundo con el rifle). La prueba de audio ahora cubre las dos armas. Los sonidos de recarga siguen siendo un tono provisional.
 
+### Sonidos de recarga (rama `sonidos-armas`)
+
+Recarga de la OW-2000 (1.8 s) y del OW-M4 (2.4 s), grabadas como recarga con el arma vacía (terminan con el golpe del carro o del cerrojo). Se usan para las dos recargas, la normal y la vacía; si falta el archivo se vuelve al tono provisional. Verificado en navegador que el sonido arranca al recargar con cada arma; no se midió el tiempo exacto porque el panel iba a 2 cuadros por segundo.
+

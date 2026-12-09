@@ -46,7 +46,7 @@ export class CombatPresentation {
         const b = own.state.position;
         this.audio.fire(c.lastShot.origin, { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset }, listenerYaw, player.id === own.id, c.weapon);
       }
-      if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(); }
+      if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(c.weapon); }
       if (before && c.deaths > before.deaths) {
         this.feed = before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} fuera de juego`;
         this.feedUntil = now + 3500;
