@@ -18,11 +18,13 @@ test('dibuja la oficina en WebGL2 y aplica los ajustes reales', async ({ page },
   await ready(page);
   await expect(page.getByRole('heading', { name: 'Office Warfare.' })).toBeVisible();
   await expect(page.getByTestId('backend')).toHaveText('WebGL2');
+  await page.getByRole('button', { name: 'Opciones' }).click();
   await page.getByLabel('Campo de visión').fill('105');
   await page.getByLabel('Sensibilidad del mouse').fill('1.8');
   await page.getByLabel('Resolución de la vista').fill('0.6');
   await page.getByLabel('Sombras', { exact: true }).uncheck();
   await page.getByLabel('Balanceo al caminar').check();
+  await page.getByRole('button', { name: 'Volver' }).click();
   await expect.poll(async () => (await snapshot(page)).renderScale).toBe(0.6);
   await expect.poll(async () => (await snapshot(page)).fov).toBeGreaterThan(1.8);
   await page.screenshot({ path: info.outputPath('menu.png') });

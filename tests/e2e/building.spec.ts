@@ -15,6 +15,7 @@ test('carga edificio real, mueve con colisiones y conserva el mapa de practica',
   expect((await snap()).state.position.y).toBeGreaterThanOrEqual(-0.001);
   await page.keyboard.press('Escape');
   await info.attach('building-local.json',{body:JSON.stringify(await snap(),null,2),contentType:'application/json'});
+  await page.getByRole('button',{name:'Salir al menú principal'}).click();
   await page.getByLabel('Escenario',{exact:true}).selectOption('corporate-floor-practice');
   await expect(page).toHaveURL(/map=corporate-floor-practice/);
   await expect(page.getByRole('button',{name:/Entrar a la oficina/})).toBeEnabled({timeout:30000});

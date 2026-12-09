@@ -11,8 +11,10 @@ async function debug(page: Page) { return page.evaluate(() => { if (!window.__of
 async function join(page: Page, name: string, map = 'corporate-floor-practice') {
   await page.goto(`/?map=${map}&renderer=webgl2`);
   await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Opciones' }).click();
   await page.getByLabel('Resolución de la vista').fill('0.5');
   await page.getByLabel('Sombras', { exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Volver' }).click();
   await page.getByRole('button', { name: 'Recorrer en grupo' }).click();
   await page.getByLabel('Tu nombre').fill(name);
   await page.getByRole('button', { name: /Conectar a una sala/ }).click();
@@ -105,7 +107,7 @@ test('dos navegadores ven avatares y confirman movimiento, pausa y reconexión r
     await expect.poll(async () => (await debug(first)).network.phase, { timeout: 20000 }).toBe('connected');
     expect((await debug(first)).network.sessionId).toBe(own);
     await info.attach('two-players.json', { body: JSON.stringify([await debug(first), await debug(second)], null, 2), contentType: 'application/json' });
-    await first.getByRole('button', { name: 'Salir de la sala' }).click();
+    await first.getByRole('button', { name: 'Salir de la partida' }).click();
     await expect.poll(async () => (await debug(second)).network.players.length).toBe(1);
   } finally {
     if (!first.isClosed() && !second.isClosed()) await info.attach('last-two-players-state.json', { body: JSON.stringify([await debug(first), await debug(second)], null, 2), contentType: 'application/json' });

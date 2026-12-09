@@ -2,7 +2,7 @@ import { maps, mapIds, isTower, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
 
-import { defaultViewSettings, fpsConfig, networkConfig } from '@office/game-config';
+import { defaultViewSettings, networkConfig } from '@office/game-config';
 
 import type { ViewSettings } from '@office/game-config';
 
@@ -15,6 +15,7 @@ import { HuntScoreboard } from './HuntScoreboard';
 import { Lobby } from './Lobby';
 import { Podium } from './Podium';
 import { ScoreTable } from './ScoreTable';
+import { ViewOptions } from './ViewOptions';
 
 import type { Diagnostics } from '../game/performance-monitor';
 
@@ -131,7 +132,16 @@ export function App() {
 
   }
 
-  async function leave() { try { await session.current?.leave(); setMode('solo'); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
+  const [showOptions, setShowOptions] = useState(false);
+  // Esc dentro de una partida abre la pausa; el menú principal es solo para antes de entrar.
+  const paused = !locked && !inLobby && !inResults && (inRoom || network.phase === 'reconnecting' || (network.phase === 'local' && started));
+  const mainMenu = !locked && !inLobby && !inResults && !paused;
+  useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
+  useEffect(() => { if (locked || inLobby || inResults) setShowOptions(false); }, [locked, inLobby, inResults]);
+
+  function quitToMenu() { setStarted(false); setShowOptions(false); if (network.phase === 'local') session.current?.reset(); else void leave(); }
+
+  async function leave() { try { await session.current?.leave(); setMode('solo'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
 
   return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''}`}>
 
@@ -168,7 +178,7 @@ export function App() {
 
       {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <div className="crosshair" aria-hidden="true"><i /><b /></div>}
 
-      <div className="play-help"><kbd>ESC</kbd> Pausar y ajustar <span>·</span> <kbd>CTRL</kbd> Agacharte <span>·</span> <kbd>ESPACIO</kbd> Saltar{inTower && <><span>·</span><kbd>E</kbd> Usar puertas y botones</>}</div>
+      <div className="play-help"><kbd>ESC</kbd> Menú <span>·</span> <kbd>CTRL</kbd> Agacharte <span>·</span> <kbd>ESPACIO</kbd> Saltar{inTower && <><span>·</span><kbd>E</kbd> Usar puertas y botones</>}</div>
 
     </>}
 
@@ -181,7 +191,23 @@ export function App() {
     {inLobby && <Lobby onSettings={(next) => session.current?.setMatch(next)} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : maps[selectedMap].name}
       onReady={(ready) => session.current?.setReady(ready)} onStart={() => session.current?.startMatch()} onLeave={() => { void leave(); }} />}
 
-    {!locked && !inLobby && !inResults && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
+    {paused && <div className="menu-backdrop pause-backdrop"><section className="pause-menu" aria-label="Menú de pausa">
+      {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : <>
+        <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
+        {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
+        {error && <p role="alert" className="error-message">{error}</p>}
+        <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span></button>
+        <button type="button" className="secondary" onClick={() => setShowOptions(true)}>Opciones</button>
+        {network.phase === 'local' && <button type="button" className="secondary" onClick={() => session.current?.reset()}>Volver al punto de inicio</button>}
+        <button type="button" className="secondary" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}</button>
+      </>}
+    </section></div>}
+
+    {mainMenu && showOptions && <div className="menu-backdrop pause-backdrop"><section className="pause-menu" aria-label="Opciones">
+      <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} />
+    </section></div>}
+
+    {mainMenu && !showOptions && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
 
       <div className="intro"><div className="map-choice"><label htmlFor="map-choice">Escenario</label><select id="map-choice" value={selectedMap} disabled={network.phase !== 'local'} onChange={(event) => { const url = new URL(location.href); url.searchParams.set('map', event.target.value); location.assign(url); }}>
         <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="office-tower-props">Prop Hunt · esconderse y cazar</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
@@ -189,7 +215,7 @@ export function App() {
 
         <h1>Office<br /><em>Warfare.</em></h1>
 
-        <p className="intro-text">{started ? 'Tu recorrido está en pausa.' : 'Conoce el lugar antes de competir.'} {propHunt ? 'Escóndete como un objeto de la oficina o caza a quien lo haga. Los objetos cambian de lugar en cada ronda.' : inTower ? 'Explora seis pisos. Usa E junto a las puertas y botones; dentro del ascensor, elige piso con 1–6.' : 'Recorre los pasillos, salta las plataformas y encuentra el paso bajo.'}</p>
+        <p className="intro-text">Conoce el lugar antes de competir. {propHunt ? 'Escóndete como un objeto de la oficina o caza a quien lo haga. Los objetos cambian de lugar en cada ronda.' : inTower ? 'Explora seis pisos. Usa E junto a las puertas y botones; dentro del ascensor, elige piso con 1–6.' : 'Recorre los pasillos, salta las plataformas y encuentra el paso bajo.'}</p>
 
         <div className="mode-line"><span>{mode === 'group' ? '02' : '01'}</span><div><strong>{propHunt ? (mode === 'group' ? 'Prop Hunt' : 'Prueba de disfraces') : mode === 'group' ? 'Recorrido compartido' : 'Turno de práctica'}</strong><small>{propHunt ? (mode === 'group' ? `De 2 a ${networkConfig.maxPlayers} personas · al encontrado le toca cazar` : 'A solas, para probar. La partida necesita 2 personas') : mode === 'group' ? `Hasta ${networkConfig.maxPlayers} personas · combate libre` : 'Práctica de arma · sin objetivos'}</small></div></div>
 
@@ -205,9 +231,7 @@ export function App() {
 
           <label htmlFor="guest-name">Tu nombre</label><input id="guest-name" maxLength={20} value={guestName} disabled={inRoom || pending} onChange={(event) => setGuestName(event.target.value)} autoComplete="nickname" />
 
-          <p className="connection-status" role="status">{network.phase === 'local' ? 'Sin sala' : connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>
-
-          {inRoom && <details className="roster"><summary>Personas en la sala</summary><ul>{network.players.map((player) => <li key={player.id}>{player.name}{!player.connected && ' · reconectando'}</li>)}</ul></details>}
+          <p className="connection-status" role="status">{network.phase === 'local' ? 'Sin sala' : connectionLabels[network.phase]}</p>
 
         </div>}
 
@@ -217,35 +241,17 @@ export function App() {
 
         {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> :
 
-          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : mode === 'group' ? inRoom ? (network.lobby ? 'Entrar a la partida' : 'Entrar a la sala') : 'Conectar a una sala' : started ? 'Continuar recorrido' : 'Entrar a la oficina'} <span>↗</span></button>}
+          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : mode === 'group' ? 'Conectar a una sala' : 'Entrar a la oficina'} <span>↗</span></button>}
+
+        <button type="button" className="text-button" onClick={() => setShowOptions(true)}>Opciones</button>
 
         <p className="mouse-note">Al entrar, el mouse controla la vista. Pulsa Esc para soltarlo.</p>
-
-        {started && network.phase === 'local' && <button className="text-button" onClick={() => session.current?.reset()}>Volver al punto de inicio</button>}
 
         {network.phase !== 'local' && <button className="text-button" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
 
       </div>
 
-      <div className="setup"><div className="section-heading"><span>AJUSTA TU ESPACIO</span><small>ANTES DEL TURNO</small></div>
-
-        <label className="range-label" htmlFor="fov">Campo de visión <output>{settings.fov}°</output></label>
-
-        <input id="fov" type="range" min={fpsConfig.minFov} max={fpsConfig.maxFov} value={settings.fov} onChange={(event) => update('fov', Number(event.target.value))} />
-
-        <label className="range-label" htmlFor="sensitivity">Sensibilidad del mouse <output>{settings.sensitivity.toFixed(1)}</output></label>
-
-        <input id="sensitivity" type="range" min={fpsConfig.minSensitivity} max={fpsConfig.maxSensitivity} step="0.1" value={settings.sensitivity} onChange={(event) => update('sensitivity', Number(event.target.value))} />
-
-        <label className="range-label" htmlFor="render-scale">Resolución de la vista <output>{Math.round(settings.renderScale * 100)}%</output></label>
-
-        <input id="render-scale" type="range" min={fpsConfig.minRenderScale} max={fpsConfig.maxRenderScale} step="0.1" value={settings.renderScale} onChange={(event) => update('renderScale', Number(event.target.value))} />
-
-        <div className="checks"><label><input type="checkbox" checked={settings.shadows} onChange={(event) => update('shadows', event.target.checked)} />Sombras</label>
-
-          <label><input type="checkbox" checked={settings.headBob} onChange={(event) => update('headBob', event.target.checked)} />Balanceo al caminar</label></div>
-
-        <div className="section-heading controls-heading"><span>DOMINA EL RECORRIDO</span></div>
+      <div className="setup"><div className="section-heading controls-heading"><span>DOMINA EL RECORRIDO</span></div>
 
         <dl className="controls"><div><dt><kbd>W A S D</kbd></dt><dd>Moverte</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>Correr</dd></div><div><dt><kbd>ESPACIO</kbd></dt><dd>Saltar</dd></div><div><dt><kbd>CTRL</kbd></dt><dd>Agacharte</dd></div><div><dt><kbd>MOUSE</kbd></dt><dd>Mirar</dd></div><div><dt><kbd>CLICK DER.</kbd></dt><dd>Apuntar</dd></div><div><dt><kbd>CLICK IZQ.</kbd></dt><dd>Disparar</dd></div><div><dt><kbd>R</kbd></dt><dd>Recargar</dd></div>{propHunt && <><div><dt><kbd>F</kbd></dt><dd>Convertirte</dd></div><div><dt><kbd>X</kbd></dt><dd>Volver a ser godín</dd></div><div><dt><kbd>T</kbd></dt><dd>Quedarte quieto</dd></div><div><dt><kbd>Q / R</kbd></dt><dd>Girar disfrazado</dd></div><div><dt><kbd>TAB</kbd></dt><dd>Ver puntos</dd></div></>}</dl>
 

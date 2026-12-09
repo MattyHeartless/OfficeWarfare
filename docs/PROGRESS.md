@@ -305,3 +305,7 @@ Sala con personajes y estado "listo", inicio por quien la creó, cazador al azar
 
 Configuración de la sala, puntos acumulados, varias rondas, tabla con Tab y podio con los personajes. Pruebas: 104 unitarias/integración; build; partida manual de 3 rondas con tres pestañas. `test:e2e` y `test:multiplayer` sin ejecutar.
 
+### Menú de pausa
+
+Esc dentro de una partida abre Pausa (seguir, opciones, salir de la partida). Los ajustes de vista salieron del menú principal y viven en Opciones, también accesible con un botón del inicio. Verificado en navegador en práctica solo; la pausa dentro de una sala se revisó solo por tipos y pruebas, y `test:e2e`/`test:multiplayer` se actualizaron pero no se ejecutaron.
+
