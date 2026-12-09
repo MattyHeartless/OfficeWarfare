@@ -119,10 +119,15 @@ scene.render.filepath = f"{ROOT}/OWBala_preview.png"
 with contextlib.redirect_stdout(io.StringIO()):
     bpy.ops.render.render(write_still=True)
 
-# Exportación: se quitan las rotaciones de la vista previa.
+# Exportación: se quitan las rotaciones de la vista previa y se gira el eje de la bala
+# (punta en -Z de Blender) para que en glTF, que usa Y arriba, la punta quede hacia -Z (el frente).
 for obj, loc in ((bullet, (0, 0, 0)), (casing, (0, 0, 0))):
-    obj.rotation_euler = (0, 0, 0)
+    obj.rotation_euler = (math.radians(90), 0, 0)
     obj.location = loc
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 
 
 def export(obj, path):

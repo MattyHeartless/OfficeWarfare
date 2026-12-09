@@ -106,7 +106,13 @@ export async function createBulletEffects(scene: Scene) {
       for (const hole of holes) hole.setEnabled(false);
       holeCursor = 0;
     },
-    stats: () => ({ bullets: flights.length, holes: holes.filter((hole) => hole.isEnabled()).length, first: flights[0] ? { position: flights[0].pivot.position.asArray(), visibleMeshes: flights[0].pivot.getChildMeshes().filter((m) => m.isVisible && m.isEnabled()).length, trailEnabled: flights[0].trail.isEnabled() } : null }),
+    stats: () => ({ bullets: flights.length, holes: holes.filter((hole) => hole.isEnabled()).length, first: flights[0] ? { position: flights[0].pivot.position.asArray(), visibleMeshes: flights[0].pivot.getChildMeshes().filter((m) => m.isVisible && m.isEnabled()).length, trailEnabled: flights[0].trail.isEnabled(),
+      direction: flights[0].direction.asArray(),
+      // Tamaño del modelo en el mundo por eje: el más largo debe ir con la dirección del vuelo.
+      extent: (() => { const boxes = flights[0].pivot.getChildMeshes().filter((m) => m.getTotalVertices() > 0).map((m) => { m.computeWorldMatrix(true); return m.getBoundingInfo().boundingBox; });
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        for (const b of boxes) { b.minimumWorld.asArray().forEach((v, i) => { lo[i] = Math.min(lo[i]!, v); }); b.maximumWorld.asArray().forEach((v, i) => { hi[i] = Math.max(hi[i]!, v); }); }
+        return hi.map((v, i) => v - lo[i]!); })() } : null }),
     activeBullets: () => flights.length, activeHoles: () => holes.filter((hole) => hole.isEnabled()).length,
     dispose() { for (const p of pivots) p.dispose(); for (const t of trails) t.dispose(); for (const h of holes) h.dispose(); holeMaterial.dispose(); texture.dispose(); trailMaterial.dispose(); container.dispose(); }
   };
