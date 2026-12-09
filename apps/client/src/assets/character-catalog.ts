@@ -11,3 +11,12 @@ export function readCharacterLook(): CharacterLook {
     return defaultCharacterLook;
   }
 }
+
+export const playerNameStorageKey = 'ow.player-name.v1';
+/** Solo letras, números, espacios, guion y guion bajo (lo mismo que valida el servidor), máximo 20. */
+export function cleanPlayerName(value: string): string { return value.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 20); }
+export function readPlayerName(): string {
+  try { return cleanPlayerName(localStorage.getItem(playerNameStorageKey) ?? '').trim() || 'Invitado'; }
+  catch { return 'Invitado'; }
+}
+

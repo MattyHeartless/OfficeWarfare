@@ -9,6 +9,7 @@ let proxy: NetworkProxy;
 let logs = '';
 async function debug(page: Page) { return page.evaluate(() => { if (!window.__officeDebug) throw new Error('Falta diagnóstico.'); return window.__officeDebug.snapshot(); }); }
 async function join(page: Page, name: string, map = 'corporate-floor-practice') {
+  await page.addInitScript((value) => localStorage.setItem('ow.player-name.v1', value), name);
   await page.goto(`/?map=${map}&renderer=webgl2`);
   await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled({ timeout: 30000 });
   await page.getByRole('button', { name: 'Opciones' }).click();
@@ -16,7 +17,6 @@ async function join(page: Page, name: string, map = 'corporate-floor-practice') 
   await page.getByLabel('Sombras', { exact: true }).uncheck();
   await page.getByRole('button', { name: 'Volver' }).click();
   await page.getByRole('button', { name: 'Oficina en grupo' }).click();
-  await page.getByLabel('Tu nombre').fill(name);
   await page.getByRole('button', { name: /Conectar a una sala/ }).click();
   await expect(page.getByRole('button', { name: 'Entrar a la sala' })).toBeEnabled({ timeout: 20000 });
 }

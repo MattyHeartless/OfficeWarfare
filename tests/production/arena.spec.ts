@@ -37,10 +37,11 @@ test('el cliente de producción entra a una sala del servidor compilado', async 
     await expect.poll(() => new Promise<boolean>((resolve) => { const socket = createConnection(2567, '127.0.0.1'); socket.once('connect', () => { socket.end(); resolve(true); }); socket.once('error', () => resolve(false)); })).toBe(true);
     const first = await a.newPage(), second = await b.newPage();
     for (const [page, name] of [[first, 'Producción A'], [second, 'Producción B']] as const) {
+      await page.addInitScript((value) => localStorage.setItem('ow.player-name.v1', value), name);
       await page.goto('/?map=corporate-floor-practice&renderer=webgl2');
       await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled();
-      await page.getByLabel('Resolución de la vista').fill('0.5'); await page.getByLabel('Sombras', { exact: true }).uncheck();
-      await page.getByRole('button', { name: 'Oficina en grupo' }).click(); await page.getByLabel('Tu nombre').fill(name);
+      await page.getByRole('button', { name: 'Opciones' }).click(); await page.getByLabel('Resolución de la vista').fill('0.5'); await page.getByLabel('Sombras', { exact: true }).uncheck(); await page.getByRole('button', { name: 'Volver' }).click();
+      await page.getByRole('button', { name: 'Oficina en grupo' }).click();
       await page.getByRole('button', { name: 'Conectar a una sala' }).click();
       await expect(page.getByRole('button', { name: 'Entrar a la sala' })).toBeEnabled();
     }

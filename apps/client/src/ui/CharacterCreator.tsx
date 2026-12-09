@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   characterCatalog, characterCategories, characterPieceColor, characterStorageKey, fabricColors,
-  parseCharacterLook, randomCharacterLook, readCharacterLook, selectCharacterPiece, skinColors,
+  cleanPlayerName, parseCharacterLook, playerNameStorageKey, randomCharacterLook, readCharacterLook, readPlayerName, selectCharacterPiece, skinColors,
 } from '../assets/character-catalog';
 import type { CharacterCategory, CharacterColor } from '../assets/character-catalog';
 import type { createCharacterPreview } from '../game/character-preview';
@@ -16,6 +16,7 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createCharacterPreview>> | null>(null);
   const [look, setLook] = useState(readCharacterLook);
+  const [name, setName] = useState(() => { const saved = readPlayerName(); return saved === 'Invitado' ? '' : saved; });
   const [category, setCategory] = useState<CharacterCategory>('cabeza');
   const [ready, setReady] = useState(false);
   const [previewError, setPreviewError] = useState('');
@@ -65,6 +66,7 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
   function save() {
     try {
       localStorage.setItem(characterStorageKey, JSON.stringify(look));
+      localStorage.setItem(playerNameStorageKey, name.trim() || 'Invitado');
       onClose();
     } catch (error) {
       console.error('No se pudo guardar el personaje.', error);
@@ -111,6 +113,10 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
           <h1 id="character-title">Crear personaje</h1>
           <button type="button" className="character-secondary" onClick={() => setLook(randomCharacterLook())}>Al azar</button>
         </header>
+        <div className="character-name">
+          <label htmlFor="player-name">Tu nombre</label>
+          <input id="player-name" value={name} maxLength={20} placeholder="Invitado" autoComplete="nickname" onChange={(event) => setName(cleanPlayerName(event.target.value))} />
+        </div>
         <div className="character-categories" role="group" aria-label="Categorías de vestuario">
           {characterCategories.map((item) => <button key={item} type="button"
             aria-pressed={category === item} onClick={() => setCategory(item)}>{categoryLabels[item]}</button>)}
