@@ -163,7 +163,7 @@ describe('Salas reales con SDK y WebSocket', () => {
       const ready = await waitSnapshot(a, (s) => s.lobby?.ready.includes(b.sessionId) === true);
       expect(ready.lobby?.phase).toBe('lobby');
       a.send('lobby', { type: 'start' });
-      await waitSnapshot(b, (s) => s.lobby?.phase === 'playing');
+      await waitSnapshot(b, (s) => s.lobby?.phase === 'loading');
     } finally {
       for (const room of rooms.splice(0)) { room.reconnection.enabled = false; await room.leave(); }
       endpoint = previous; await lobbyServer.gracefullyShutdown(false);

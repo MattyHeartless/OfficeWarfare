@@ -19,6 +19,6 @@ export function createGameServer(options: ServerOptions = {}): Server {
     }
   });
   const server = new Server({ transport, gracefullyShutdown: false });
-  server.define(roomConfig.name, ConfiguredArenaRoom).filterBy(['mapId']);
+  server.define(roomConfig.name, ConfiguredArenaRoom).filterBy(options.lobby === false ? ['mapId'] : ['mode']);
   return server;
 }

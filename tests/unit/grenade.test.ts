@@ -54,5 +54,14 @@ describe('Taza granada', () => {
     a.state = createMovementState({ x: -20, y: 0, z: -11 });
     bomb(2.1, -11); run(world, 0.2);
     expect(b.combat.alive).toBe(false); expect(a.combat.eliminations).toBe(1); expect(b.combat.deaths).toBe(1);
+    expect(b.combat.lastElimination).toMatchObject({ byId: a.id, byName: a.name, cause: 'grenade' });
+    expect(b.combat.lastDamage).toMatchObject({ origin: { x: 2.1, z: -11 } });
+  });
+  it('identifica una eliminación con la propia taza sin dar crédito por un rival', () => {
+    const { world, a } = duel(12); a.combat.health = 1;
+    (world.grenades as unknown as { live: unknown[] }).live.push({ id: 300, owner: a.id, position: { ...a.state.position, y: 0.5 }, velocity: { x: 0, y: 0, z: 0 }, bounces: 0, exploded: false, bornTick: 0, explodeTick: world.tick + 1, removeTick: Number.MAX_SAFE_INTEGER });
+    run(world, 0.2);
+    expect(a.combat.alive).toBe(false); expect(a.combat.eliminations).toBe(0);
+    expect(a.combat.lastElimination).toMatchObject({ byId: a.id, byName: a.name, cause: 'grenade' });
   });
 });

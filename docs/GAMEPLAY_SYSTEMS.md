@@ -1,5 +1,31 @@
 # Sistemas de juego
 
+## Recarga automática
+
+La pistola y el rifle recargan solos al quedarse vacío el cargador, si queda reserva. R permite recargar antes de vaciarlo. Al terminar, mantener el gatillo continúa disparando con el rifle; con la pistola se necesita otro clic. Sin reserva, el HUD indica que falta munición. Prop Hunt conserva su política de reserva y solo recarga a quien está cazando durante la cacería. Ver ADR-018.
+
+## Teclado durante la partida
+
+Mantener C agacha y C+W avanza agachado. Shift corre, Espacio salta, Tab abre el marcador y Esc abre la pausa. Ctrl deja de ser un control del juego para evitar combinaciones con atajos del navegador. Los eventos de atajos que llegan a la página se cancelan solo mientras está capturado el mouse; en menús y campos se conserva el teclado normal. Los atajos reservados por navegador o sistema operativo no se pueden garantizar desde la página; ver ADR-017.
+
+## Apariciones del edificio
+
+FFA y Prop Hunt utilizan 24 puntos establecidos, cuatro por piso. Al iniciar y reaparecer, el servidor elige un punto libre con preferencia por distancia a otros jugadores, pisos menos ocupados y posiciones menos usadas. Las nuevas rondas de Prop Hunt vuelven a repartir al grupo. Si todos los puntos están ocupados, se espera a que alguno quede libre. Se conservan los tiempos y la protección de aparición existentes. El recorrido local y el piso de práctica mantienen sus posiciones de prueba. Ver ADR-016.
+
+## Avisos de combate
+
+En ambos modos, recibir daño real muestra brevemente bordes rojos y una marca orientada hacia el origen del último golpe respecto a tu vista. Las explosiones señalan el lugar de la taza; un golpe centrado muestra «Daño cercano». Si te eliminan, aparece «NOXHI te sacó de la junta» con el nombre confirmado de quien lo hizo. Reaparecer limpia la señal de daño. ADR-014 y ADR-015 documentan reglas de presentación y límites.
+
+## Todos contra todos · 2026-12-09
+
+En grupo, quien crea la sala configura mapa, duración y límite de eliminaciones. De 2 a 8 participantes; todos salvo quien administra deben marcar que están listos. Cambiar ajustes borra los listos. El mapa se carga al iniciar y el grupo conserva la sala. Tras la confirmación de carga comienza una cuenta de tres segundos.
+
+La partida termina cuando alguien alcanza el límite o se agota el tiempo, lo que ocurra primero. Una eliminación de un rival suma uno. Al morir se conserva el marcador y se reaparece con las reglas de combate existentes. Al terminar el tiempo gana quien más eliminaciones tenga; si hay empate en eliminaciones, comparten la victoria. Las muertes se muestran por separado y no desempatan. Tab abre el marcador y Esc abre el menú sin detener el servidor.
+
+No entran personas nuevas durante la partida. Una desconexión conserva la plaza durante 15 segundos; reconectar conserva identidad y cifras. Al quedar menos de dos plazas termina sin ganador. Si se retira quien administra, el control pasa a otra persona. Los resultados se mantienen hasta que quien administra devuelve al grupo a la espera. El próximo inicio limpia mapa, inventario y puntuaciones. Una carga que supera 60 segundos termina con un aviso y sin ganador.
+
+Decisiones y detalles de resolución en ADR-013; verificación y pendientes de aceptación en PROGRESS y TESTING. Los apartados posteriores conservan planes o entregas anteriores.
+
 ## Edificio de seis pisos
 
 El escenario inicial permite caminar por Mantenimiento, Contabilidad, Administración, Recursos Humanos, IT y Oficina del Jefe. E usa puertas cercanas y botones del ascensor. Dentro de la cabina, 1–6 elige destino; durante el viaje no se puede salir ni saltar. El servidor impide cerrar sobre un jugador y abre únicamente en el piso de llegada. Las escaleras permiten subir sin saltar con escalones de hasta 0.22 m; no se añadió esa ayuda al mapa de práctica.

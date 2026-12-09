@@ -12,7 +12,11 @@ export function createCombatState(tick = 0): CombatState {
     stash: { 'ow-2000': { ammo: weaponStats['ow-2000'].magazineSize, reserve: weaponStats['ow-2000'].reserveAmmo }, 'ow-m4': { ammo: weaponStats['ow-m4'].magazineSize, reserve: weaponStats['ow-m4'].reserveAmmo } },
     reserve: first.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(first.equipSeconds),
     respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false, grenadeReadyTick: 0,
-    shots: 0, reloads: 0, eliminations: 0, deaths: 0, lastShot: null };
+    shots: 0, reloads: 0, eliminations: 0, deaths: 0, lastShot: null, lastElimination: null, lastDamage: null };
+}
+function beginReload(c: CombatState, tick: number) {
+  const weapon = weaponStats[c.weapon];
+  c.state = 'Reloading'; c.readyTick = tick + ticks(c.ammo === 0 ? weapon.reloadEmptySeconds : weapon.reloadSeconds); c.reloads++;
 }
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
 export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
@@ -37,11 +41,16 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   }
   if (tick < c.readyTick) { if (input) c.fireHeld = input.fire; return; }
   c.state = c.ammo === 0 ? 'Empty' : input?.sprint && !input.aim ? 'Sprinting' : input?.aim ? 'Aiming' : 'Idle';
+  // Tras la última bala se respeta su cadencia/animación y se recarga aunque se suelte el gatillo.
+  if (c.ammo === 0 && c.reserve > 0 && player.connected) {
+    if (input) c.fireHeld = input.fire;
+    beginReload(c, tick); return;
+  }
   if (!input || !player.connected) return;
   // La pistola dispara una vez por clic; el rifle sigue mientras se mantenga.
   const pressed = w.fireType === 'auto' ? input.fire : input.fire && !c.fireHeld; c.fireHeld = input.fire;
   if (input.reload && c.ammo < w.magazineSize && c.reserve > 0) {
-    c.state = 'Reloading'; c.readyTick = tick + ticks(c.ammo === 0 ? w.reloadEmptySeconds : w.reloadSeconds); c.reloads++; return;
+    beginReload(c, tick); return;
   }
   if (!pressed || !c.ammo || c.state === 'Sprinting') return;
   c.protectedUntilTick = 0; c.ammo--; c.shots++; c.state = 'Firing'; c.readyTick = tick + ticks(1 / w.shotsPerSecond);
@@ -58,8 +67,10 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   let damage = 0;
   if (target && (hunt || tick >= target.combat.protectedUntilTick)) {
     damage = Math.min(w.damage, target.combat.health); target.combat.health -= damage;
+    if (damage > 0) target.combat.lastDamage = { tick, origin: { ...origin }, amount: damage };
     if (target.combat.health === 0) {
       target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
+      target.combat.lastElimination = { tick, byId: player.id, byName: player.name, cause: 'shot' };
       target.combat.state = 'Empty'; player.combat.eliminations++;
       hunt?.found(target, player, tick);
     }

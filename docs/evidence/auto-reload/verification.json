@@ -1,0 +1,38 @@
+{
+  "recordedAt": "2026-12-09T19:11:24.409Z",
+  "protocol": 12,
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "warning": "Tama?o del motor"
+  },
+  "unit": {
+    "passed": 162,
+    "failed": 0
+  },
+  "browser": {
+    "startTime": "2026-12-09T19:08:57.673Z",
+    "duration": 101806.243,
+    "expected": 19,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "scope": [
+    "Dos armas: duraci?n, reserva, ausencia de entradas y una sola recarga",
+    "Gatillo sostenido seg?n tipo de arma y restricciones de Prop Hunt",
+    "Servidor real con SDK vac?a rifle sin enviar R",
+    "Navegador vac?a ambas armas con mouse y verifica ReloadEmpty, sonido y reserva"
+  ],
+  "userValidation": "El usuario confirm? que lo valid? y funciona; no especific? modo o equipo.",
+  "notRepeated": [
+    "Suites test:ffa, test:production y test:multiplayer completas"
+  ],
+  "sourceSha256": {
+    "packages/simulation/src/combat.ts": "74faabae6ff4492994583f3823b0b32415bb3d1e2e66882e541c54224561ca14",
+    "apps/client/src/ui/App.tsx": "4a46c55e5a88a7b09ff54a1366c065d627fdec1c0c8b10179f06f3062091ecb5",
+    "tests/unit/auto-reload.test.ts": "83904a68daf5ad05ddfce50f385ec3ecb9c11ca45f04b12d5936ecf763fff753",
+    "tests/integration/auto-reload.test.ts": "efbf2c5d80c4fd4540aea5695d70e43f304233d85dd22f6c1f828303528cb9f6",
+    "tests/e2e/auto-reload.spec.ts": "a9c16e55823dcacf33af5fd3bbbeadf1f8573142c02d4b787e7fccae6dc1f3ee"
+  }
+}

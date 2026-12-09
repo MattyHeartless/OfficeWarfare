@@ -1,0 +1,61 @@
+{
+  "combat": {
+    "health": 100,
+    "alive": true,
+    "ammo": 30,
+    "weapon": "ow-m4",
+    "stash": {
+      "ow-2000": {
+        "ammo": 12,
+        "reserve": 48
+      },
+      "ow-m4": {
+        "ammo": 30,
+        "reserve": 120
+      }
+    },
+    "reserve": 90,
+    "state": "Idle",
+    "readyTick": 362,
+    "respawnTick": 0,
+    "protectedUntilTick": 0,
+    "fireHeld": false,
+    "grenadeReadyTick": 0,
+    "shots": 42,
+    "reloads": 2,
+    "eliminations": 0,
+    "deaths": 0,
+    "lastShot": {
+      "tick": 284,
+      "origin": {
+        "x": 0,
+        "y": 1.6400000000000001,
+        "z": -11
+      },
+      "point": {
+        "x": 35.311493377259076,
+        "y": 63.502504862134415,
+        "z": 25.41605315860278
+      },
+      "targetId": null,
+      "damage": 0
+    },
+    "lastElimination": null,
+    "lastDamage": null
+  },
+  "audio": {
+    "reloadReady": true,
+    "reloadsStarted": 2,
+    "id": "ow-2000",
+    "state": "running",
+    "bufferReady": true,
+    "duration": 0.6,
+    "shotsStarted": 42,
+    "activeVoices": 0,
+    "stolenVoices": 0,
+    "lastMix": {
+      "gain": 1,
+      "pan": 0
+    }
+  }
+}

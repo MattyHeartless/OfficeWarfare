@@ -8,7 +8,8 @@
 | ENV-05 | WebGPU requestDevice falla al cargar dxcompiler.dll, Windows error 87, en prueba específica | Render WebGPU sin acreditar; fallback WebGL2 sí funciona tras el fallo real | Revalidar en equipo/navegador con WebGPU operativo, sin modificar DLL del sistema desde el proyecto |
 | ENV-04 | python es acceso Store; py 3.14.10 sí funciona | Scripts externos deben usar py o ruta explícita | Preferir Python embebido de Blender para modelado |
 | BUILD-01 | Paquetes internos empaquetados en JS por esbuild | Resuelto: Node ejecuta servidor compilado sin tsx | Ver metafile y pruebas de producción |
-| GAME-01 | Combate libre con OW-2000 implementado y probado | Falta partida con reloj, victoria, resultados y revancha | Fase 4 |
+| GAME-01 | Todos contra todos ya incluye reloj, victoria, resultados y vuelta a la espera (ADR-013) | Falta sesión humana, ciclo con ocho clientes y cierre por tiempo en una partida completa de navegador | Completar aceptación de fase 4; ver PROGRESS y TESTING |
+| GAME-03 | Una orden de recarga recibida durante el intervalo entre disparos se descarta en las reglas de combate existentes | Puede ser necesario pulsar R otra vez tras dejar de disparar; observado en el duelo automatizado | Evaluar una cola de recarga en una mejora de combate separada |
 | GAME-02 | Collider AABB cuadrado; escalones de hasta 0.22 m en el edificio, sin rampas; mesas con volumen completo | No simula cápsula ni espacio exacto bajo muebles; práctica conserva movimiento anterior | Revisar con mapas definitivos |
 | SEC-01 | Validación, secuencias, cuotas por conexión, origen y aislamiento conectados/probados | Alcance limitado a movimiento/invitados; no endurecimiento completo de producción | Ver NET-01 y seguridad de fase 10 |
 | PERF-01 | Ocho contextos gráficos y servidor medidos; falta hardware objetivo y sesiones largas/humanas | No se acredita 60 FPS en gama media ni carga de muchas salas | Ver PERFORMANCE y evidencia de fase 2 |

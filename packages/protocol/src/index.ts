@@ -1,6 +1,7 @@
 import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
+import { ffaMaps, ffaChoices } from '@office/game-config/ffa';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { networkConfig, weaponSlots } from '@office/game-config';
@@ -23,6 +24,7 @@ export const characterLookSchema = z.unknown().transform((value, ctx): Character
   return z.NEVER;
 });
 export const guestSchema = z.strictObject({
+  mode: z.enum(['ffa', 'prop-hunt']).optional(),
   version: z.literal(networkConfig.protocolVersion),
   appearance: characterLookSchema.default(() => structuredClone(defaultCharacterLook)),
   mapId: z.enum(mapIds).default('corporate-floor-practice'),
@@ -46,6 +48,9 @@ export const combatStateSchema = z.strictObject({
   grenadeReadyTick: z.number().int().nonnegative(),
   shots: z.number().int().nonnegative(), reloads: z.number().int().nonnegative(),
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
+  lastDamage: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, amount: z.number().positive().max(160) }).nullable(),
+  lastElimination: z.strictObject({ tick: z.number().int().nonnegative(), byId: z.string().min(1).max(64), byName: guestSchema.shape.name,
+    cause: z.enum(['shot', 'grenade']) }).nullable(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
     targetId: z.string().nullable(), damage: z.number().nonnegative() }).nullable()
 });
@@ -66,12 +71,26 @@ export const huntSettingsSchema = z.strictObject({
   hideSeconds: z.number().int().min(limits.hideSeconds[0]).max(limits.hideSeconds[1]),
   rounds: z.number().int().min(limits.rounds[0]).max(limits.rounds[1])
 });
+export const ffaSettingsSchema = z.strictObject({
+  mapId: z.enum(ffaMaps),
+  durationSeconds: z.number().int().refine(v => (ffaChoices.durationSeconds as readonly number[]).includes(v)),
+  eliminationLimit: z.number().int().refine(v => (ffaChoices.eliminationLimit as readonly number[]).includes(v))
+});
 export const lobbySchema = z.strictObject({
-  phase: z.enum(['lobby', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
-  round: z.number().int().nonnegative(), settings: huntSettingsSchema
+  phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
+  round: z.number().int().nonnegative(), settings: huntSettingsSchema,
+  ffa: z.strictObject({
+    settings: ffaSettingsSchema,
+    revision: z.number().int().nonnegative(), loaded: z.array(z.string()).max(networkConfig.maxPlayers),
+    deadlineTick: z.number().int().nonnegative(), endsTick: z.number().int().nonnegative(),
+    result: z.strictObject({ reason: z.enum(['limit', 'time', 'players', 'loading']), winners: z.array(z.string()).max(networkConfig.maxPlayers),
+      ranking: z.array(z.strictObject({ id: z.string(), name: z.string(), eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative() })).max(networkConfig.maxPlayers) }).nullable()
+  }).optional()
 });
 export type LobbyState = z.infer<typeof lobbySchema>;
 export const lobbyMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('ffa-settings'), settings: ffaSettingsSchema.partial().refine(s => Object.keys(s).length > 0) }),
+  z.strictObject({ type: z.literal('loaded'), mapId: z.enum(ffaMaps), revision: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),

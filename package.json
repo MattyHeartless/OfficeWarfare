@@ -12,9 +12,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --reporter=default --reporter=json --outputFile=test-results-unit/report.json",
     "test:e2e": "playwright test",
+    "test:ffa": "playwright test --config playwright.ffa.config.ts",
     "test:production": "playwright test --config playwright.production.config.ts",
     "test:multiplayer": "pnpm --filter @office/game-server build && playwright test --config playwright.multiplayer.config.ts",
-    "check:all": "pnpm check && pnpm test:e2e && pnpm test:production && pnpm test:multiplayer",
+    "check:all": "pnpm check && pnpm test:e2e && pnpm test:ffa && pnpm test:production && pnpm test:multiplayer",
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "inspect": "node tools/inspect.mjs",
     "dev:lan": "pnpm --filter @office/game-server build && node tools/dev-lan.mjs"

@@ -1,5 +1,109 @@
 # Pruebas y evidencia
 
+## Portada de oficina · 2026-12-09
+
+1. **Objetivo y alcance.** Rediseño solicitado: godín a la izquierda, logo y tres acciones a la derecha; selección de modos al iniciar.
+2. **Decisiones.** ADR-019 y HOME_DESIGN. Fondo real del mapa con cámara aleatoria independiente del jugador; receta guardada para el personaje.
+3. **Archivos e implementación.** HomeMenu, App, home-menu.css, vista de personajes, motor y GameSession; ajustes en diálogo, navegación por teclado y movimiento reducido. Logo SVG original, sin dependencias nuevas.
+4. **Pruebas y resultados.** Tipos y build aprobados. 162 unitarias/integración pasan al limitar a dos trabajadores tras un timeout con navegadores concurrentes. 20 de 21 E2E iniciales pasan; el caso restante de ajustes se corrigió ocultando el menú de fondo del diálogo y pasó por separado. Recorrido dirigido de dos navegadores FFA aprobado. Repetición completa final detenida a petición del usuario; no se declara aprobada.
+5. **Limitaciones.** Capturas WebGL2; WebGPU no se vuelve a validar. El acabado del fondo es el modelo actual, no la ilustración. Revisión visual automática abierta con 27 hallazgos iniciales, muchos de estructura de página comercial que no aplica al juego; se corrigieron foco de canvas y contraste, sin repetir esa revisión. El usuario solicitó terminar.
+6. **Aceptación y roadmap.** Implementado y disponible en LAN, pendiente de revisión visual del usuario. No cierra los pendientes de fase 4 ni inicia otra fase.
+
+
+## Recarga automática · 2026-12-09
+
+ADR-018. Tipos, build, 162 unitarias/integración y 19 E2E aprobados antes del rediseño de portada. El usuario confirmó que funciona; no especificó equipo ni modo. Prueba SDK real del rifle sin R y navegador con ambas armas, animación, sonido y reserva. Evidencia en `evidence/auto-reload/verification.json`, `result.json` y dos capturas. Se reinició `pnpm dev:lan` con el servidor compilado actualizado. No se declara repetida la suite completa de FFA, producción ni ocho equipos.
+
+Reproducir: `pnpm typecheck`, `pnpm test`, `pnpm build`; con cliente abierto, `$env:PW_CHROME='1'; $env:PW_REUSE_SERVER='1'; pnpm test:e2e`.
+
+## Teclado sin Ctrl · 2026-12-09
+
+ADR-017, protocolo 12 sin cambios. **Tipos y build aprobados; 155 unitarias/integración, 18 E2E y un recorrido de red dirigido aprobados.** El recorrido de red es el caso de dos navegadores de FFA con cambio de mapa, reconexión y marcador, ampliado con postura agachada mediante C+W confirmada por el servidor. No se repitió la suite completa FFA ni producción/multijugador para este ajuste. Continúa el aviso de tamaño del motor.
+
+Evidencia en [`evidence/keyboard-controls/verification.json`](evidence/keyboard-controls/verification.json), captura de caminar agachado y registro de [`delivered-shortcuts.json`](evidence/keyboard-controls/delivered-shortcuts.json).
+
+Las pruebas de navegador comprueban C+W, soltar C para levantarse, Esc para limpiar movimiento, pérdida de foco y paso bajo usando C. Los eventos DOM de Ctrl+R, Ctrl+W, Meta+1, Alt+F, F5 y Control se cancelan cuando llegan al controlador y no provocan acciones de juego. Fuera de la captura se conserva el evento normal y se puede editar Opciones. Esos eventos DOM no acreditan que un Ctrl+W nativo reservado por el navegador se bloquee: por eso Ctrl deja de ser un control y se usa C. Los requisitos oficiales y el límite están enlazados en ADR-017.
+
+Reproducir `pnpm typecheck`, `pnpm test`, `pnpm build`; con el cliente de 5173 abierto, `$env:PW_CHROME='1'; $env:PW_REUSE_SERVER='1'; pnpm test:e2e`. Caso de red: `pnpm exec playwright test --config playwright.ffa.config.ts tests/ffa/match.spec.ts --grep 'dos navegadores'`. La herramienta auxiliar de personaje se actualizó a C y pasó `node --check`, sin repetir su comprobación completa de red.
+
+La URL `http://10.10.30.28:5173` respondió 200 y sirve el controlador actualizado con C. No se reinició el servidor de partidas: el cambio es del cliente. Recargar las pestañas abiertas para recibir instrucciones y controles nuevos. Se conservan los demás pendientes de fase 4.
+
+## Apariciones repartidas · 2026-12-09
+
+ADR-016, protocolo 12 sin cambio de formato. **Tipos y build aprobados; 155 unitarias/integración, 16 E2E y 4 recorridos multicliente aprobados.** Se mantiene el aviso de tamaño del motor. Evidencia en [`evidence/distributed-spawns/verification.json`](evidence/distributed-spawns/verification.json), posiciones oficiales y de cada cliente en [`positions.json`](evidence/distributed-spawns/positions.json), más cuatro capturas.
+
+La simulación comprueba 30 semillas de ocho jugadores por cada modo del edificio (60 salas), repartidos por los seis pisos y sin superposición con mapa, cuerpos u objetos. Comprueba 40 reapariciones por modo, misma semilla/mismo resultado, semillas diferentes, nueva ronda de Prop Hunt y entrada durante una ronda activa. También comprueba puntos bloqueados, distancia preferida y espera/reintento si no hay ningún punto libre. En esta última prueba solo se valida la víctima: el obstáculo de prueba que cubre todo el mapa puede desplazar otros cuerpos y no representa geometría real.
+
+En navegador, dos contextos reales inician FFA en el edificio y se observan en pisos 3 y 1; otros dos inician Prop Hunt en pisos 2 y 6. Son resultados de esa semilla, no pisos fijos. Se captura cada vista y se comprueba que las posiciones se mantengan sobre su piso. Los dos recorridos anteriores de cambio de mapa/reconexión y duelo hasta diez eliminaciones también pasan.
+
+Reproducir con `pnpm typecheck`, `pnpm test`, `pnpm build`; con cliente de desarrollo en 5173, `$env:PW_CHROME='1'; $env:PW_REUSE_SERVER='1'; pnpm test:e2e`, después `pnpm test:ffa`. Solo el reparto de red: `pnpm exec playwright test --config playwright.ffa.config.ts tests/ffa/spawns.spec.ts`.
+
+Se reinició `pnpm dev:lan`. La comprobación separada por IP local crea una sala temporal de ocho conexiones SDK y exige que al comenzar estén repartidas por los seis pisos; sus resultados se conservan en [`lan.json`](evidence/distributed-spawns/lan.json). Esto no acredita ocho navegadores ni ocho equipos físicos. No se repitieron las suites completas de producción/multijugador ni una nueva sesión humana. Se conservan el arranque inicial del recorrido local y las posiciones del piso de práctica.
+
+## Señales de daño · 2026-12-09
+
+Protocolo 12, ADR-015. **Tipos y build aprobados; 145 pruebas unitarias/integración, 16 E2E y 2 recorridos FFA aprobados.** Se conserva el aviso de tamaño del motor. Evidencia y huellas de archivos en [`evidence/damage-feedback/verification.json`](evidence/damage-feedback/verification.json), con capturas de práctica, Prop Hunt y un impacto real de red.
+
+La simulación comprueba que disparos y explosiones escriben su origen al descontar vida, que la protección evita el aviso y que reaparecer lo limpia. Las pruebas de presentación comprueban frente/derecha/espalda/izquierda, giro de la vista, intensidad, desaparición sin reiniciarse por cada snapshot, envejecimiento con la simulación detenida, impactos antiguos al reconectar y origen cercano sin dirección inventada. El protocolo rechaza daño negativo e intenciones que intenten asignar el impacto.
+
+En navegador se preparan estados de daño expresamente para inspeccionar bordes rojos, arco y limpieza en práctica y Prop Hunt. El duelo FFA sí usa impactos reales de teclado/mouse contra el servidor: la víctima ve tanto daño como dirección y mantiene el aviso de quién la eliminó. El efecto no modifica colisiones ni combate. La opción de movimiento reducido se implementa por CSS y no se midió con una persona que use esa preferencia.
+
+Reproducir: `pnpm typecheck`, `pnpm test`, `pnpm build`; con el cliente en 5173, `$env:PW_CHROME='1'; $env:PW_REUSE_SERVER='1'; pnpm test:e2e`, seguido de `pnpm test:ffa`. Las capturas de `tests/e2e/damage.spec.ts` son escenarios de presentación, no sesiones humanas.
+
+Se reinició `pnpm dev:lan` y se verificó HTTP 200 y protocolo 12 por WebSocket en `http://10.10.30.28:5173`. Recargar las pestañas anteriores. No se repitieron las suites completas de producción/multijugador ni una sesión humana; permanecen los demás pendientes de fase 4. Solo se muestra el último origen horizontal, sin radar ni altura del atacante.
+
+## Aviso de eliminación en todos los modos · 2026-12-09
+
+Protocolo 11, ADR-014. Tipos y build de cliente/servidor aprobados; **141 pruebas unitarias/integración, 14 E2E generales y 2 recorridos FFA aprobados**. Continúa el aviso conocido por tamaño del motor. Evidencia separada de la fase anterior: [`evidence/elimination-notice/verification.json`](evidence/elimination-notice/verification.json), con capturas de FFA y Prop Hunt y huellas de los archivos verificados.
+
+- Combate: registra quién aplica el disparo mortal, sin repetir la eliminación; conserva el dato al reaparecer.
+- Granadas: registra dueño de la taza y diferencia la propia, sin conceder una eliminación de rival por daño propio.
+- Prop Hunt: disparos reales de la simulación conservan el nombre del cazador al convertir a la presa; la siguiente ronda limpia el dato.
+- Mensajes: el nombre sigue disponible si el atacante sale; se retira tras reaparecer y vencer los seis segundos; los mensajes del cliente no pueden inventar al atacante.
+- FFA de navegador: en el duelo real hasta diez eliminaciones, la víctima ve «Ana te sacó de la junta».
+- Prop Hunt de navegador: estado de eliminación de prueba, sin atribuirlo a un duelo de red; se comprueba «NOXHI te sacó de la junta» y que permanezca al liberar el mouse. Se repitió el caso esperando explícitamente a que se soltara el mouse.
+
+Reproducción: `pnpm typecheck`, `pnpm test`, `pnpm build`; con el cliente de desarrollo abierto, `$env:PW_CHROME='1'; $env:PW_REUSE_SERVER='1'; pnpm test:e2e`, después `pnpm test:ffa`. Repetición específica: `pnpm exec playwright test tests/e2e/elimination.spec.ts --reporter=line --output=test-results-unit/elimination-browser` con las mismas variables.
+
+Se reinició `pnpm dev:lan` con cliente y servidor compatibles. La IP `http://10.10.30.28:5173` responde 200 y una sala temporal validó el esquema de protocolo 11 por WebSocket; se cerró al terminar. Quienes tenían la página abierta deben recargarla. No se repitieron las suites completas de producción/multijugador ni una sesión humana para este ajuste. No cambia los pendientes restantes de fase 4.
+
+## Todos contra todos · 2026-12-09
+
+Resultados de la entrega de fase 4 (protocolo 10):
+
+| Comprobación | Resultado |
+|---|---|
+| `pnpm typecheck` | Aprobado, TypeScript estricto |
+| `pnpm test` | 137 aprobadas: simulación, contratos e integración real con SDK/WebSocket |
+| `pnpm build` | Cliente y servidor aprobados; permanece el aviso de tamaño de fragmentos del motor |
+| `pnpm test:e2e` con Chrome | 13 aprobadas |
+| `pnpm test:ffa` con Chrome | 2 aprobadas con dos clientes, incluida partida real hasta diez eliminaciones |
+
+Reportes resumidos, huellas de los archivos verificados y capturas en [`evidence/phase-4/verification.json`](evidence/phase-4/verification.json). Resultado oficial del duelo en [`limit-result.json`](evidence/phase-4/limit-result.json). Comprobación adicional del juego que sigue abierto en `localhost:5173`: HTTP 200 y creación de una sala temporal mediante `/game`, protocolo 10 y ajustes iniciales de 5 minutos / 25 eliminaciones; la sala temporal se abandonó al terminar.
+
+Reproducción en PowerShell, con `pnpm dev` abierto en otra terminal para reutilizar el cliente de 5173:
+
+```powershell
+pnpm typecheck
+pnpm test
+pnpm build
+$env:PW_CHROME='1'
+$env:PW_REUSE_SERVER='1'
+pnpm test:e2e
+pnpm test:ffa
+```
+
+`test:ffa` arranca un servidor compilado en 2569 y otro cliente en 5181, permite ese origen y los cierra al finalizar. Usa `--bypass-lock` para mantener abierto el juego de desarrollo de 5173. No depende de la partida del usuario. Sus dos casos comprueban:
+
+1. Dos contextos separados entran a la misma sala; solo quien administra puede configurar; los cambios rápidos de mapa, tiempo y límite se conservan; se carga otro mapa manteniendo sala e identidad. Se interrumpe la cuenta con una recarga retenida, se espera la reconexión y se continúa. Se abre el marcador con Tab, se recarga durante la partida, se sale y se vuelve a la misma sala desde los resultados. Capturas de sala a 1440 y 390 px.
+2. Una partida en el piso de prueba llega a diez eliminaciones con teclado y mouse reales, rifle, recargas y reapariciones oficiales. Ambos clientes reciben el mismo ganador y motivo de cierre. No se asigna puntuación ni daño desde una herramienta de pruebas.
+
+La simulación prueba además cierre por tiempo, empate, ataque que coincide con el vencimiento, resultado inmutable, rechazo de carga de otro mapa/revisión, carga incompleta, falta de participantes, administrador, limpieza del escenario e inventario y nueva partida. La integración SDK comprueba cambio de mapa con la misma sala, rechazo de entrada tardía y reconexión durante la partida.
+
+Se corrigieron durante la verificación dos defectos de esta entrega: cambios rápidos que enviaban una copia anterior de otros ajustes y creaciones simultáneas de escena al restaurar otro mapa. También se actualizaron dos pruebas anteriores: el recorrido para elegir práctica después de volver a la portada y la duración del sonido de pistola ya existente (0.6 s, antes esperaba el recurso antiguo de 0.32 s). Los intentos fallidos anteriores no cuentan como aprobados; los reportes y capturas conservados corresponden a ejecuciones finales.
+
+Límites: no se repitieron `test:production` ni `test:multiplayer` completos; no se acredita este ciclo con ocho navegadores, una sesión humana o equipos físicos distintos. El vencimiento del tiempo se verifica en simulación; no se esperó una partida de varios minutos en navegador hasta ese final. Se observó que R puede descartarse durante el intervalo entre disparos, comportamiento de combate anterior conservado y registrado como GAME-03. No se declara cerrada la fase 4.
+
 ## Salas por Cloudflare Tunnel
 
 Tipos, 91 pruebas unitarias e integración, build y 12 E2E aprobados. Las cuatro comprobaciones nuevas de origen permiten un subdominio HTTPS de trycloudflare.com y rechazan HTTP, el dominio raíz y un dominio con sufijo engañoso.

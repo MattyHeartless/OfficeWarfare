@@ -5,10 +5,14 @@ import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
+import { ffaChoices, ffaMaps, ffaConfig } from '@office/game-config/ffa';
+import type { FfaSettings } from '@office/game-config/ffa';
+import { maps } from '@office/game-config/maps';
 
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
   onReady(ready: boolean): void; onStart(): void; onLeave(): void; onSettings(settings: HuntSettings): void;
+  onFfaSettings(settings: Partial<FfaSettings>): void;
 }
 const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
   { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
@@ -16,7 +20,7 @@ const fields: { key: keyof HuntSettings; label: string; text(value: number): str
   { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
 ];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -45,7 +49,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const ready = lobby.ready.includes(network.sessionId);
   const connected = members.filter((p) => p.connected);
   const missing = connected.filter((p) => p.id !== lobby.host && !lobby.ready.includes(p.id)).length;
-  const tooFew = propHunt && connected.length < huntConfig.minPlayers;
+  const tooFew = connected.length < (propHunt ? huntConfig.minPlayers : ffaConfig.minPlayers);
   const status = tooFew ? 'Falta al menos otra persona'
     : missing ? (missing === 1 ? 'Falta 1 persona por estar lista' : `Faltan ${missing} personas por estar listas`)
       : isHost ? 'Todos listos: puedes iniciar' : 'Todos listos: esperando a quien creó la sala';
@@ -59,6 +63,16 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
         <select value={lobby.settings[key]} onChange={(event) => onSettings({ ...lobby.settings, [key]: Number(event.target.value) })}>
           {huntSettingChoices[key].map((value) => <option key={value} value={value}>{text(value)}</option>)}
         </select></label>)}
+    </fieldset>}
+    {lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
+      <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
+      <label>Mapa<select aria-label="Mapa" value={lobby.ffa.settings.mapId} onChange={e => onFfaSettings({ mapId: e.target.value as FfaSettings['mapId'] })}>
+        {ffaMaps.map(id => <option key={id} value={id}>{maps[id].name}</option>)}</select></label>
+      <label>Duración<select aria-label="Duración" value={lobby.ffa.settings.durationSeconds} onChange={e => onFfaSettings({ durationSeconds: Number(e.target.value) })}>
+        {ffaChoices.durationSeconds.map(s => <option key={s} value={s}>{s / 60} min</option>)}</select></label>
+      <label>Límite de eliminaciones<select aria-label="Límite de eliminaciones" value={lobby.ffa.settings.eliminationLimit} onChange={e => onFfaSettings({ eliminationLimit: Number(e.target.value) })}>
+        {ffaChoices.eliminationLimit.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+      <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
     </fieldset>}
     <div className="lobby-stage">
       <div ref={host} className="lobby-view" />

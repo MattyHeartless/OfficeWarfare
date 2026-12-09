@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-09T18:29:35.861Z",
+  "protocol": 12,
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "warning": "Tama?o del motor"
+  },
+  "unit": {
+    "passed": 145,
+    "failed": 0
+  },
+  "browser": {
+    "startTime": "2026-12-09T18:26:06.510Z",
+    "duration": 85608.798,
+    "expected": 16,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "ffa": {
+    "startTime": "2026-12-09T18:27:35.896Z",
+    "duration": 86066,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "scope": {
+    "browser": "Presentaci?n, direcci?n visible y desaparici?n en pr?ctica y Prop Hunt con estados de prueba.",
+    "network": "HUD de da?o visible en la v?ctima de impactos reales durante duelo FFA hasta diez eliminaciones.",
+    "simulation": "Origen real de disparos y tazas, protecci?n de aparici?n, direcciones y giro, intensidad, expiraci?n y rechazo de datos inventados."
+  },
+  "limits": [
+    "?ltimo impacto, sin fuentes simult?neas ni altura",
+    "Sin repetir suites completas de producci?n/multijugador ni sesi?n humana"
+  ],
+  "sourceSha256": {
+    "packages/protocol/src/index.ts": "d44b00c2b5b3fe561a74ce78de77b4798dcadb3862727a96376176267837c093",
+    "packages/simulation/src/combat.ts": "42b7655d7ee0c56f39974433251019c0a70a23cec0d1442aece641779e8aa538",
+    "packages/simulation/src/grenade.ts": "ca681469fa5c9c2fffdbe9e921e44746a6f3cd878e2f9b481aaa1a482b9fe4bc",
+    "apps/client/src/game/damage-feedback.ts": "1282fee793d4fcb4f61b3894ea53376de73a09751ff2c9d2b9ed5fafb90505d1",
+    "apps/client/src/game/combat-presentation.ts": "767e701ed3354540907910ccb0e73889d52d38dc14ea24cd0479be0bcf72670d",
+    "apps/client/src/ui/DamageOverlay.tsx": "f21acac98e46778127bcdaac763dc43d3ade9668090a666b1abb82f5149f44d5",
+    "apps/client/src/ui/App.tsx": "7cdfd8552700feca56485217264ff8e6dacd567d391f01e75f0cb233f60cde92",
+    "apps/client/src/style.css": "b88f0fcc4043d52e6d7c0e31588f09958dd0d0cb4b17843e72c2818ce42fed7f",
+    "tests/unit/damage-feedback.test.ts": "bdfdbdb4a26b8919542b5e1fabc2db25ecec8609f2b0c01e70005e4b5b106115",
+    "tests/e2e/damage.spec.ts": "f082efe1b226c492f29fc8b1566bc13c0275a022476ee38acdd077a0dadbcce4",
+    "tests/ffa/match.spec.ts": "b18d57cdb09cb2cce6e5f2475347061226fc01cacd8bc789ecb9f20b9efbb8c7"
+  }
+}

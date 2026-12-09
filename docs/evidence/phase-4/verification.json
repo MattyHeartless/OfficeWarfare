@@ -1,0 +1,221 @@
+{
+  "recordedAt": "2026-12-09T17:44:19.575Z",
+  "node": "v24.13.0",
+  "protocol": 10,
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "warning": "Fragmentos del motor superiores a 500 kB"
+  },
+  "unit": {
+    "passed": 137,
+    "failed": 0
+  },
+  "e2e": {
+    "stats": {
+      "startTime": "2026-12-09T17:39:15.721Z",
+      "duration": 69413.31400000001,
+      "expected": 13,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "carga edificio real, mueve con colisiones y conserva el mapa de practica",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 4922
+          }
+        ]
+      },
+      {
+        "title": "crea un personaje, conserva sus cambios al recargar y descarta un borrador",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 4632
+          }
+        ]
+      },
+      {
+        "title": "carga el aspecto copiado de la demo y rechaza piezas desconocidas",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 2580
+          }
+        ]
+      },
+      {
+        "title": "no deja entrar ni guardar sin nombre",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 2515
+          }
+        ]
+      },
+      {
+        "title": "desbloquea audio por gesto y reproduce un buffer real por disparo confirmado",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 4456
+          }
+        ]
+      },
+      {
+        "title": "arma elevada en pantalla ancha, click semiautomatico, ADS y recarga real",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 6148
+          }
+        ]
+      },
+      {
+        "title": "dibuja la oficina en WebGL2 y aplica los ajustes reales",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 2640
+          }
+        ]
+      },
+      {
+        "title": "WASD, mouse, salto, postura, zoom y pausa usan entradas reales",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 10181
+          }
+        ]
+      },
+      {
+        "title": "cierra entradas al perder foco",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 3512
+          }
+        ]
+      },
+      {
+        "title": "el paso bajo bloquea de pie y deja pasar agachado sin atravesar el techo",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 12160
+          }
+        ]
+      },
+      {
+        "title": "muestra un error útil si no hay motor gráfico disponible",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 879
+          }
+        ]
+      },
+      {
+        "title": "selecciona automáticamente un motor disponible y publica medidas",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 6266
+          }
+        ]
+      },
+      {
+        "title": "carga OW-2000 con texturas locales y reproduce las cuatro animaciones",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 7383
+          }
+        ]
+      }
+    ]
+  },
+  "ffa": {
+    "stats": {
+      "startTime": "2026-12-09T17:42:24.144Z",
+      "duration": 83607.915,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "dos navegadores cargan otro mapa, juegan, ven resultados y vuelven a la misma sala",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 20318
+          }
+        ]
+      },
+      {
+        "title": "diez eliminaciones con entradas reales cierran la partida y muestran el ganador a ambos",
+        "status": "expected",
+        "results": [
+          {
+            "status": "passed",
+            "durationMs": 58992
+          }
+        ]
+      }
+    ]
+  },
+  "localServer": {
+    "url": "http://localhost:5173",
+    "http": 200,
+    "webSocketProxy": "/game",
+    "protocol": 10,
+    "lobby": "ffa"
+  },
+  "screenshots": [
+    "ffa-limit-winner.png",
+    "ffa-lobby-mobile.png",
+    "ffa-lobby.png",
+    "ffa-playing.png",
+    "ffa-results.png"
+  ],
+  "sourceSha256": {
+    "packages/game-config/src/ffa.ts": "bd086fdaaa794c1893b41934e95199e3b565fe02d66e9470b6802475412bdfb8",
+    "packages/protocol/src/index.ts": "222e2137dc458f6e7dcb0d3853797c1e980bee3c83cd0d0a53049e37a48e482e",
+    "packages/simulation/src/arena.ts": "65cbfa2c29cf55abb3b979e21c59ef8ce2333bfbcc10c8b7100b7b91914896d2",
+    "apps/game-server/src/arena-room.ts": "d7481cccfe29a6b3f96f26f0d856b759fcf8d7f0289170686ecab9c165a7f112",
+    "apps/game-server/src/server.ts": "f90ed3e988e7d0dbc93b37395856abed47e40fe3f2e5199899f7633b94ee4426",
+    "apps/client/src/network/network-manager.ts": "7a13069b2a8411e6a16b3a7413c0d76fbf02663313b074df34b7c8d09b240525",
+    "apps/client/src/game/game-session.ts": "a69a8e06e3136e9aead4442c7bec571cf456651b0f2380fa4b5349763e43bb19",
+    "apps/client/src/ui/App.tsx": "b14996cc56ac5762c8eb1c9c9898dcd5c39272075db7b1fc08df609a3e17e8db",
+    "apps/client/src/ui/FfaMatch.tsx": "2ca515ffd4ddaaa1a74ae89d17a88443acf08370b00a6b8fa286708de505acea",
+    "apps/client/src/ui/Lobby.tsx": "1cbc3ae393d5fda15dfc3d1d9cd201a43363617dd2e292f9e5d6b0584799c0da",
+    "tests/ffa/match.spec.ts": "d4b8e82d0e9395ea49c728240ac60b0205b554c5d734e7eda6702480ed483cb5"
+  },
+  "notVerified": [
+    "Sesi?n humana en equipos distintos",
+    "Ciclo con ocho navegadores",
+    "Vencimiento de tiempo en una partida completa de navegador",
+    "Suites completas test:production y test:multiplayer en esta entrega"
+  ]
+}

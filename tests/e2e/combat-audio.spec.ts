@@ -7,7 +7,7 @@ test('desbloquea audio por gesto y reproduce un buffer real por disparo confirma
   expect((await state()).audio.state).toBe('locked');
   await page.getByRole('button',{name:/Entrar a la oficina/}).click();
   await expect.poll(async()=>(await state()).audio.bufferReady).toBe(true);
-  expect((await state()).audio.state).toBe('running');expect((await state()).audio.duration).toBeCloseTo(0.32,2);
+  expect((await state()).audio.state).toBe('running');expect((await state()).audio.duration).toBeCloseTo(0.6,2);
   await expect.poll(async()=>(await state()).combat.state).toBe('Idle');
   await page.mouse.down();await expect.poll(async()=>(await state()).audio.shotsStarted).toBe(1);
   const tick=(await state()).tick;await expect.poll(async()=>(await state()).tick).toBeGreaterThan(tick+12);
@@ -23,7 +23,7 @@ test('desbloquea audio por gesto y reproduce un buffer real por disparo confirma
     try {
       await audio.unlock();
       for(let i=0;i<20;i++)audio.fire({x:0,y:0,z:0},{x:0,y:0,z:0},0,true);
-      const during=audio.snapshot();await new Promise(resolve=>setTimeout(resolve,450));
+      const during=audio.snapshot();await new Promise(resolve=>setTimeout(resolve,(during.duration + 0.1) * 1000));
       return {during,after:audio.snapshot()};
     } finally {audio.dispose();}
   },'/src/game/combat-audio.ts');

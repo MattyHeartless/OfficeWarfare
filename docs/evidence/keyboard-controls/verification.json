@@ -1,0 +1,57 @@
+{
+  "recordedAt": "2026-12-09T18:58:36.237Z",
+  "protocol": 12,
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "warning": "Tama?o del motor"
+  },
+  "unit": {
+    "passed": 155,
+    "failed": 0
+  },
+  "browser": {
+    "startTime": "2026-12-09T18:54:58.229Z",
+    "duration": 85773.218,
+    "expected": 18,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "networkTargeted": {
+    "startTime": "2026-12-09T18:56:42.054Z",
+    "duration": 27799.202,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "scope": [
+    "C+W con entradas reales y limpieza con Esc",
+    "Paso bajo con C",
+    "Cancelaci?n de eventos DOM recibidos con Ctrl/Meta/Alt y teclas de navegador",
+    "C+W confirmado por servidor y Tab en marcador de una sala real"
+  ],
+  "notVerified": [
+    "Bloqueo de Ctrl+W nativo reservado por navegador o sistema operativo",
+    "Suites completas test:ffa, test:production y test:multiplayer para este ajuste",
+    "Comprobaci?n completa auxiliar de personaje remoto"
+  ],
+  "lan": {
+    "url": "http://10.10.30.28:5173",
+    "http": 200,
+    "crouchKey": "C"
+  },
+  "reference": [
+    "https://developer.chrome.com/docs/capabilities/web-apis/keyboard-lock",
+    "https://developer.mozilla.org/en-US/docs/Web/API/Keyboard/lock"
+  ],
+  "sourceSha256": {
+    "apps/client/src/game/input-manager.ts": "fdbf6008db9a068b6950a194d939d4c1f521f76f1e115756fc75e5338e98cd94",
+    "apps/client/src/game/game-session.ts": "b0a860dcb9984e50ab972fc07d52be94b4ea1d804a0cc4aef9faa62264c8c68c",
+    "apps/client/src/ui/App.tsx": "6c3934eac9c6167d4a30bdb71d05783c06e90c2b5a0ff5397e0f621d6149812f",
+    "tests/e2e/keyboard.spec.ts": "143cc6eaff1a0cdd2202c837eecdc5a32bf1787c08cbf25c675efeb41a8e59d8",
+    "tests/e2e/shell.spec.ts": "e07c059b874369b0a997a53e444b19888b3561053e11849aa51ceffe8b87d3b6",
+    "tests/ffa/match.spec.ts": "724af866c8c9717aa5d1d5622d01ff7573063d430fd950e6e2de42f885f97178"
+  }
+}

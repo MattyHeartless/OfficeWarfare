@@ -1,0 +1,98 @@
+[
+  {
+    "title": "dos clientes empiezan en pisos distintos en office-tower",
+    "status": "passed",
+    "mapId": "office-tower",
+    "room": "PkM-gOCsN",
+    "officialPlayers": [
+      {
+        "id": "8KEys7e52",
+        "name": "Ana",
+        "position": {
+          "x": -1,
+          "y": 7.2,
+          "z": 6
+        },
+        "floor": 3
+      },
+      {
+        "id": "kkS2TvyIp",
+        "name": "Bruno",
+        "position": {
+          "x": -8,
+          "y": 0,
+          "z": -5
+        },
+        "floor": 1
+      }
+    ],
+    "clients": [
+      {
+        "sessionId": "8KEys7e52",
+        "position": {
+          "x": -1,
+          "y": 7.2,
+          "z": 6
+        },
+        "floor": 3
+      },
+      {
+        "sessionId": "kkS2TvyIp",
+        "position": {
+          "x": -8,
+          "y": 0,
+          "z": -5
+        },
+        "floor": 1
+      }
+    ]
+  },
+  {
+    "title": "dos clientes empiezan en pisos distintos en office-tower-props",
+    "status": "passed",
+    "mapId": "office-tower-props",
+    "room": "kzCv4hb1h",
+    "officialPlayers": [
+      {
+        "id": "VmEfKQpFk",
+        "name": "Ana",
+        "position": {
+          "x": 7.5,
+          "y": 3.6,
+          "z": -5
+        },
+        "floor": 2
+      },
+      {
+        "id": "8pu5mUPaK",
+        "name": "Bruno",
+        "position": {
+          "x": -8,
+          "y": 18,
+          "z": -5
+        },
+        "floor": 6
+      }
+    ],
+    "clients": [
+      {
+        "sessionId": "VmEfKQpFk",
+        "position": {
+          "x": 7.5,
+          "y": 3.6,
+          "z": -5
+        },
+        "floor": 2
+      },
+      {
+        "sessionId": "8pu5mUPaK",
+        "position": {
+          "x": -8,
+          "y": 18,
+          "z": -5
+        },
+        "floor": 6
+      }
+    ]
+  }
+]

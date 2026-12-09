@@ -6,6 +6,8 @@ import { propHuntColliders } from './prop-hunt-data';
 export { towerData };
 export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props'] as const;
 export type MapId = typeof mapIds[number];
+/** Distancia preferida a jugadores vivos al aparecer; si no cabe, se usa el punto libre más lejano. */
+export const spawnConfig = Object.freeze({ preferredDistance: 6, floorTolerance: 1.8 });
 export interface ArenaMap {
   id: MapId; name: string; spawn: Vec3; spawnYaw: number; spawns: readonly Vec3[];
   solids: readonly BoxCollider[]; stepHeight: number;

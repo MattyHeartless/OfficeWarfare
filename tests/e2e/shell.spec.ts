@@ -49,9 +49,9 @@ test('WASD, mouse, salto, postura, zoom y pausa usan entradas reales', async ({ 
   await page.keyboard.press('Space');
   await expect.poll(async () => (await snapshot(page)).state.position.y).toBeGreaterThan(0.3);
   await ticks(page, 35);
-  await page.keyboard.down('Control'); await ticks(page, 2);
+  await page.keyboard.down('c'); await ticks(page, 2);
   expect((await snapshot(page)).state.crouched).toBe(true);
-  await page.keyboard.up('Control'); await ticks(page, 2);
+  await page.keyboard.up('c'); await ticks(page, 2);
   expect((await snapshot(page)).state.crouched).toBe(false);
   const beforeLook = await snapshot(page);
   await page.mouse.move(900, 420);
@@ -84,19 +84,19 @@ test('cierra entradas al perder foco', async ({ page }) => {
 test('el paso bajo bloquea de pie y deja pasar agachado sin atravesar el techo', async ({ page }, info) => {
   await ready(page); await enter(page);
   // Aproximación lenta: el viaje CDP no debe hacer que el test rebase el pasillo.
-  await page.keyboard.down('Control'); await page.keyboard.down('d');
+  await page.keyboard.down('c'); await page.keyboard.down('d');
   await expect.poll(async () => (await snapshot(page)).state.position.x, { timeout: 12000, intervals: [50] }).toBeGreaterThan(11.2);
   await page.keyboard.up('d'); await ticks(page, 10);
-  await page.keyboard.up('Control'); await ticks(page, 3);
+  await page.keyboard.up('c'); await ticks(page, 3);
   await info.attach('entrance.json', { body: JSON.stringify(await snapshot(page), null, 2), contentType: 'application/json' });
   expect((await snapshot(page)).state.position.x).toBeGreaterThan(10.85);
   expect((await snapshot(page)).state.position.x).toBeLessThan(13.1);
   await page.keyboard.down('w'); await ticks(page, 50);
   expect((await snapshot(page)).state.position.z).toBeCloseTo(-7.35);
-  await page.keyboard.down('Control');
+  await page.keyboard.down('c');
   await expect.poll(async () => (await snapshot(page)).state.position.z, { intervals: [50] }).toBeGreaterThan(-6);
   await page.keyboard.up('w'); await ticks(page, 10);
-  await page.keyboard.up('Control'); await ticks(page, 2);
+  await page.keyboard.up('c'); await ticks(page, 2);
   const underRoof = await snapshot(page);
   expect(underRoof.state.crouched).toBe(true);
   expect(underRoof.cameraY).toBeLessThan(1.3);

@@ -1,6 +1,7 @@
 import { fpsConfig } from '@office/game-config';
 import type { MovementInput } from '@office/simulation';
-const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'KeyF', 'KeyX', 'KeyT', 'KeyQ', 'KeyG', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
+const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ShiftLeft', 'ShiftRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'KeyF', 'KeyX', 'KeyT', 'KeyQ', 'KeyG', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
+const browserKeys = new Set(['F1', 'F3', 'F5', 'F6', 'F7', 'F10', 'F12', 'ContextMenu']);
 export class InputManager {
   private keys = new Set<string>();
   private aiming = false;
@@ -20,8 +21,8 @@ export class InputManager {
   pitch = 0;
   sensitivity = 1;
   constructor(private readonly canvas: HTMLCanvasElement, private readonly onLock: (locked: boolean) => void, private readonly onError: (message: string) => void) {
-    document.addEventListener('keydown', this.keyDown);
-    document.addEventListener('keyup', this.keyUp);
+    document.addEventListener('keydown', this.keyDown, true);
+    document.addEventListener('keyup', this.keyUp, true);
     document.addEventListener('mousemove', this.mouseMove);
     document.addEventListener('pointerlockchange', this.lockChange);
     document.addEventListener('pointerlockerror', this.lockError);
@@ -38,8 +39,14 @@ export class InputManager {
     catch (error) { console.error('Pointer Lock rechazado.', error); this.onError('No se pudo activar el mouse. Vuelve a pulsar Entrar a la oficina.'); }
   }
   private keyDown = (event: KeyboardEvent) => {
-    if (this.locked && event.code === 'Escape') { this.clear(); document.exitPointerLock(); return; }
-    if (this.locked && handled.has(event.code)) {
+    if (!this.locked) return;
+    if (event.code === 'Escape') { event.preventDefault(); this.clear(); document.exitPointerLock(); return; }
+    // Solo se pueden cancelar los atajos que el navegador entrega a la página.
+    // Ctrl+W y otros reservados pueden ejecutarse antes: agacharse usa C sin modificadores.
+    if (event.ctrlKey || event.metaKey || event.altKey || browserKeys.has(event.code)) {
+      event.preventDefault(); this.clear(); return;
+    }
+    if (handled.has(event.code)) {
       event.preventDefault();
       if (event.code === 'KeyE' && !event.repeat) this.interactQueued = true;
       if (event.code === 'KeyF' && !event.repeat) this.transformQueued = true;
@@ -72,11 +79,11 @@ export class InputManager {
   consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; return input; }
   read(): MovementInput & { fire: boolean; reload: boolean; grenade: boolean; slot: 1 | 2; interact: boolean; liftFloor: number | null; transform: boolean; revert: boolean; freeze: boolean; turn: number } {
     const pressed = (code: string) => this.locked && this.keys.has(code);
-    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('KeyQ')) - Number(pressed('KeyR')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('ControlLeft') || pressed('ControlRight'), aim: this.locked && this.aiming };
+    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('KeyQ')) - Number(pressed('KeyR')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('KeyC'), aim: this.locked && this.aiming };
   }
   dispose() {
     if (this.locked) document.exitPointerLock();
-    document.removeEventListener('keydown', this.keyDown); document.removeEventListener('keyup', this.keyUp);
+    document.removeEventListener('keydown', this.keyDown, true); document.removeEventListener('keyup', this.keyUp, true);
     document.removeEventListener('mousemove', this.mouseMove); document.removeEventListener('pointerlockchange', this.lockChange);
     document.removeEventListener('pointerlockerror', this.lockError); window.removeEventListener('blur', this.blur);
     document.removeEventListener('visibilitychange', this.visibility); this.canvas.removeEventListener('mousedown', this.mouseDown);

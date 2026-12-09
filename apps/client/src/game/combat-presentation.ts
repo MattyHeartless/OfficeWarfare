@@ -10,7 +10,10 @@ import type { WeaponArsenal } from './weapon-arsenal';
 import type { BulletEffects } from './bullet-effects';
 import type { BoxCollider } from '@office/game-config';
 import { soundBlocked } from './sound-occlusion';
-export interface CombatHUD { mug: number; weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string }
+import { eliminationFeed, personalElimination } from './elimination-messages';
+import { DamageFeedback } from './damage-feedback';
+import type { DamageFeedbackState } from './damage-feedback';
+export interface CombatHUD { mug: number; weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
   private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
@@ -19,6 +22,7 @@ export class CombatPresentation {
   private feed = '';
   private previousHUD = '';
   private cursor = 0;
+  private damageFeedback = new DamageFeedback();
   /** Dónde se ve el cañón del arma propia en el mundo; lo provee la sesión. */
   muzzleSource: ((weapon: ArenaPlayer['combat']['weapon']) => BoxCollider['min'] | null) | null = null;
   private impacts;
@@ -57,7 +61,7 @@ export class CombatPresentation {
         this.audio.reloadAt(c.weapon, at, ear, listenerYaw, soundBlocked(ear, at, solids));
       }
       if (before && c.deaths > before.deaths) {
-        this.feed = before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} fuera de juego`;
+        this.feed = eliminationFeed(player) + (before.role === 'hidden' ? '. Ahora también caza' : '');
         this.feedUntil = now + 3500;
       }
       this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role });
@@ -68,9 +72,9 @@ export class CombatPresentation {
     const c = own.combat;
     const hud: CombatHUD = { mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, health: c.health, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
-      hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '' };
+      hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }
   }
-  reset() { this.bullets.clear(); this.seen.clear(); this.previousHUD = ''; this.hitUntil = 0; this.weapon.reset(); }
+  reset() { this.damageFeedback.reset(); this.bullets.clear(); this.seen.clear(); this.previousHUD = ''; this.hitUntil = 0; this.feed = ''; this.feedUntil = 0; this.weapon.reset(); }
   dispose() { this.bullets.dispose(); for (const item of this.impacts) item.mesh.dispose(); this.material.dispose(); this.audio.dispose(); }
 }

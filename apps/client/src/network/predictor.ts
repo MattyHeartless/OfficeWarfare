@@ -13,7 +13,7 @@ export class MovementPredictor {
   rule: { player: Pick<ArenaPlayer, 'role' | 'disguise'>; phase: HuntState['phase'] | undefined } = { player: {}, phase: undefined };
   /** `ride` = altura de la cabina si va dentro de ella: se mueve dentro, sin chocar con el edificio. */
   private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight); }
-  constructor(state: MovementState, private readonly stepHeight = 0) { this.state = structuredClone(state); }
+  constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
   predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {
     if (this.pending.length >= networkConfig.maxPendingInputs) return this.state;

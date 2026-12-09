@@ -1,0 +1,140 @@
+[
+  {
+    "code": "KeyR",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  },
+  {
+    "code": "KeyW",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  },
+  {
+    "code": "Digit1",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  },
+  {
+    "code": "KeyF",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  },
+  {
+    "code": "F5",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  },
+  {
+    "code": "ControlLeft",
+    "canceled": true,
+    "intent": {
+      "slot": 2,
+      "grenade": false,
+      "transform": false,
+      "revert": false,
+      "freeze": false,
+      "turn": 0,
+      "interact": false,
+      "liftFloor": null,
+      "fire": false,
+      "reload": false,
+      "moveX": 0,
+      "moveZ": 0,
+      "yaw": 0,
+      "jump": false,
+      "sprint": false,
+      "crouch": false,
+      "aim": false
+    }
+  }
+]

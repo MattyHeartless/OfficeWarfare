@@ -1,5 +1,21 @@
 # Roadmap y criterios de aceptación
 
+Portada rediseñada por solicitud del usuario; ADR-019. Presentación y navegación del juego existente, sin cambiar el alcance de fases.
+
+## Actualización · 2026-12-09
+
+Recarga automática del arma activa cuando el cargador queda vacío y hay reserva. ADR-018: resolución en simulación compartida, con tiempos y comportamiento de ambos modos existentes. Se conserva protocolo 12.
+
+Controles compartidos: mantener C sustituye Ctrl para agacharse y se cancelan atajos recibidos durante el juego. ADR-017 documenta los límites de los atajos reservados del navegador, sin ampliar infraestructura ni cambiar protocolo 12.
+
+Apariciones del edificio repartidas entre los puntos establecidos de sus seis pisos en FFA y Prop Hunt. ADR-016; selección con semilla, colisión y distancia preferida. Se conserva protocolo 12 y el alcance de las fases.
+
+Señales de daño compartidas: bordes rojos e indicador de origen confirmados por servidor. ADR-015, protocolo 12. Se conservan los avisos de eliminación y los pendientes restantes de fase 4.
+
+Ajuste posterior solicitado para ambos modos: aviso de eliminación «NOXHI te sacó de la junta», con nombre confirmado por el servidor. ADR-014, protocolo 11. No cambia los criterios restantes de cierre de fase 4.
+
+Fase 4 iniciada por solicitud expresa: ciclo de Todos contra todos con configuración en sala, dos mapas, carga confirmada, cuenta, final por tiempo o eliminaciones, empate, marcador, resultados y vuelta a la espera. ADR-013 recoge las decisiones. Los apartados históricos que dicen «fase 4 no iniciada» describen el estado anterior. La fase no se considera cerrada sin una sesión humana y la comprobación del ciclo con ocho clientes; resultados automatizados y límites actuales en PROGRESS y TESTING. No se inicia la fase 5.
+
 Incorporación adicional solicitada tras fase 3: edificio GLB de seis pisos con puertas, escaleras y ascensor oficiales. ADR-006 y PROGRESS documentan integración y límites; se conserva el prototipo. Esta incorporación no completa FFA, pipeline Blender ni fases de pulido/expansión.
 
 Se avanza por entregas verificables. No hay estimaciones de calendario sin medición de la primera iteración. Cada fase actualiza PROGRESS con objetivo, alcance, decisiones, archivos, implementación, pruebas, resultados, límites y aceptación. F0: base verificada. F1: FPS local probado en WebGL2, render WebGPU pendiente por entorno. F2: salas, autoridad, predicción/interpolación y reconexión implementadas, con evidencia automatizada de 2/8 clientes y perfiles de latencia. F3: combate libre con OW-2000 verificado; 87 pruebas y acceso LAN. F4–F10: no iniciadas.

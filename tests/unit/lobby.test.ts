@@ -50,7 +50,7 @@ describe('Sala de espera', () => {
     expect(sim.start('b')).toBe(false);
     const shooter = new ArenaSimulation('office-tower', 1, true);
     shooter.addPlayer('a', 'Ana');
-    expect(shooter.start('a')).toBe(true);
+    expect(shooter.start('a')).toBe(false);
   });
   it('solo el anfitrión cambia tiempos y rondas', () => {
     const sim = room(), settings = { huntSeconds: 60, hideSeconds: 10, rounds: 2 };

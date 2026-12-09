@@ -4,3 +4,4 @@ import './style.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('No se encontró el contenedor de la aplicación.');
 createRoot(root).render(<App />);
+import './home-menu.css';

@@ -159,12 +159,14 @@ describe('Partida de Prop Hunt', () => {
     expect(hidden.found).toBe(true);
     expect(hunter.points).toBe(huntConfig.findPoints);
     expect(hunter.combat.eliminations).toBe(1);
+    expect(hidden.combat.lastElimination).toMatchObject({ byId: hunter.id, byName: hunter.name, cause: 'shot' });
     expect(hidden.disguise).toBeNull();
     run(sim, 0.1);
     expect(sim.hunt!.state).toMatchObject({ phase: 'ended', winner: 'hunters', lastFound: hidden.name });
     run(sim, huntConfig.endSeconds + 0.1);
     expect(sim.hunt!.state.phase).toBe('hiding');
     expect(sim.hunt!.state.round).toBe(2);
+    expect(hidden.combat.lastElimination).toBeNull();
   });
 
   it('ganan los escondidos si se acaba el tiempo y avisan con un sonido cada tanto', () => {

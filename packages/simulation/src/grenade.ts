@@ -101,8 +101,10 @@ export class GrenadeSystem {
       damage = Math.min(damage, target.combat.health);
       if (damage <= 0) continue;
       target.combat.health -= damage;
+      target.combat.lastDamage = { tick, origin: { ...center }, amount: damage };
       if (target.combat.health > 0) continue;
       target.combat.alive = false; target.combat.deaths++; target.combat.state = 'Empty';
+      target.combat.lastElimination = owner ? { tick, byId: owner.id, byName: owner.name, cause: 'grenade' } : null;
       target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
       if (owner && !isOwner) { owner.combat.eliminations++; hunt?.found(target, owner, tick); }
     }

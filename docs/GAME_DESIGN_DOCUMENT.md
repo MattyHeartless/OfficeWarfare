@@ -16,7 +16,7 @@ El servidor determina el resultado de cada impacto. Un punto por eliminación; e
 |---|---|
 | Avanzar, retroceder, lateral | W A S D |
 | Mirar | Mouse, Pointer Lock |
-| Correr / agacharse / saltar | Shift / Ctrl / Space |
+| Correr / agacharse / saltar | Shift / C / Space |
 | Disparar / apuntar | Click izquierdo / derecho |
 | Recargar / lanzar granada | R / G |
 | Principal / secundaria / alternar | 1 / 2 / rueda |

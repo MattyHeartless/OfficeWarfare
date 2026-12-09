@@ -41,9 +41,9 @@ try {
   await first.keyboard.down('d');
   await expect.poll(async () => (await state(second)).avatarModels[0].clip).toBe('Caminar');
   await first.keyboard.up('d');
-  await first.keyboard.down('Control');
+  await first.keyboard.down('c');
   await expect.poll(async () => (await state(second)).avatarModels[0].clip).toBe('Agachado_Idle');
-  await first.keyboard.up('Control');
+  await first.keyboard.up('c');
   await expect.poll(async () => (await state(second)).avatarModels[0].weaponAttached).toBe(true);
   await first.mouse.down({ button: 'right' });
   await first.mouse.move(600, 510);
@@ -60,10 +60,10 @@ try {
     return direction.reduce((sum, value, index) => sum + value * forward[index] / length, 0);
   };
   await expect.poll(alignment).toBeGreaterThan(0.97);
-  await first.keyboard.down('Control');
+  await first.keyboard.down('c');
   await expect.poll(async () => (await state(second)).avatarModels[0].clip).toBe('Agachado_Idle');
   await expect.poll(alignment).toBeGreaterThan(0.97);
-  await first.keyboard.up('Control');
+  await first.keyboard.up('c');
   const aimingState = await state(first);
   await first.evaluate((movementY) => document.dispatchEvent(new MouseEvent('mousemove', { movementY })), (0.4 - aimingState.pitch) / 0.002);
   await expect.poll(alignment).toBeGreaterThan(0.97);

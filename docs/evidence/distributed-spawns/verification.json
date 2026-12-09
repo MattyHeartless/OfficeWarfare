@@ -1,0 +1,44 @@
+{
+  "recordedAt": "2026-12-09T18:47:00.744Z",
+  "protocol": 12,
+  "typecheck": "passed",
+  "build": {
+    "status": "passed",
+    "warning": "Tama?o del motor"
+  },
+  "unit": {
+    "passed": 155,
+    "failed": 0
+  },
+  "e2e": {
+    "startTime": "2026-12-09T18:41:42.043Z",
+    "duration": 86946.36600000001,
+    "expected": 16,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "networkBrowser": {
+    "startTime": "2026-12-09T18:43:26.110Z",
+    "duration": 124330.366,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "simulatedEightPlayerRooms": 60,
+  "simulatedRespawns": 80,
+  "scope": "Dos contextos reales por modo en navegador; ocho jugadores se comprueban en simulaci?n.",
+  "limits": [
+    "No se acredita ocho navegadores ni una nueva sesi?n humana",
+    "La distancia preferida no garantiza quedar fuera de la vista de rivales"
+  ],
+  "sourceSha256": {
+    "packages/game-config/src/maps.ts": "596537ffea46744a35c7c4bd377f555ff50d2630c041508e4426581660852e8d",
+    "packages/simulation/src/spawn-selector.ts": "7bc9f972268b5a5bfdf79339a6956d59ad3c875e8130ff7d4f678dcdf677aff9",
+    "packages/simulation/src/arena.ts": "8f125e724a37dae2b761bd4077ce10c850b05cacf6a7d18c578e37281809f159",
+    "packages/simulation/src/prop-hunt.ts": "2eeb3dcf34b9329935e3fc7b740371d6cc4050cd78459b24abc965772399a358",
+    "tests/unit/spawns.test.ts": "791b4d47a0ff99e8d5fa264c484f5ab0b61f083eb3684824cee55f5797772531",
+    "tests/ffa/spawns.spec.ts": "21d91e0c2a9fb1d035900e95d6924928019dfff271e83d677b897cf67f3d90df"
+  }
+}

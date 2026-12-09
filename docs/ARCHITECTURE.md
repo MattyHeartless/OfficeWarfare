@@ -1,5 +1,17 @@
 # Arquitectura técnica
 
+## Apariciones distribuidas
+
+ADR-016 añade un selector puro con semilla dentro de ArenaSimulation. El reparto de grupo reserva posiciones y considera los obstáculos y objetos de la ronda actual. PropHunt solicita ese reparto al iniciar la ronda; las reapariciones usan el mismo selector. El cliente conserva el contrato de posiciones oficiales de protocolo 12. Los 24 puntos del edificio permanecen en el catálogo de mapa.
+
+## Señales de combate · protocolo 12
+
+ADR-014 y ADR-015 añaden a la víctima los datos oficiales de su última eliminación y último daño. La presentación convierte esos datos en avisos, bordes rojos y dirección del impacto; no estima daño desde otros jugadores ni modifica la simulación. La intensidad y orientación del HUD se actualizan por niveles. Los apartados siguientes conservan las decisiones anteriores de salas y mapas.
+
+## Partidas de Todos contra todos
+
+ADR-013 separa modo y mapa de la sala y añade carga confirmada, cuenta, reloj oficial y resultados congelados. La conexión vive fuera de la escena del cliente para poder recrear el mapa manteniendo grupo e identidad. Los estados y mensajes se validan con protocolo 10. `ArenaSimulation` conserva la autoridad y usa exclusivamente sus pasos fijos para resolver la partida. Estado de verificación y límites actuales en PROGRESS y TESTING; los apartados anteriores describen entregas históricas.
+
 ## Mapas aportados por el usuario
 
 El catálogo `game-config/maps.ts` separa datos de mapa, apariciones y geometría del motor. `ArenaSimulation` recibe un MapId; `MapRuntime` decide puertas y ascensor sin motor o reloj de pared. El cliente adapta su escena y consulta las mismas cajas para predicción y cámara. Protocolo v3 sincroniza mapa, puertas, altura, cola y pasajeros del ascensor. Las salas se agrupan por mapa y los tokens de reconexión se separan por ID. El edificio de seis pisos es la opción inicial; Corporate Floor de práctica se conserva. Ver ADR-006.

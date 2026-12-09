@@ -20,7 +20,7 @@ export class PropHunt {
   private hunterTurns = new Map<string, number>();
 
   /** Con sala de espera, cada ronda la inicia el anfitrión. */
-  constructor(private readonly baseSeed: number, private readonly manual = false) {
+  constructor(private readonly baseSeed: number, private readonly manual = false, private readonly placePlayers?: (tick: number, players: readonly ArenaPlayer[]) => void) {
     this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null };
   }
 
@@ -57,6 +57,7 @@ export class PropHunt {
       p.disguise = null; p.changes = 0; p.noiseTick = 0; p.found = false;
       p.state = createMovementState(spawns[p.slot % spawns.length]!);
     });
+    this.placePlayers?.(tick, players);
   }
 
   /** Devuelve true cuando la ronda terminó y hay que volver a la sala de espera. */

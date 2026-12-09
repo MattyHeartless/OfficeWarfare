@@ -1,0 +1,45 @@
+{
+  "phase": "results",
+  "host": "9G7cU2627",
+  "ready": [],
+  "round": 1,
+  "settings": {
+    "huntSeconds": 300,
+    "hideSeconds": 30,
+    "rounds": 3
+  },
+  "ffa": {
+    "settings": {
+      "mapId": "corporate-floor-practice",
+      "durationSeconds": 300,
+      "eliminationLimit": 10
+    },
+    "revision": 1,
+    "loaded": [
+      "esOqKqZpa",
+      "9G7cU2627"
+    ],
+    "deadlineTick": 182,
+    "endsTick": 9182,
+    "result": {
+      "reason": "limit",
+      "winners": [
+        "9G7cU2627"
+      ],
+      "ranking": [
+        {
+          "id": "9G7cU2627",
+          "name": "Ana",
+          "eliminations": 10,
+          "deaths": 0
+        },
+        {
+          "id": "esOqKqZpa",
+          "name": "Bruno",
+          "eliminations": 0,
+          "deaths": 10
+        }
+      ]
+    }
+  }
+}

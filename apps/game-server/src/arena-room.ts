@@ -32,10 +32,12 @@ export class ArenaRoom extends Room {
       const parsed = lobbyMessageSchema.safeParse(payload);
       if (!parsed.success) { client.send('notice', { type: 'notice', code: 'invalid-input' }); return; }
       const message = parsed.data;
-      if (message.type === 'ready') this.simulation.setReady(client.sessionId, message.ready);
+      if (message.type === 'ffa-settings') this.simulation.setFfaSettings(client.sessionId, message.settings);
+      else if (message.type === 'loaded') this.simulation.loaded(client.sessionId, message.mapId, message.revision);
+      else if (message.type === 'ready') this.simulation.setReady(client.sessionId, message.ready);
       else if (message.type === 'settings') this.simulation.setSettings(client.sessionId, message.settings);
-      else if (message.type === 'again') this.simulation.again(client.sessionId);
-      else this.simulation.start(client.sessionId);
+      else if (message.type === 'again') { this.simulation.again(client.sessionId); if (this.simulation.lobby?.phase === 'lobby') void this.unlock(); }
+      else if (this.simulation.start(client.sessionId) && this.simulation.lobby?.ffa) void this.lock();
     });
     this.onMessage('ping', (client, payload: unknown) => { const parsed = pingSchema.safeParse(payload); if (parsed.success) client.send('pong', parsed.data); });
     this.onMessage('*', (client) => { client.send('notice', { type: 'notice', code: 'invalid-input' }); });
@@ -54,7 +56,9 @@ export class ArenaRoom extends Room {
   onAuth(_client: Client, options: unknown, _context: AuthContext): Guest {
     const parsed = guestSchema.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'Elige un nombre de 1 a 20 letras, números, espacios o guiones y una versión compatible.');
-    if (parsed.data.mapId !== this.simulation.map.id) throw new ServerError(400, 'Esta sala usa otro mapa.');
+    if ((!this.useLobby || this.simulation.hunt) && parsed.data.mapId !== this.simulation.map.id) throw new ServerError(400, 'Esta sala usa otro mapa.');
+    if (this.simulation.lobby?.ffa && this.simulation.lobby.phase !== 'lobby') throw new ServerError(400, 'La partida ya comenzó. Espera a la siguiente.');
+    if ((parsed.data.mode ?? (parsed.data.mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa')) !== (this.simulation.hunt ? 'prop-hunt' : 'ffa')) throw new ServerError(400, 'Esta sala usa otro modo de juego.');
     return parsed.data;
   }
   onJoin(client: Client) {

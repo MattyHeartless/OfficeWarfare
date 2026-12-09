@@ -1,0 +1,6 @@
+export const ffaMaps = ['office-tower', 'corporate-floor-practice'] as const;
+export const ffaChoices = { durationSeconds: [180, 300, 600, 900], eliminationLimit: [10, 25, 50, 100] } as const;
+export interface FfaSettings { mapId: typeof ffaMaps[number]; durationSeconds: number; eliminationLimit: number }
+export type FfaSettingsChange = { [K in keyof FfaSettings]?: FfaSettings[K] | undefined };
+export const defaultFfaSettings: FfaSettings = { mapId: 'office-tower', durationSeconds: 300, eliminationLimit: 25 };
+export const ffaConfig = { minPlayers: 2, countdownSeconds: 3, loadingSeconds: 60 } as const;

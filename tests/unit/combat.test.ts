@@ -26,6 +26,7 @@ describe('Combate autoritativo', () => {
     const { world, a, b } = duel();
     for (let i=0;i<30;i++) world.step(new Map([['a', { ...neutralInput(i, Math.PI/2), fire: true }]]));
     expect(a.combat.shots).toBe(1); expect(a.combat.ammo).toBe(11); expect(b.combat.health).toBe(75);
+    expect(b.combat.lastDamage).toMatchObject({ amount: 25, origin: { x: 0, z: -11 } });
     world.step(new Map()); world.step(new Map([['a', { ...neutralInput(31, Math.PI/2), fire: true }]])); expect(a.combat.shots).toBe(1);
     expect(a.combat.lastShot?.damage).toBe(25);
   });
@@ -62,22 +63,25 @@ describe('Combate autoritativo', () => {
     world.step(new Map()); expect(a.combat.ammo).toBe(5); expect(a.combat.reserve).toBe(0);
     shoot(world); world.step(new Map([['a',{...neutralInput(200),reload:true}]])); expect(a.combat.reloads).toBe(1);
   });
-  it('llega a vacia y recarga desde cero; cargador lleno no recarga', () => {
+  it('recarga automáticamente desde cero; cargador lleno no recarga', () => {
     const {world,a}=duel(); world.step(new Map([['a',{...neutralInput(1),reload:true}]])); expect(a.combat.reloads).toBe(0);
     for(let i=0;i<12;i++) shoot(world,'a',0);
-    expect(a.combat.ammo).toBe(0); expect(a.combat.state).toBe('Empty'); shoot(world); expect(a.combat.shots).toBe(12);
-    world.step(new Map([['a',{...neutralInput(world.tick),reload:true}]]));
+    expect(a.combat.ammo).toBe(0); expect(a.combat.state).toBe('Reloading'); shoot(world); expect(a.combat.shots).toBe(12);
     while(a.combat.state==='Reloading') world.step(new Map());
     expect(a.combat.ammo).toBe(12); expect(a.combat.reserve).toBe(48);
   });
   it('elimina una sola vez, inmoviliza, reaparece libre y conserva puntuacion', () => {
     const {world,a,b}=duel(); for(let i=0;i<4;i++) shoot(world);
     expect(b.combat.alive).toBe(false); expect(a.combat.eliminations).toBe(1); expect(b.combat.deaths).toBe(1);
+    expect(b.combat.lastElimination).toMatchObject({ byId: a.id, byName: a.name, cause: 'shot' });
+    const lastElimination = structuredClone(b.combat.lastElimination);
     const position={...b.state.position}, until=b.combat.respawnTick;
     world.step(new Map([['b',{...neutralInput(world.tick),moveZ:1,fire:true}]])); expect(b.state.position).toEqual(position);
     shoot(world); expect(a.combat.eliminations).toBe(1);
     while(world.tick<until) world.step(new Map());
     expect(b.combat.health).toBe(combatConfig.maxHealth); expect(b.combat.alive).toBe(true); expect(b.combat.deaths).toBe(1);
+    expect(b.combat.lastElimination).toEqual(lastElimination);
+    expect(b.combat.lastDamage).toBeNull();
     expect(b.combat.protectedUntilTick).toBeGreaterThan(world.tick);
     expect(practiceMap.spawns).toContainEqual(b.state.position);
   });

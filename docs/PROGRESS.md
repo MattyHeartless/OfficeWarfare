@@ -1,5 +1,93 @@
 # Progreso
 
+## Portada de oficina · 2026-12-09
+
+1. **Objetivo y alcance.** Rediseño solicitado: godín a la izquierda, logo y tres acciones a la derecha; selección de modos al iniciar.
+2. **Decisiones.** ADR-019 y HOME_DESIGN. Fondo real del mapa con cámara aleatoria independiente del jugador; receta guardada para el personaje.
+3. **Archivos e implementación.** HomeMenu, App, home-menu.css, vista de personajes, motor y GameSession; ajustes en diálogo, navegación por teclado y movimiento reducido. Logo SVG original, sin dependencias nuevas.
+4. **Pruebas y resultados.** Tipos y build aprobados. 162 unitarias/integración pasan al limitar a dos trabajadores tras un timeout con navegadores concurrentes. 20 de 21 E2E iniciales pasan; el caso restante de ajustes se corrigió ocultando el menú de fondo del diálogo y pasó por separado. Recorrido dirigido de dos navegadores FFA aprobado. Repetición completa final detenida a petición del usuario; no se declara aprobada.
+5. **Limitaciones.** Capturas WebGL2; WebGPU no se vuelve a validar. El acabado del fondo es el modelo actual, no la ilustración. Revisión visual automática abierta con 27 hallazgos iniciales, muchos de estructura de página comercial que no aplica al juego; se corrigieron foco de canvas y contraste, sin repetir esa revisión. El usuario solicitó terminar.
+6. **Aceptación y roadmap.** Implementado y disponible en LAN, pendiente de revisión visual del usuario. No cierra los pendientes de fase 4 ni inicia otra fase.
+
+
+## Ajuste solicitado · recarga automática · 2026-12-09
+
+1. **Objetivo.** Recargar sin pulsar R al gastar la última bala del cargador.
+2. **Alcance.** Pistola y rifle, ambos modos y práctica local; reserva, duración, animación y sonido existentes; R conserva recarga manual.
+3. **Decisiones.** ADR-018. El servidor inicia una única recarga tras el intervalo de la última bala si queda reserva. No depende de seguir disparando o enviar una entrada nueva.
+4. **Archivos.** Transición compartida de combate, mensaje de munición del HUD, pruebas de ambas armas y Prop Hunt, recarga real por SDK y navegador.
+5. **Implementación.** Se usa la misma transición de recarga manual. No arranca sin reserva, muerto o desconectado; en Prop Hunt solo el cazador en cacería. El rifle puede continuar con el gatillo sostenido y la pistola conserva un disparo por clic.
+6. **Pruebas.** Tipos, 162 unitarias/integración y build aprobados. La prueba SDK vacía el rifle con intenciones de disparo reales y confirma recarga sin enviar R. Resultado final de navegador en TESTING.
+7. **Resultados.** El usuario confirma que ya validó la recarga automática y funciona. Se registra esa confirmación sin atribuirle un modo o equipo que no especificó.
+8. **Limitaciones.** Se necesita reserva según las reglas del modo. Se conserva el comportamiento anterior de recarga parcial manual durante el intervalo entre disparos y los pendientes restantes de fase 4.
+9. **Aceptación.** Verificación final, evidencia y reproducción en TESTING. Regla implementada y validación del usuario recibida.
+10. **Roadmap.** Ajuste de combate solicitado durante pruebas; no inicia otra fase ni cambia el formato de protocolo 12.
+
+## Ajuste solicitado · teclado y atajos del navegador · 2026-12-09
+
+1. **Objetivo.** Evitar que agacharse y avanzar forme Ctrl+W y cierre la pestaña.
+2. **Alcance.** Controles compartidos de todos los modos, instrucciones de pantalla, paso bajo, pausa y atajos recibidos durante la captura del mouse.
+3. **Decisiones.** ADR-017. Agacharse pasa a mantener C. Se cancelan los eventos con Ctrl/Meta/Alt que la página recibe, pero no se promete bloquear atajos reservados que no lleguen al juego. No se añade Keyboard Lock a la URL HTTP de red local.
+4. **Archivos.** InputManager, instrucciones de App, tipo del diagnóstico de entradas, README/GDD, comprobación auxiliar del personaje, pruebas de teclado/paso bajo y movimiento de red.
+5. **Implementación.** Captura de eventos antes de los manejadores normales mientras se juega; combinaciones recibidas y ciertas teclas de navegador se cancelan y limpian intenciones. Ctrl deja de agachar. Esc abre pausa, Tab mantiene marcador y los atajos/edición fuera del juego capturado siguen disponibles.
+6. **Pruebas.** Tipos y build aprobados; 155 unitarias/integración, 18 E2E y un recorrido de red dirigido aprobados, con C+W confirmado por servidor y Tab en el marcador. Detalle en «Teclado sin Ctrl» de TESTING. Las pruebas DOM de cancelación no acreditan bloqueo de un Ctrl+W nativo reservado por el navegador.
+7. **Resultados.** Se conserva el significado de la intención de agacharse del protocolo y la velocidad existente. La combinación normal para avanzar agachado es C+W.
+8. **Limitaciones.** No se pueden garantizar todos los atajos de navegador o sistema operativo desde la página. Las condiciones de Keyboard Lock se documentan con fuentes oficiales en ADR-017. No se repite una sesión humana para este ajuste.
+9. **Aceptación.** Corrección implementada y verificada con C+W, pausa, menú y movimiento oficial de red. Evidencia en `docs/evidence/keyboard-controls`. El cliente de la IP local sirve C e instrucciones actualizadas. Los pendientes restantes de fase 4 se mantienen.
+10. **Roadmap.** Corrección de controles de cliente solicitada durante las pruebas; sin cambiar protocolo 12, servidor ni fase.
+
+## Ajuste solicitado · apariciones repartidas por el edificio · 2026-12-09
+
+1. **Objetivo.** Evitar que las partidas se concentren siempre en el primer piso por la selección de aparición.
+2. **Alcance.** Los 24 puntos existentes del edificio en FFA y Prop Hunt: inicio de partida/ronda, reapariciones y entradas durante Prop Hunt activo.
+3. **Decisiones.** ADR-016. Selector puro con semilla de sala, comprobación de colisión y distancia preferida de seis metros definida en game-config. Se priorizan pisos con menos cuerpos vivos y puntos menos utilizados.
+4. **Archivos.** SpawnSelector, ArenaSimulation, conexión de inicio de ronda de PropHunt, configuración de mapas, pruebas de selección/reaparición y dos clientes reales por modo; documentación y evidencia.
+5. **Implementación.** Reserva de posiciones al repartir al grupo, geometría y objetos de la ronda actual, preferencia por otro piso/punto cuando hay alternativas equivalentes. Si no se cumple la distancia preferida, usa el libre más lejano; si no hay ninguno libre, espera y reintenta. Se conservan la aparición inicial del recorrido local y las posiciones del piso de práctica.
+6. **Pruebas.** Tipos y build aprobados; 155 unitarias/integración, 16 E2E y 4 recorridos multicliente aprobados. La simulación recorre 30 semillas de ocho personas para cada modo, 40 reapariciones por modo, cambio de ronda, entrada tardía, obstáculos y repetibilidad. Dos clientes reales por modo verifican pisos distintos y suelo estable. Detalle en TESTING.
+7. **Resultados.** Se aprovechan los seis pisos con pocos jugadores al comenzar. El catálogo ya tenía cuatro puntos por piso; no se cambiaron recursos, coordenadas ni licencias.
+8. **Limitaciones.** La distancia es una preferencia y no garantiza quedar fuera de la vista de todos los rivales. La ocupación puede obligar a repetir piso. No se añade un editor visual ni selección manual por participante. No se acredita una nueva sesión humana o de ocho navegadores para este ajuste.
+9. **Aceptación.** Ajuste implementado y comprobado. Capturas y posiciones oficiales en `docs/evidence/distributed-spawns`. Sesión de red reiniciada para aplicar el servidor actualizado. Se mantienen los pendientes restantes de fase 4.
+10. **Roadmap.** Ajuste de la simulación compartida autorizado durante las pruebas del usuario; sin iniciar otra fase ni cambiar el formato del protocolo 12.
+
+## Ajuste solicitado · señales rojas de daño · 2026-12-09
+
+1. **Objetivo.** Hacer visible que recibes daño e indicar de dónde llegó.
+2. **Alcance.** Bordes rojos, arco orientado en torno a la mira y texto de dirección en ambos modos y práctica local, por disparos y tazas.
+3. **Decisiones.** ADR-015; protocolo 12. El servidor registra origen, cantidad y paso del daño real. No se infiere por cambios de vida ni por efectos de disparos ajenos.
+4. **Archivos.** Estado de combate/protocolo, disparos y granadas, DamageFeedback, CombatPresentation, DamageOverlay, App y estilos; pruebas puras, navegador y duelo FFA.
+5. **Implementación.** Efecto de 1.2 segundos con intensidad según daño, ocho niveles de desvanecido y orientación relativa a la vista actual. Se descartan impactos antiguos y se limpia al reaparecer. Una explosión centrada no inventa una dirección. La opción de movimiento reducido del navegador conserva arco/texto y omite los bordes.
+6. **Pruebas.** Tipos y build aprobados; 145 unitarias/integración, 16 E2E y 2 recorridos FFA aprobados. Reproducción en «Señales de daño» de TESTING. Los estados de presentación de práctica y Prop Hunt se preparan expresamente en navegador; el duelo FFA verifica daño de red real.
+7. **Resultados.** El HUD distingue daño recibido del marcador de impacto que ya veía quien dispara. La protección de aparición y cambios de salud por disfraces no generan avisos falsos. Sin cambios de daño, controles ni puntuación.
+8. **Limitaciones.** Señala el origen del último impacto, no todas las fuentes simultáneas ni la altura del atacante. No sigue a quien disparó después del golpe. No se añade cámara temblorosa ni sonido nuevo.
+9. **Aceptación.** Ajuste implementado y comprobado, incluido el HUD de la víctima de impactos de red reales. Evidencia en `docs/evidence/damage-feedback`. Servidor de red reiniciado y protocolo 12 comprobado por IP local. Los criterios restantes de fase 4 se mantienen.
+10. **Roadmap.** Mejora solicitada de presentación compartida; no inicia otra fase.
+
+## Ajuste solicitado · quién te sacó de la junta · 2026-12-09
+
+1. **Objetivo.** Mostrar el nombre de quien te eliminó con lenguaje de oficina en todos los modos.
+2. **Alcance.** Aviso personal y mensaje general en Todos contra todos, Prop Hunt y simulación local; disparos y tazas explosivas, incluida la propia taza.
+3. **Decisiones.** ADR-014. La víctima conserva identificador, nombre, paso y origen de la eliminación oficial. Protocolo 11. No se deduce el atacante a partir de efectos visuales ni se acepta ese dato desde una intención.
+4. **Archivos.** Estado de combate/protocolo, resolución de disparos y granadas, conservación al reaparecer, mensajes de presentación, HUD/App/estilos; pruebas de combate, granadas, Prop Hunt, mensajes y navegador.
+5. **Implementación.** «NOXHI te sacó de la junta» permanece mientras no reapareces y hasta seis segundos desde la eliminación. Se ve también sin capturar el mouse y en resultados. Al iniciar otra ronda/partida se limpia. El mensaje general identifica atacante y víctima; Prop Hunt añade que quien fue encontrado ahora caza. La taza propia tiene un texto distinto. El nombre sigue disponible si el atacante se va.
+6. **Pruebas.** Tipos y build aprobados; 141 unitarias/integración, 14 E2E y 2 recorridos FFA aprobados. Resultados y reproducción en «Aviso de eliminación» de TESTING. Prop Hunt usa un estado de prueba en navegador para verificar la presentación; la atribución de un disparo real de ese modo se comprueba en simulación.
+7. **Resultados.** Aviso independiente del menú de pausa y del modo; sin cambios de daño, inventario, puntuación ni recursos externos. Se mantienen los cambios anteriores de FFA.
+8. **Limitaciones.** El mensaje general conserva solo el último aviso, sin historial ni cámara del atacante. No se declara una nueva sesión humana ni una prueba de ocho equipos para este ajuste.
+9. **Aceptación.** Ajuste implementado y comprobado, incluido el aviso en la víctima de un duelo real. Evidencia en `docs/evidence/elimination-notice`. Servidor en red reiniciado con protocolo 11; HTTP y WebSocket por la IP local comprobados.
+10. **Roadmap.** Ajuste de presentación compartida solicitado durante pruebas del usuario. La fase 4 conserva sus demás pendientes; no se inicia otra fase.
+
+## Fase 4 · Todos contra todos · 2026-12-09
+
+1. **Objetivo.** Completar una partida en grupo que termine al alcanzar el límite de eliminaciones o agotarse el tiempo.
+2. **Alcance.** Sala para 2–8 personas, administrador, elección de dos mapas, duración y eliminaciones; carga confirmada, cuenta de tres segundos, reloj, marcador con Tab, resultados y regreso a la espera.
+3. **Decisiones.** ADR-013. Modos y mapas separados en la sala; conexión del cliente independiente de su escena; protocolo 10; ajustes parciales validados; tiempo y cierre resueltos en la simulación pura del servidor.
+4. **Archivos.** `game-config/ffa.ts`, protocolo, ArenaSimulation, ArenaRoom/servidor, NetworkManager/predictor, GameSession, App/Lobby/FfaMatch y estilos; pruebas puras, SDK y navegador; configuración `playwright.ffa.config.ts`; documentación de arquitectura, sistemas, aceptación y pruebas.
+5. **Implementación.** Ambos límites están activos. Empate en eliminaciones comparte victoria. No hay daño ni movimiento antes del inicio ni después del final. La partida bloquea entradas nuevas y admite reconexión con identidad y marcador. Al quedar menos de dos plazas tras retirar reservas, termina sin ganador. Se transfiere el mando al salir quien administra. El siguiente inicio reinicia entorno, armas, salud y cifras. Una carga fallida vence a los 60 segundos y permite volver a la espera; los fallos de preparación se muestran con una acción para reintentar.
+6. **Pruebas.** Tipos estrictos y build aprobados; 137 pruebas de simulación/integración, 13 E2E generales y 2 recorridos FFA de navegador aprobados. Estos últimos incluyen espera y reconexión durante la cuenta y partida hasta diez eliminaciones con ambos clientes mostrando el mismo ganador. Resultados y comandos en TESTING; evidencia en `docs/evidence/phase-4`. No equivalen a una sesión humana o una medición de ocho clientes de este ciclo.
+7. **Resultados.** Comprobados en navegador cambio de edificio a piso de prueba conservando sala e identidad, marcador, reconexión al recargar y vuelta desde resultados. Una partida con entradas reales llega a diez eliminaciones y ambos clientes muestran la victoria. Se corrigieron cambios rápidos de ajustes y la carrera entre la escena inicial y el mapa restaurado.
+8. **Limitaciones.** Falta sesión humana en equipos distintos, ciclo completo con ocho clientes y cierre por tiempo medido durante una partida de navegador completa (la lógica temporal y los empates sí se prueban en simulación). No incluye lista pública, códigos de invitación, espectadores, persistencia o bots. Permanece el aviso conocido de tamaño del motor en build. La protección y selección de apariciones conservan el comportamiento anterior. La recarga pulsada durante el intervalo entre disparos puede descartarse por las reglas de combate existentes; no se cambió ese comportamiento.
+9. **Aceptación.** Ciclo implementado con evidencia automatizada. Fase 4 abierta hasta completar las comprobaciones humanas y de ocho clientes exigidas por ROADMAP. La prueba del edificio confirma su carga y recorrido; la partida de diez eliminaciones se comprueba en el piso de prueba.
+10. **Roadmap.** Fase 4 iniciada por autorización expresa. No se inicia fase 5 ni se declaran completados sus criterios por reutilizar personajes y recursos existentes. Los apartados posteriores conservan el estado histórico de entregas anteriores.
+
 ## Corrección solicitada · conexión de salas por el túnel
 
 1. **Objetivo.** Entrar a salas desde la URL pública del cliente.

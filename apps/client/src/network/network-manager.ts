@@ -15,6 +15,8 @@ const storageKey = 'office-warfare.reconnection';
 export class NetworkManager {
   readonly predictor: MovementPredictor;
   private readonly storageKey: string;
+  private listener: ((status: NetworkStatus) => void) | undefined;
+  subscribe(listener: (status: NetworkStatus) => void) { this.listener = listener; listener(this.status()); return () => { if (this.listener === listener) this.listener = undefined; }; }
   readonly buffer = new SnapshotBuffer();
   private room: Room | null = null;
   private snapshot: ArenaSnapshot | null = null;
@@ -36,8 +38,8 @@ export class NetworkManager {
   private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || (import.meta.env.DEV
     ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`
     : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`);
-  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, readonly mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.storageKey = `${storageKey}.${mapId}`; }
-  private publish() { this.onStatus(this.status()); }
+  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
+  private publish() { const status = this.status(); this.onStatus(status); this.listener?.(status); }
   private saveToken(token: string | null) {
     try { if (token) sessionStorage.setItem(this.storageKey, JSON.stringify({ endpoint: this.endpoint, token })); else sessionStorage.removeItem(this.storageKey); }
     catch (error) { console.warn('No se pudo guardar la reserva de reconexión en esta pestaña.', error); }
@@ -51,7 +53,7 @@ export class NetworkManager {
     await this.open(() => new Client(this.endpoint).reconnect(token));
   }
   async join(name: string) {
-    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId });
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: this.mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa' });
     if (!parsed.success) throw new Error('Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
     await this.open(() => new Client(this.endpoint).joinOrCreate(roomConfig.name, parsed.data));
   }
@@ -82,23 +84,24 @@ export class NetworkManager {
           const parsed = arenaSnapshotSchema.safeParse(payload);
           if (!parsed.success) { console.error('Snapshot incompatible.', parsed.error); this.onError('La sala envió un estado incompatible.'); return; }
           const data = parsed.data;
-          if (data.mapId !== this.mapId) { this.onError('La sala usa otro mapa. Vuelve a conectar.'); return; }
           if (!this.needsReset && data.tick <= (this.snapshot?.tick ?? -1)) return;
           const own = data.players.find((player) => player.id === room.sessionId);
           if (!own) return;
+          const mapChanged = data.mapId !== this.mapId;
+          if (mapChanged) { this.mapId = data.mapId; this.predictor.stepHeight = maps[data.mapId].stepHeight; this.buffer.clear(); }
           const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
           this.predictor.rule = { player: own, phase: data.hunt?.phase };
           const solids = this.solids();
           // Al empezar o terminar una partida el servidor recoloca a todos.
-          if (!this.needsReset && previousLobby !== data.lobby?.phase) this.predictor.reset(own.state, own.lastProcessedSequence);
+          if (!this.needsReset && (mapChanged || previousLobby !== data.lobby?.phase)) this.predictor.reset(own.state, own.lastProcessedSequence);
           if (this.needsReset) {
             this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
             this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
           } else if (!own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids, data.mapState.lift.riders.includes(own.id) ? data.mapState.lift.y : undefined);
           this.previousAlive = own.combat.alive;
-          const roster = JSON.stringify([data.players.map((player) => [player.id, player.name, player.connected]), data.lobby]);
+          const roster = JSON.stringify([data.mapId, data.players.map((player) => [player.id, player.name, player.connected, player.combat.eliminations, player.combat.deaths]), data.lobby]);
           if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
           clearTimeout(snapshotTimeout); resolve();
         });
@@ -140,7 +143,7 @@ export class NetworkManager {
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
   step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
-    if (!this.connected || this.lobby?.phase === 'lobby' || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
+    if (!this.connected || (this.lobby && this.lobby.phase !== 'playing') || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
     this.room?.send('input', frame);
@@ -168,8 +171,8 @@ export class NetworkManager {
     }
   }
   status(): NetworkStatus {
-    return { phase: this.phase, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points }) => ({ id, name, connected, appearance, points })), lobby: this.snapshot?.lobby,
+    return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat }) => ({ id, name, connected, appearance, points, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby,
       latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

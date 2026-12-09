@@ -4,7 +4,8 @@ import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
 import { isTower } from '@office/game-config/maps';
 import type { HuntSettings } from '@office/game-config/prop-hunt';
-import type { MovementState, MovementInput } from '@office/simulation';
+import type { FfaSettings } from '@office/game-config/ffa';
+import type { MovementState } from '@office/simulation';
 import { defaultViewSettings, fpsConfig } from '@office/game-config';
 import type { ViewSettings, WeaponId } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
@@ -15,6 +16,7 @@ import { createBuildingScene } from './building-scene';
 import { createRenderEngine } from './render-engine';
 import { createPracticeScene } from './practice-scene';
 import { CameraController } from './camera-controller';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { InputManager } from './input-manager';
 import { FixedLoop } from './fixed-loop';
 import { PerformanceMonitor } from './performance-monitor';
@@ -35,9 +37,9 @@ import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
 export interface SessionCallbacks { onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
-export interface DebugSnapshot { mug: ReturnType<GrenadeEffects['stats']>; state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean; slot: 1 | 2 }; effects: ReturnType<BulletEffects['stats']>; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
+export interface DebugSnapshot { mug: ReturnType<GrenadeEffects['stats']>; state: MovementState; intent: ReturnType<InputManager['read']>; effects: ReturnType<BulletEffects['stats']>; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
-export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower') {
+export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower', sharedNetwork?: NetworkManager) {
   const map = maps[mapId];
   const { engine, backend, fallback, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', `Arena ${map.name}`);
@@ -46,6 +48,12 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const camera = new CameraController(world.scene);
     // El edificio tiene cielo y ciudad a lo lejos: hay que ver más allá de los 100 m.
     if (isTower(mapId)) camera.camera.maxZ = 1500;
+    // Cámara de presentación: nunca modifica la posición de la simulación.
+    const vista = map.spawns[Math.floor(Math.random() * map.spawns.length)] ?? map.spawn;
+    const menuCamera = new FreeCamera('menu-camera', new Vector3(vista.x, vista.y + 1.7, vista.z), world.scene);
+    menuCamera.maxZ = 1500;
+    menuCamera.setTarget(new Vector3(0, vista.y + 1.45, isTower(mapId) ? 0 : 3));
+    let menuView = false;
     // El cañón se dibuja con otra cámara (la del arma). Para que la bala salga de él, se proyecta su punto
     // en pantalla sobre un rayo de la cámara del mundo, un poco por delante de los ojos.
     const muzzleInWorld = (id: WeaponId) => {
@@ -95,7 +103,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const avatars = await RemoteAvatars.load(world.scene, world.shadows);
     let lastConnection = 'local';
     let lastLobby: string | undefined;
-    const network = new NetworkManager((status) => {
+    const network = sharedNetwork ?? new NetworkManager(() => undefined, callbacks.onError, mapId);
+    const unsubscribe = network.subscribe((status) => {
       if (status.phase !== lastConnection) {
         input.clear();
         if (status.phase === 'connected') {
@@ -112,7 +121,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         lastLobby = status.lobby?.phase;
       }
       callbacks.onNetwork(status);
-    }, callbacks.onError, mapId);
+    });
     const resize = () => engine.resize();
     window.addEventListener('resize', resize);
     const applySettings = (next: ViewSettings) => {
@@ -128,6 +137,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const now = performance.now();
       const elapsedMs = now - lastFrame; lastFrame = now;
       network.update(now);
+      if (network.active && network.mapId !== mapId) return;
       const running = network.connected || (!network.active && input.locked && !document.hidden);
       const alpha = loop.advance(now / 1000, running, () => {
         const start = performance.now(); previous = current;
@@ -166,13 +176,14 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const sampled = network.buffer.sample(now), ownId = network.status().sessionId;
       avatars.update(sampled, ownId, now / 1000);
       if (props && hunt) {
-        props.layout(hunt.seed); props.showFloors(current.position.y);
+        props.layout(hunt.seed); props.showFloors(menuView ? vista.y : current.position.y);
         const lerp = (a: number, b: number) => a + (b - a) * alpha;
         const position = { x: lerp(previous.position.x, current.position.x), y: lerp(previous.position.y, current.position.y), z: lerp(previous.position.z, current.position.z) };
         props.disguises([...sampled.filter(p => p.id !== ownId), { ...own, state: { ...current, position } }]);
       }
       world.setDynamicShadows(avatars.count > 0);
-      world.update?.(current.position.y, mapNow, liftTick, liftY);
+      world.scene.activeCamera = menuView ? menuCamera : camera.camera;
+      world.update?.(menuView ? vista.y : current.position.y, mapNow, liftTick, liftY);
       world.scene.render();
       const intent = input.read();
       const weaponVisible = own.combat.alive && own.role !== 'hidden' && (input.locked || weaponPreviewVisible);
@@ -181,15 +192,15 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       if (diagnostics) { latestDiagnostics = diagnostics; callbacks.onDiagnostics(diagnostics); callbacks.onNetwork(network.status()); }
     });
     if (fallback) console.info(`Render alternativo activo: ${backend}. Motivo: ${fallback}`);
-    void network.restore().catch((error: unknown) => callbacks.onError(error instanceof Error ? error.message : String(error)));
+    if (!sharedNetwork) void network.restore().catch((error: unknown) => callbacks.onError(error instanceof Error ? error.message : String(error)));
     const reset = () => { input.clear(); local.removePlayer('local'); localPlayer = local.addPlayer('local', 'Invitado'); combatView.reset(); huntView.reset(); current = createMovementState(map.spawn); previous = current; input.yaw = map.spawnYaw; input.pitch = 0; };
-    return { backend, lock: () => { world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
+    return { backend, setMenuView: (active: boolean) => { menuView = active; }, menuFloor: Math.max(0, Math.round(vista.y / 3.6)), lock: () => { menuView = false; world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
-      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },
+      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setFfaMatch: (settings: FfaSettings) => network.sendLobby({ type: 'ffa-settings', settings }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },
       reset: () => { if (!network.active) reset(); },
       dispose: () => {
-        engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); network.dispose(); avatars.dispose(); grenadeEffects.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();
+        unsubscribe(); engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); if (!sharedNetwork) network.dispose(); avatars.dispose(); grenadeEffects.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();
         window.removeEventListener('resize', resize);
         if (import.meta.env.DEV) delete window.__officeDebug;
         world.dispose?.(); world.scene.dispose(); engine.dispose(); canvas.remove();

@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-09T18:19:48.481Z",
+  "protocol": 11,
+  "typecheck": "passed",
+  "unit": {
+    "passed": 141,
+    "failed": 0
+  },
+  "build": {
+    "status": "passed",
+    "warning": "Tama?o del motor"
+  },
+  "browser": {
+    "startTime": "2026-12-09T18:15:33.122Z",
+    "duration": 74363.964,
+    "expected": 14,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "ffa": {
+    "startTime": "2026-12-09T18:16:57.517Z",
+    "duration": 84006.348,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "additionalCheck": "Prueba de Prop Hunt repetida con espera expl?cita de liberaci?n del mouse: aprobada.",
+  "scope": {
+    "ffa": "Eliminaci?n real en duelo de dos clientes; la v?ctima ve el nombre confirmado.",
+    "propHunt": "Disparo y atribuci?n en simulaci?n; presentaci?n en navegador con estado de prueba."
+  },
+  "lan": {
+    "url": "http://10.10.30.28:5173",
+    "protocol": 11,
+    "http": 200,
+    "webSocket": "passed"
+  },
+  "sourceSha256": {
+    "packages/protocol/src/index.ts": "dc2f04237243f7fc4cb759020eb74bf21bbffa239ff5b06e300300ce484ccf32",
+    "packages/simulation/src/combat.ts": "4ec26e4cd2ee99584d0518719762fcad92252f197d14e42f04dce161396c3ca7",
+    "packages/simulation/src/grenade.ts": "f29789d3842e31b21259b4afd926265d55ad4155589703c61aa17062c02536d6",
+    "packages/simulation/src/arena.ts": "99c7f4c8741ee2cd86dcdcd0693c538151c7d7e479440bd7c05a21c7dd12cb5d",
+    "apps/client/src/game/elimination-messages.ts": "c4ce0350e4d43ea4d210854aa06e8244f4cc56df77c7233827425d4a0b6872ea",
+    "apps/client/src/game/combat-presentation.ts": "d4d9f4e018dfb7602ea3b88b44e7b7a6a97c12a90299ea91d40aa92024c32318",
+    "apps/client/src/ui/App.tsx": "7f581fb8759dd1d64062dec5e6e070cde3707d8a6b0609c39f48b661839295c0",
+    "tests/e2e/elimination.spec.ts": "77070de71047ffdf9b543c01a183967497d9f5da7daf4f805afa7177ae3e0c5c",
+    "tests/ffa/match.spec.ts": "fcfdb532451daafe19cacfd2420662e2eec0e857549b4bd1e99ce806883d4826"
+  }
+}

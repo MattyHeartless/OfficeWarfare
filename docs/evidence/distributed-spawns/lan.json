@@ -1,0 +1,90 @@
+{
+  "recordedAt": "2026-12-09T18:47:50.708Z",
+  "url": "http://10.10.30.28:5173",
+  "http": 200,
+  "protocol": 12,
+  "clients": 8,
+  "floors": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "scope": "Ocho conexiones SDK por IP local, sin ocho navegadores ni equipos f?sicos.",
+  "players": [
+    {
+      "name": "Prueba red 1",
+      "position": {
+        "x": 8.2,
+        "y": 7.2,
+        "z": -1
+      },
+      "floor": 3
+    },
+    {
+      "name": "Prueba red 2",
+      "position": {
+        "x": -8,
+        "y": 10.8,
+        "z": -5
+      },
+      "floor": 4
+    },
+    {
+      "name": "Prueba red 3",
+      "position": {
+        "x": -1,
+        "y": 14.4,
+        "z": 6
+      },
+      "floor": 5
+    },
+    {
+      "name": "Prueba red 4",
+      "position": {
+        "x": -1,
+        "y": 3.6,
+        "z": 6
+      },
+      "floor": 2
+    },
+    {
+      "name": "Prueba red 5",
+      "position": {
+        "x": 7.5,
+        "y": 18,
+        "z": -5
+      },
+      "floor": 6
+    },
+    {
+      "name": "Prueba red 6",
+      "position": {
+        "x": 8.2,
+        "y": 0,
+        "z": -1
+      },
+      "floor": 1
+    },
+    {
+      "name": "Prueba red 7",
+      "position": {
+        "x": -8,
+        "y": 3.6,
+        "z": -5
+      },
+      "floor": 2
+    },
+    {
+      "name": "Prueba red 8",
+      "position": {
+        "x": -8,
+        "y": 18,
+        "z": -5
+      },
+      "floor": 6
+    }
+  ]
+}

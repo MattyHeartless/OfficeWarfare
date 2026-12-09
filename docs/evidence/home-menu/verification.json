@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-09",
+  "typecheck": "passed",
+  "build": "passed",
+  "unitIntegration": {
+    "passed": 162,
+    "command": "pnpm test -- --maxWorkers=2",
+    "initialRun": "161 passed, 1 timeout under concurrent browser load"
+  },
+  "e2e": {
+    "initialPassed": 20,
+    "initialFailed": 1,
+    "failedCase": "settings return selector also matched background menu",
+    "fixedCaseRerun": "passed",
+    "fullFinalRerun": "stopped at user request"
+  },
+  "ffaTwoBrowsers": "passed",
+  "lan": "HTTP 200 http://10.10.30.28:5173/",
+  "visualGate": "initial 27 findings; closed at user request, not passed",
+  "limitations": [
+    "WebGPU not revalidated",
+    "Full final E2E repeat not completed",
+    "Human visual acceptance pending"
+  ]
+}

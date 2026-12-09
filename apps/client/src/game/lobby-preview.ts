@@ -27,12 +27,13 @@ export const lobbyColumns = (count: number) => Math.max(4, count);
  * Personajes en fila, uno por columna. Con `steps` (alturas) se dibuja un podio;
  * un hueco vacío se indica con null.
  */
-export async function createLobbyPreview(host: HTMLElement, steps?: readonly number[]) {
+export async function createLobbyPreview(host: HTMLElement, steps?: readonly number[], hero = false) {
   const { engine, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', 'Personajes en la sala');
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
-  scene.clearColor = new Color4(0.19, 0.31, 0.31, 1);
+  scene.clearColor = hero ? new Color4(0, 0, 0, 0) : new Color4(0.19, 0.31, 0.31, 1);
+  if (hero) canvas.setAttribute('aria-label', 'Tu godín');
   const camera = new FreeCamera('lobby-camera', new Vector3(0, 1.15, 6), scene);
   camera.setTarget(new Vector3(0, 1.15, 0));
   camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
@@ -57,7 +58,7 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
   const place = () => {
     const aspect = canvas.width / Math.max(1, canvas.height), columns = steps ? steps.length : lobbyColumns(order.length);
     // Ancho suficiente para las columnas y alto suficiente para un personaje.
-    const width = Math.max(columns * 0.95, (steps ? 3.4 : 2.6) * aspect), column = width / columns;
+    const width = hero ? Math.max(1.65, 2.55 * aspect) : Math.max(columns * 0.95, (steps ? 3.4 : 2.6) * aspect), column = width / columns;
     camera.orthoLeft = -width / 2; camera.orthoRight = width / 2;
     camera.orthoTop = width / aspect / 2; camera.orthoBottom = -width / aspect / 2;
     order.forEach((id, i) => figures.get(id)?.root.position.set((i - (order.length - 1) / 2) * column, steps?.[i] ?? 0, 0));
@@ -82,7 +83,7 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
         const model = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
         for (const node of model.rootNodes) node.parent = root;
         const materials = dressCharacter(root, look, `lobby-${id}`);
-        model.animationGroups.find((group) => group.name === 'Idle')?.start(true);
+        if (!hero || !matchMedia('(prefers-reduced-motion: reduce)').matches) model.animationGroups.find((group) => group.name === 'Idle')?.start(true);
         figures.set(id, { key, root, model, materials });
       }
       place();

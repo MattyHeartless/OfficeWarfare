@@ -8,8 +8,10 @@ test-results/
 test-results-production/
 test-results-multiplayer/
 test-results-unit/
+test-results-ffa/
 playwright-report/
 *.tsbuildinfo
 .elasticAssist/
+.taste-skill/
 *.blend1
 .DS_Store

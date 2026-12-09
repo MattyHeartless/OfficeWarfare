@@ -2,7 +2,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
-import { maps } from '@office/game-config/maps';
+import { maps, isTower } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
@@ -16,6 +16,10 @@ import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat } from './combat';
 import { GrenadeSystem } from './grenade';
+import { defaultFfaSettings, ffaConfig } from '@office/game-config/ffa';
+import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
+import type { Vec3 } from '@office/shared';
+import { SpawnSelector } from './spawn-selector';
 export function playerCollider(player: Pick<ArenaPlayer, 'id' | 'state' | 'disguise'>): BoxCollider {
   const p = player.state.position, h = player.disguise ? propHalf(player.disguise.prop, player.disguise.yaw) : { x: movementConfig.radius, z: movementConfig.radius };
   return { id: `player-${player.id}`, min: { x: p.x - h.x, y: p.y, z: p.z - h.z }, max: { x: p.x + h.x, y: p.y + bodyHeight(player), z: p.z + h.z } };
@@ -24,15 +28,73 @@ export function playerCollider(player: Pick<ArenaPlayer, 'id' | 'state' | 'disgu
 export class ArenaSimulation {
   readonly players = new Map<string, ArenaPlayer>();
   tick = 0;
-  readonly map;
-  readonly environment: MapRuntime;
+  map;
+  environment: MapRuntime;
+  private departed: NonNullable<NonNullable<LobbyState['ffa']>['result']>['ranking'] = [];
   readonly hunt: PropHunt | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
+  private readonly spawnSelector: SpawnSelector;
+  private readonly lastSpawns = new Map<string, Vec3>();
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
+    this.spawnSelector = new SpawnSelector(seed);
     this.map = maps[id]; this.environment = new MapRuntime(id);
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
-    if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby); this.environment.seed = this.hunt.state.seed; }
+    if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby, (tick, players) => this.placePlayers(players, tick)); this.environment.seed = this.hunt.state.seed; }
+    if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: id === 'corporate-floor-practice' ? id : 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
+  }
+  setFfaSettings(id: string, settings: FfaSettingsChange) {
+    if (!this.lobby?.ffa || this.lobby.phase !== 'lobby' || this.lobby.host !== id) return;
+    const current = this.lobby.ffa.settings;
+    this.lobby.ffa.settings = { mapId: settings.mapId ?? current.mapId, durationSeconds: settings.durationSeconds ?? current.durationSeconds, eliminationLimit: settings.eliminationLimit ?? current.eliminationLimit }; this.lobby.ready = [];
+  }
+  loaded(id: string, mapId: FfaSettings['mapId'], revision: number) {
+    const ffa = this.lobby?.ffa;
+    if (!ffa || this.lobby?.phase !== 'loading' || this.map.id !== mapId || ffa.revision !== revision || !this.players.get(id)?.connected) return;
+    if (!ffa.loaded.includes(id)) ffa.loaded.push(id);
+  }
+  private resetPlayers() {
+    this.environment = new MapRuntime(this.map.id); this.grenades.clear();
+    for (const p of this.players.values()) {
+      p.combat = createCombatState(this.tick); p.points = 0;
+      p.state = createMovementState(this.map.spawns[p.slot % this.map.spawns.length]!);
+      p.yaw = this.map.spawnYaw; p.pitch = 0;
+    }
+    this.placePlayers([...this.players.values()], this.tick);
+  }
+  private chooseSpawn(solids: readonly BoxCollider[], others: readonly ArenaPlayer[], id: string): Vec3 | undefined {
+    // El piso de práctica conserva sus posiciones de prueba. El edificio reparte entre sus seis pisos.
+    if (!isTower(this.map.id)) return this.map.spawns.find(p => canOccupy(p, movementConfig.standingHeight, solids));
+    return this.spawnSelector.pick(this.map.spawns, solids, others.map(p => p.state.position), this.lastSpawns.get(id));
+  }
+  private placePlayers(players: readonly ArenaPlayer[], tick: number) {
+    if (!isTower(this.map.id)) return;
+    if (this.hunt) this.environment.seed = this.hunt.state.seed;
+    const placed: ArenaPlayer[] = [], plan: { player: ArenaPlayer; position: Vec3 }[] = [];
+    for (const player of [...players].sort((a, b) => a.slot - b.slot)) {
+      const solids = [...this.environment.solids(tick), ...placed.map(playerCollider)];
+      const position = this.chooseSpawn(solids, placed, player.id);
+      if (!position) throw new Error('No hay un punto de aparición libre en el mapa.');
+      plan.push({ player, position }); placed.push({ ...player, state: createMovementState(position) });
+    }
+    for (const { player, position } of plan) {
+      player.state = createMovementState(position); player.yaw = this.map.spawnYaw; player.pitch = 0;
+      this.lastSpawns.set(player.id, { ...position });
+    }
+  }
+  private finishFfa(reason: NonNullable<NonNullable<LobbyState['ffa']>['result']>['reason']) {
+    const lobby = this.lobby, ffa = lobby?.ffa;
+    if (!lobby || !ffa || lobby.phase === 'results') return;
+    const ranking = [...this.departed, ...[...this.players.values()].map(p => ({ id: p.id, name: p.name, eliminations: p.combat.eliminations, deaths: p.combat.deaths }))]
+      .sort((a, b) => b.eliminations - a.eliminations || a.deaths - b.deaths || a.id.localeCompare(b.id));
+    const eligible = ranking.filter(p => this.players.has(p.id));
+    const winners = reason === 'players' || reason === 'loading' ? [] : eligible.filter(p => p.eliminations === eligible[0]?.eliminations).map(p => p.id);
+    ffa.result = { reason, winners, ranking }; lobby.phase = 'results'; this.grenades.clear();
+  }
+  private ffaLimit() {
+    const ffa = this.lobby?.ffa;
+    if (ffa && [...this.players.values()].some(p => p.combat.eliminations >= ffa.settings.eliminationLimit)) { this.finishFfa('limit'); return true; }
+    return false;
   }
   setReady(id: string, ready: boolean) {
     const lobby = this.lobby;
@@ -50,13 +112,20 @@ export class ArenaSimulation {
   /** Por qué no se puede empezar todavía; null si ya se puede. */
   startBlocker(): 'players' | 'ready' | null {
     const connected = [...this.players.values()].filter(p => p.connected);
-    if (connected.length < (this.hunt ? huntConfig.minPlayers : 1)) return 'players';
+    if (connected.length < (this.hunt ? huntConfig.minPlayers : ffaConfig.minPlayers)) return 'players';
     return connected.some(p => p.id !== this.lobby?.host && !this.lobby?.ready.includes(p.id)) ? 'ready' : null;
   }
   /** Solo quien creó la sala, y con todos listos. */
   start(id: string): boolean {
     const lobby = this.lobby;
     if (!lobby || lobby.phase !== 'lobby' || id !== lobby.host || this.startBlocker()) return false;
+    if (lobby.ffa) {
+      const ffa = lobby.ffa;
+      this.map = maps[ffa.settings.mapId]; this.resetPlayers(); this.departed = [];
+      ffa.revision++; ffa.loaded = []; ffa.result = null; ffa.endsTick = 0;
+      ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
+      lobby.phase = 'loading'; lobby.ready = []; lobby.round = 1; return true;
+    }
     lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1; this.grenades.clear();
     this.hunt?.newMatch(lobby.settings);
     const players = [...this.players.values()];
@@ -69,29 +138,49 @@ export class ArenaSimulation {
     return true;
   }
   addPlayer(id: string, name: string, appearance: CharacterLook = defaultCharacterLook): ArenaPlayer {
+    if (this.lobby?.ffa && this.lobby.phase !== 'lobby') throw new Error('La partida ya comenzó. Espera a la siguiente.');
     if (this.players.has(id)) throw new Error('El jugador ya pertenece a la sala.');
     const occupied = new Set([...this.players.values()].map((p) => p.slot));
     const slot = this.map.spawns.findIndex((_, index) => !occupied.has(index));
     const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.combat.alive).map(playerCollider)];
-    const spawn = this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids));
+    const activeHunt = !!this.hunt && this.hunt.state.phase !== 'waiting';
+    const spawn = activeHunt ? this.chooseSpawn(solids, [...this.players.values()].filter(p => p.combat.alive), id)
+      : this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids));
     if (!spawn || this.players.size >= networkConfig.maxPlayers) throw new Error('La sala está llena.');
     const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.hunt?.join(player);
     if (this.lobby && !this.lobby.host) this.lobby.host = id;
-    this.players.set(id, player); return player;
+    this.players.set(id, player); if (activeHunt) this.lastSpawns.set(id, { ...spawn }); return player;
   }
   removePlayer(id: string) {
-    this.players.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
+    const leaving = this.players.get(id);
+    if (leaving && this.lobby?.ffa && this.lobby.phase !== 'lobby' && this.lobby.phase !== 'results') this.departed.push({ id, name: leaving.name, eliminations: leaving.combat.eliminations, deaths: leaving.combat.deaths });
+    this.players.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
     if (!this.lobby) return;
     this.lobby.ready = this.lobby.ready.filter(other => other !== id);
-    if (this.lobby.host === id) this.lobby.host = this.players.keys().next().value ?? '';
+    if (this.lobby.host === id) this.lobby.host = [...this.players.values()].find(p => p.connected)?.id ?? this.players.keys().next().value ?? '';
   }
   setConnected(id: string, connected: boolean, discardThrough?: number) {
     const player = this.players.get(id);
+    if (!connected && this.lobby?.ffa) this.lobby.ffa.loaded = this.lobby.ffa.loaded.filter(p => p !== id);
     if (player) { player.connected = connected; if (discardThrough !== undefined) player.lastProcessedSequence = Math.max(player.lastProcessedSequence, discardThrough); }
   }
   step(inputs: ReadonlyMap<string, PlayerInput>) {
     this.tick++;
+    const lobby = this.lobby, ffa = lobby?.ffa;
+    if (lobby && ffa && lobby.phase !== 'lobby' && lobby.phase !== 'results') {
+      // Los jugadores desconectados conservan su plaza hasta vencer el plazo de reconexión.
+      if (this.players.size < ffaConfig.minPlayers) this.finishFfa('players');
+      else if (lobby.phase === 'loading') {
+        if ([...this.players.values()].every(p => p.connected && ffa.loaded.includes(p.id))) {
+          lobby.phase = 'countdown'; ffa.deadlineTick = this.tick + ffaConfig.countdownSeconds * networkConfig.simulationHz;
+        } else if (this.tick >= ffa.deadlineTick) this.finishFfa('loading');
+      } else if (lobby.phase === 'countdown' && [...this.players.values()].some(p => !p.connected)) {
+        lobby.phase = 'loading'; ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
+      } else if (lobby.phase === 'countdown' && this.tick >= ffa.deadlineTick) {
+        this.resetPlayers(); lobby.phase = 'playing'; ffa.endsTick = this.tick + ffa.settings.durationSeconds * networkConfig.simulationHz;
+      } else if (lobby.phase === 'playing' && this.tick >= ffa.endsTick) this.finishFfa('time');
+    }
     // En la sala de espera y en el podio nadie se mueve ni dispara.
     if (this.lobby && this.lobby.phase !== 'playing') {
       for (const [id, input] of inputs) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
@@ -116,12 +205,14 @@ export class ArenaSimulation {
       if (!player.combat.alive) {
         if (input) player.lastProcessedSequence = input.sequence;
         if (player.connected && this.tick >= player.combat.respawnTick) {
-          const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
-          const spawn = this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids));
+          const others = [...this.players.values()].filter(p => p.id !== player.id && p.combat.alive);
+          const solids = [...this.environment.solids(this.tick), ...others.map(playerCollider)];
+          const spawn = this.chooseSpawn(solids, others, player.id);
           if (spawn) {
-            const { eliminations, deaths, shots, reloads } = player.combat;
-            player.combat = { ...createCombatState(this.tick), eliminations, deaths, shots, reloads };
+            const { eliminations, deaths, shots, reloads, lastElimination } = player.combat;
+            player.combat = { ...createCombatState(this.tick), eliminations, deaths, shots, reloads, lastElimination };
             player.state = createMovementState(spawn); player.yaw = this.map.spawnYaw; player.pitch = 0;
+            this.lastSpawns.set(player.id, { ...spawn });
           }
         }
         continue;
@@ -134,10 +225,13 @@ export class ArenaSimulation {
       if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; }
     }
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
-    for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id)))
+    for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+      if (this.ffaLimit()) return;
+    }
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+    this.ffaLimit();
   }
   snapshot(): ArenaPlayer[] { return structuredClone([...this.players.values()]); }
 }
