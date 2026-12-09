@@ -96,13 +96,28 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
   const palette = color === 'piel' ? skinColors : fabricColors;
   const showPalette = category !== 'accesorio' || look.accesorio !== 'ninguno';
   return <dialog className="character-creator" ref={dialog} aria-labelledby="character-title" onCancel={onClose}>
+    <div className="character-decor" aria-hidden="true">
+      <i className="d-note yellow" /><i className="d-note pink" /><i className="d-note mint" />
+      <i className="d-paper p1" /><i className="d-paper p2" /><i className="d-paper p3" />
+      <i className="d-pin red" /><i className="d-pin teal" /><i className="d-pin gold" />
+      <i className="d-binder b1" /><i className="d-binder b2" /><i className="d-binder b3" />
+    </div>
     <div className="character-layout">
-      <section className="character-stage" aria-label="Vista previa">
-        <div className="character-canvas" ref={host} />
+      <header className="character-top">
         <button type="button" className="character-close" onClick={onClose} autoFocus>← Volver al menú</button>
+        <h1 id="character-title"><span>Crear</span> <span>personaje</span></h1>
+        <button type="button" className="character-random" onClick={() => setLook(randomCharacterLook())}>Al azar <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="8.5" cy="15.5" r="1" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1" fill="currentColor" /></svg></button>
+      </header>
+      <section className="character-stage" aria-label="Vista previa">
+        <div className="character-rug" aria-hidden="true" />
+        <div className="character-clipboard"><div className="character-paper"><div className="character-canvas" ref={host} /></div></div>
         {(!ready || previewError) && <p role={previewError ? 'alert' : 'status'} className="character-preview-message">
           {previewError || 'Cargando el personaje…'}
         </p>}
+        <div className="character-badge">
+          <label htmlFor="player-name">Tu nombre</label>
+          <input id="player-name" value={name} maxLength={20} placeholder="Escribe tu nombre" required autoComplete="nickname" onChange={(event) => setName(cleanPlayerName(event.target.value))} />
+        </div>
         <div className="character-view-controls" role="group" aria-label="Controles de vista">
           <button type="button" disabled={!ready} onClick={() => preview.current?.rotate(-Math.PI / 6)} aria-label="Girar a la izquierda">↶</button>
           <button type="button" disabled={!ready} onClick={() => preview.current?.rotate(Math.PI / 6)} aria-label="Girar a la derecha">↷</button>
@@ -111,50 +126,44 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
         </div>
       </section>
       <section className="character-workbench">
-        <header className="character-heading">
-          <h1 id="character-title">Crear personaje</h1>
-          <button type="button" className="character-secondary" onClick={() => setLook(randomCharacterLook())}>Al azar</button>
-        </header>
-        <div className="character-name">
-          <label htmlFor="player-name">Tu nombre</label>
-          <input id="player-name" value={name} maxLength={20} placeholder="Escribe tu nombre" required autoComplete="nickname" onChange={(event) => setName(cleanPlayerName(event.target.value))} />
-        </div>
         <div className="character-categories" role="group" aria-label="Categorías de vestuario">
-          {characterCategories.map((item) => <button key={item} type="button"
+          {characterCategories.map((item) => <button key={item} type="button" data-tab={item}
             aria-pressed={category === item} onClick={() => setCategory(item)}>{categoryLabels[item]}</button>)}
         </div>
-        <div className="character-options">
-          {showPalette && <div className="character-palette">
-            <h2>{color === 'piel' ? 'Tono de piel' : 'Color'}</h2>
-            <div className="character-swatches">
-              {palette.map((hex, index) => <button key={hex} type="button"
-                style={{ backgroundColor: hex }} title={hex}
-                aria-label={color === 'piel' ? `Tono de piel ${index + 1}` : `Color ${hex}`}
-                aria-pressed={characterPieceColor(look, color) === hex}
-                onClick={() => setLook((current) => ({ ...current, colores: { ...current.colores, [color]: hex } }))} />)}
+        <div className="character-card">
+          <div className="character-options">
+            {showPalette && <div className="character-palette">
+              <h2>{color === 'piel' ? 'Tono de piel' : 'Color'}</h2>
+              <div className="character-swatches">
+                {palette.map((hex, index) => <button key={hex} type="button"
+                  style={{ backgroundColor: hex }} title={hex}
+                  aria-label={color === 'piel' ? `Tono de piel ${index + 1}` : `Color ${hex}`}
+                  aria-pressed={characterPieceColor(look, color) === hex}
+                  onClick={() => setLook((current) => ({ ...current, colores: { ...current.colores, [color]: hex } }))} />)}
+              </div>
+            </div>}
+            <div className="character-pieces" role="group" aria-label={categoryLabels[category]}>
+              {characterCatalog[category].map((piece) => <button key={piece.id} type="button"
+                aria-pressed={look[category] === piece.id}
+                onClick={() => setLook((current) => selectCharacterPiece(current, category, piece.id))}>
+                {images[piece.id] ? <img src={images[piece.id]} alt="" /> : <i className="character-piece-empty" aria-hidden="true" />}
+                <span>{piece.nombre}</span>
+              </button>)}
             </div>
-          </div>}
-          <div className="character-pieces" role="group" aria-label={categoryLabels[category]}>
-            {characterCatalog[category].map((piece) => <button key={piece.id} type="button"
-              aria-pressed={look[category] === piece.id}
-              onClick={() => setLook((current) => selectCharacterPiece(current, category, piece.id))}>
-              {images[piece.id] && <img src={images[piece.id]} alt="" />}
-              <span>{piece.nombre}</span>
-            </button>)}
+            <details className="character-import">
+              <summary>Importar desde la demo</summary>
+              <label htmlFor="character-recipe">Receta copiada</label>
+              <textarea id="character-recipe" value={recipe} maxLength={2000}
+                onChange={(event) => { setRecipe(event.target.value); setImportError(''); }} />
+              <button type="button" className="character-secondary" disabled={!recipe.trim()} onClick={importLook}>Cargar receta</button>
+              {importError && <p role="status">{importError}</p>}
+            </details>
           </div>
-          <details className="character-import">
-            <summary>Importar desde la demo</summary>
-            <label htmlFor="character-recipe">Receta copiada</label>
-            <textarea id="character-recipe" value={recipe} maxLength={2000}
-              onChange={(event) => { setRecipe(event.target.value); setImportError(''); }} />
-            <button type="button" className="character-secondary" disabled={!recipe.trim()} onClick={importLook}>Cargar receta</button>
-            {importError && <p role="status">{importError}</p>}
-          </details>
         </div>
         <footer className="character-footer">
           {saveError && <p className="error-message" role="alert">{saveError}</p>}
           {!nameReady && <p className="character-required" role="status">Escribe tu nombre para poder guardar.</p>}
-          <button type="button" className="primary" disabled={!nameReady} onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
+          <button type="button" className="primary character-save" disabled={!nameReady} onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
         </footer>
       </section>
     </div>

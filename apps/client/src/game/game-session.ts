@@ -56,6 +56,12 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     menuCamera.maxZ = 1500;
     menuCamera.setTarget(new Vector3(0, vista.y + 1.45, isTower(mapId) ? 0 : 3));
     let menuView = false;
+    // Con el creador abierto la cámara del menú mira hacia otro lado de la oficina, para que no se vea otro personaje detrás.
+    const menuTarget = new Vector3(0, vista.y + 1.45, isTower(mapId) ? 0 : 3);
+    const setMenuAside = (aside: boolean) => {
+      const dx = menuTarget.x - vista.x, dz = menuTarget.z - vista.z, turn = aside ? 2.2 : 0;
+      menuCamera.setTarget(new Vector3(vista.x + dx * Math.cos(turn) - dz * Math.sin(turn), menuTarget.y, vista.z + dx * Math.sin(turn) + dz * Math.cos(turn)));
+    };
     // El cañón se dibuja con otra cámara (la del arma). Para que la bala salga de él, se proyecta su punto
     // en pantalla sobre un rayo de la cámara del mundo, un poco por delante de los ojos.
     const muzzleInWorld = (id: WeaponId) => {
@@ -216,7 +222,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     if (fallback) console.info(`Render alternativo activo: ${backend}. Motivo: ${fallback}`);
     if (!sharedNetwork) void network.restore().catch((error: unknown) => callbacks.onError(error instanceof Error ? error.message : String(error)));
     const reset = () => { input.clear(); local.removePlayer('local'); localPlayer = local.addPlayer('local', 'Invitado'); combatView.reset(); huntView.reset(); current = createMovementState(map.spawn); previous = current; input.yaw = map.spawnYaw; input.pitch = 0; };
-    return { backend, setMenuView: (active: boolean) => { menuView = active; }, menuFloor: Math.max(0, Math.round(vista.y / 3.6)), lock: () => { menuView = false; world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
+    return { backend, setMenuAside, setMenuView: (active: boolean) => { menuView = active; }, menuFloor: Math.max(0, Math.round(vista.y / 3.6)), lock: () => { menuView = false; world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
       join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setFfaMatch: (settings: FfaSettings) => network.sendLobby({ type: 'ffa-settings', settings }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },

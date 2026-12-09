@@ -100,6 +100,17 @@
       "projectPermission": "Uso en Office Warfare",
       "licenseDocument": null,
       "redistributionTerms": "Material propio, sin recursos de terceros."
+    },
+    {
+      "id": "intro-emblem",
+      "type": "ui-image",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Imagen del emblema Office Warfare aportada en la conversación para la portada animada.",
+      "source": "assets/optimized/ui/intro-emblem.jpg",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "ce61aa6c6b6215aa2098bf66a2149982a9397fca21f39f33ece303e9ed8dff20"
     }
   ]
 }

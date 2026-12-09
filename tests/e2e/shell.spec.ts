@@ -113,7 +113,7 @@ test('muestra un error útil si no hay motor gráfico disponible', async ({ page
 });
 test('selecciona automáticamente un motor disponible y publica medidas', async ({ page }, info) => {
   const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
-  await ready(page, '/?map=corporate-floor-practice');
+  await ready(page, '/?map=corporate-floor-practice&debug=1');
   await expect(page.getByTestId('backend')).toHaveText(/WebGPU|WebGL2/);
   if (process.env['PW_WEBGPU'] === '1') await expect(page.getByTestId('backend')).toHaveText('WebGPU');
   await enter(page); await ticks(page, 90); await page.keyboard.press('Escape');

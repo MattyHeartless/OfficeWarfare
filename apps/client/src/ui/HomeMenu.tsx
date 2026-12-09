@@ -42,12 +42,9 @@ function MuteButton() {
   </button>;
 }
 
+/** Logo del menú: solo el nombre, con las letras crema y contorno azul del emblema. */
 export function OfficeLogo() {
-  return <h1 className="office-logo" aria-label="Office Warfare.">
-    <svg viewBox="0 0 220 125" aria-hidden="true"><path d="M34 95 16 55 42 42 56 14 93 25 125 8 145 29 181 20 185 53 210 75 186 104 112 117Z" fill="#f7ce69" stroke="#68452d" strokeWidth="5" />
-      <path d="m54 77 20-37 82 6 20 23-14 12-85-3Z" fill="#e66c4e" stroke="#553b32" strokeWidth="5" /><path d="m54 80 110 2 16-14 5 20-20 15-116-3Z" fill="#4c9fbd" stroke="#344c55" strokeWidth="5" /><path d="m78 43 8-14 24 2 7 14" fill="#416b80" stroke="#344c55" strokeWidth="5" /><path d="m63 80 7-13 82 5-3 10" fill="#f9e9c4" stroke="#553b32" strokeWidth="4" /><path d="m133 41-8 43m17-42-8 43" stroke="#3a4350" strokeWidth="5" /><path d="M31 22 47 45m141-31-20 28" stroke="#f5b02e" strokeWidth="9" strokeLinecap="round" /></svg>
-    <span>Office<span>Warfare</span></span>
-  </h1>;
+  return <h1 className="office-logo" aria-label="Office Warfare."><span aria-hidden="true">OfficeWarfare</span></h1>;
 }
 
 const modes = [
@@ -97,7 +94,7 @@ export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart
   return <section className="office-home" aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined} {...sounds}>
     <div className="home-scenery" aria-hidden="true" />
     <MuteButton />
-    <div className="home-person"><GodinPreview revision={revision} /><div className="employee-badge"><span className="badge-avatar" aria-hidden="true">☺</span><div><strong>{name || 'Tu próximo godín'}</strong><span>{name ? 'LISTO PARA EL TURNO' : 'CREA TU GODÍN PARA ENTRAR'}</span></div><i aria-hidden="true">☕</i></div></div>
+    <div className="home-person"><GodinPreview revision={revision} /><div className="employee-badge"><i className="badge-clip" aria-hidden="true" /><header aria-hidden="true"><b>Gafete de godín</b><u /></header><div className="badge-body"><span className="badge-avatar" aria-hidden="true">☺</span><div className="badge-info"><small>NOMBRE</small><strong>{name || 'Tu próximo godín'}</strong><span>{name ? 'LISTO PARA EL TURNO' : 'CREA TU GODÍN PARA ENTRAR'}</span></div><i className="badge-mug" aria-hidden="true">☕</i></div><footer aria-hidden="true"><span className="badge-bars" /><em>Acceso: oficina</em></footer></div></div>
     <div className="home-actions" ref={panel}><OfficeLogo />
       {children ? <div className="mode-folder setup-folder menu-panel">{children}</div> : !selecting ? <nav className="office-buttons menu-panel" aria-label="Menú principal" data-open="true">
         <button className="office-button office-gold" onClick={onStart}><span aria-hidden="true">➜</span>Iniciar partida<b aria-hidden="true">↗</b></button>

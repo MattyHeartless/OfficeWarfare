@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "client",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@office/client", "dev", "--host", "127.0.0.1"],
+      "port": 5173
+    },
+    {
+      "name": "game-server",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@office/game-server", "dev"],
+      "port": 2567
+    }
+  ]
+}

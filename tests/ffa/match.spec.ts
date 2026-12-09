@@ -15,7 +15,7 @@ test('dos navegadores cargan otro mapa, juegan, ven resultados y vuelven a la mi
   try {
     for (const p of [a, b]) {
       await p.goto('/?map=office-tower&entrada=grupo&renderer=webgl2');
-      await p.getByRole('button', { name: 'Conectar a una sala' }).click({ timeout: 60000 });
+      await p.getByRole('button', { name: 'Entrar a sala' }).click({ timeout: 60000 });
       await expect(p.getByRole('heading', { name: 'Todos contra todos', exact: true })).toBeVisible();
     }
     const room = (await snapshot(a))!.network.roomId;
@@ -80,7 +80,7 @@ test('diez eliminaciones con entradas reales cierran la partida y muestran el ga
         localStorage.setItem('ow.player-name.v1', name);
       }, i === 0 ? 'Ana' : 'Bruno');
       await p.goto('/?map=corporate-floor-practice&entrada=grupo&renderer=webgl2');
-      await p.getByRole('button', { name: 'Conectar a una sala' }).click({ timeout: 60000 });
+      await p.getByRole('button', { name: 'Entrar a sala' }).click({ timeout: 60000 });
       await expect(p.getByRole('heading', { name: 'Todos contra todos', exact: true })).toBeVisible();
     }
     const a = pages[0]!, b = pages[1]!;

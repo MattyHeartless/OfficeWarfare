@@ -3,7 +3,7 @@ test('carga OW-2000 con texturas locales y reproduce las cuatro animaciones', as
   const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
   const external: string[] = [];
   page.on('request', (request) => { if (request.url().startsWith('http') && !request.url().startsWith('http://127.0.0.1:5173')) external.push(request.url()); });
-  await page.goto('/?map=corporate-floor-practice&renderer=webgl2');
+  await page.goto('/?map=corporate-floor-practice&renderer=webgl2&debug=1');
   await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled({ timeout: 30000 });
   const model = () => page.evaluate(() => window.__officeDebug!.snapshot().weapon);
   expect((await model()).meshes).toBe(8); expect((await model()).triangles).toBe(11770);

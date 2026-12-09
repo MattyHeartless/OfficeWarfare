@@ -13,7 +13,7 @@ import { soundBlocked } from './sound-occlusion';
 import { eliminationFeed, personalElimination } from './elimination-messages';
 import { DamageFeedback } from './damage-feedback';
 import type { DamageFeedbackState } from './damage-feedback';
-export interface CombatHUD { mug: number; mugs: number; weapon: string; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
+export interface CombatHUD { mug: number; mugs: number; weapon: string; weaponId: ArenaPlayer['combat']['weapon']; magazine: number; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
   private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
@@ -72,7 +72,7 @@ export class CombatPresentation {
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);
     this.bullets.update(now, solids);
     const c = own.combat;
-    const hud: CombatHUD = { mugs: c.mugs, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
+    const hud: CombatHUD = { mugs: c.mugs, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, weaponId: c.weapon, magazine: weaponStats[c.weapon].magazineSize, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }

@@ -13,7 +13,7 @@ for (const map of ['office-tower', 'office-tower-props']) test(`dos clientes emp
         localStorage.setItem('ow.player-name.v1', name);
       }, i ? 'Bruno' : 'Ana');
       await p.goto(`/?map=${map}&entrada=grupo&renderer=webgl2`);
-      await p.getByRole('button', { name: 'Conectar a una sala' }).click({ timeout: 60000 });
+      await p.getByRole('button', { name: 'Entrar a sala' }).click({ timeout: 60000 });
       await expect(p.getByRole('region', { name: 'Sala de espera' })).toBeVisible();
     }
     const a = pages[0]!, b = pages[1]!;

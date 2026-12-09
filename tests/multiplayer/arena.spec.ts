@@ -16,8 +16,7 @@ async function join(page: Page, name: string, map = 'corporate-floor-practice') 
   await page.getByLabel('Resolución de la vista').fill('0.5');
   await page.getByLabel('Sombras', { exact: true }).uncheck();
   await page.getByRole('button', { name: 'Volver' }).click();
-  await page.getByRole('button', { name: 'Oficina en grupo' }).click();
-  await page.getByRole('button', { name: /Conectar a una sala/ }).click();
+  await page.getByRole('button', { name: /Entrar a sala/ }).click();
   await expect(page.getByRole('button', { name: 'Entrar a la sala' })).toBeEnabled({ timeout: 20000 });
 }
 test.beforeEach(async () => {

@@ -42,8 +42,7 @@ test('elegir un modo prepara la sala correspondiente y volver conserva el mapa',
   await page.getByRole('button', { name: /Iniciar partida/ }).click();
   await page.getByRole('button', { name: /Prop Hunt/ }).click();
   await expect(page).toHaveURL(/map=office-tower-props/);
-  await expect(page.getByRole('button', { name: /Conectar a una sala/ })).toBeEnabled({ timeout: 30000 });
-  await expect(page.getByRole('button', { name: 'Oficina en grupo' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Entrar a sala/ })).toBeEnabled({ timeout: 30000 });
   await page.getByRole('button', { name: 'Volver a los modos' }).click();
   await page.getByRole('button', { name: 'Volver al menú principal' }).click();
   await expect(page.locator('.home-location')).toContainText('Prop Hunt');

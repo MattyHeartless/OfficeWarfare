@@ -28,8 +28,9 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
   const scene = new Scene(engine);
   // El visor original también usa un mundo con eje Z positivo hacia el frente del personaje.
   scene.useRightHandedSystem = true;
-  scene.clearColor = new Color4(0.19, 0.31, 0.31, 1);
-  const camera = new ArcRotateCamera('character-orbit', 1.38, 1.45, 4.15, new Vector3(0, 1.04, 0), scene);
+  // Fondo transparente: el personaje se ve directo sobre el escritorio; las miniaturas se apoyan en el papel de su tarjeta.
+  scene.clearColor = new Color4(0, 0, 0, 0);
+  const camera = new ArcRotateCamera('character-orbit', 1.38, 1.45, 4, new Vector3(0, 0.88, 0), scene);
   camera.fov = 0.62;
   camera.minZ = 0.03;
   camera.lowerRadiusLimit = 1.1;
@@ -43,10 +44,11 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
   fill.groundColor = new Color3(0.33, 0.39, 0.38);
   const key = new DirectionalLight('character-key', new Vector3(-1, -2, -2), scene);
   key.intensity = 1.35;
-  const base = CreateCylinder('character-base', { height: 0.09, diameter: 1.2, tessellation: 48 }, scene);
+  const base = CreateCylinder('character-base', { height: 0.09, diameter: 1.3, tessellation: 64 }, scene);
   base.position.y = -0.046;
   const baseMaterial = new StandardMaterial('character-base-material', scene);
-  baseMaterial.diffuseColor = new Color3(0.08, 0.13, 0.12);
+  // Alfombrilla rosa, como la del escritorio del creador.
+  baseMaterial.diffuseColor = new Color3(0.62, 0.3, 0.4);
   baseMaterial.specularColor.set(0, 0, 0);
   base.material = baseMaterial;
 
@@ -66,6 +68,8 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
       pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } },
     });
     container.addAllToScene();
+    // El equipo suelto (chaleco antibalas) no es una pieza del catálogo: en el creador no se muestra.
+    for (const node of scene.getNodes()) if (node.name.startsWith('Equipo_')) node.setEnabled(false);
     signal.throwIfAborted();
     const cloth = container.materials.find((material): material is PBRMaterial => material instanceof PBRMaterial && material.name === 'tela');
     const skin = container.materials.find((material): material is PBRMaterial => material instanceof PBRMaterial && material.name === 'piel');
@@ -144,6 +148,8 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
           engine.beginFrame();
           scene.render(false, true);
           engine.endFrame();
+          // El fondo es transparente: se borra la miniatura anterior para que no se acumulen.
+          context.clearRect(0, 0, 140, 140);
           context.drawImage(canvas, 0, 0, 140, 140);
           images[id] = snapshot.toDataURL('image/webp', 0.85);
         }

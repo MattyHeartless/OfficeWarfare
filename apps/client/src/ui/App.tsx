@@ -19,6 +19,9 @@ import { ViewOptions } from './ViewOptions';
 import { FfaMatch } from './FfaMatch';
 import { DamageOverlay } from './DamageOverlay';
 import { HomeMenu, HomeSettings } from './HomeMenu';
+import { IntroSplash } from './IntroSplash';
+import { PauseBoard, WbIcon } from './PauseBoard';
+import { HudAmmo, HudBadge, HudCrosshair, HudFeedNote, HudHint, HudScoreNote, HudWeaponBar } from './CombatHud';
 import { NetworkManager } from '../network/network-manager';
 
 import type { Diagnostics } from '../game/performance-monitor';
@@ -40,7 +43,12 @@ const requestedMap = params.get('map');
 const startedInSetup = params.has('map') || params.has('entrada');
 const selectedMap: MapId = mapIds.find((id) => id === requestedMap) ?? 'office-tower';
 const initialMap = selectedMap;
+// La portada animada solo sale al abrir el menú principal; las pruebas automáticas (navigator.webdriver) la omiten.
+// Las herramientas de diagnóstico y el visor de modelo solo salen con ?debug en la dirección (y en desarrollo).
+const debugTools = import.meta.env.DEV && params.has('debug');
+const showIntro = !startedInSetup && !navigator.webdriver;
 export function App() {
+  const [intro, setIntro] = useState(showIntro);
   const [selectedMap, setSelectedMap] = useState<MapId>(initialMap);
   const [loadedMap, setLoadedMap] = useState<MapId | null>(null);
   const [sceneAttempt, setSceneAttempt] = useState(0);
@@ -84,6 +92,8 @@ export function App() {
 
   const [mode, setMode] = useState<'solo' | 'group'>(params.get('entrada') === 'grupo' ? 'group' : 'solo');
   const [step, setStep] = useState<'home' | 'modes' | 'setup'>(startedInSetup ? 'setup' : 'home');
+  // La práctica es local; cualquier otro modo se juega en una sala.
+  useEffect(() => { if (step === 'setup') setMode(selectedMap === 'corporate-floor-practice' ? 'solo' : 'group'); }, [step, selectedMap]);
 
   const [lookRevision, setLookRevision] = useState(0);
   const [guestName, setGuestName] = useState(readPlayerName);
@@ -184,6 +194,7 @@ export function App() {
   const paused = !locked && !inLobby && !inResults && !preparing && (inRoom || network.phase === 'reconnecting' || (network.phase === 'local' && started));
   const mainMenu = !locked && !inLobby && !inResults && !preparing && !paused;
   useEffect(() => { session.current?.setMenuView(mainMenu); }, [mainMenu, ready]);
+  useEffect(() => { session.current?.setMenuAside(creatingCharacter); }, [creatingCharacter, ready]);
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
   useEffect(() => { if (locked || inLobby || inResults) setShowOptions(false); }, [locked, inLobby, inResults]);
 
@@ -217,21 +228,23 @@ export function App() {
 
       {combat && <>
 
-        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong>{combat.armor > 0 && <> + <strong className="armor" data-testid="armor" title="Chaleco antibalas">🦺 {combat.armor}</strong></>}</span><span>{combat.weapon} <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
-
-          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? (combat.reserve > 0 ? 'Recarga automática…' : 'Sin munición de reserva') : combat.protected ? 'Protección de aparición' : `Click: disparar · R: recargar · 1-5: arma · G: taza ×${combat.mugs}${combat.mugs < 4 && combat.mug > 0 ? ` (+1 en ${combat.mug} s)` : ''}`}</small></div>}
+        {!(propHunt && hunt?.role === 'hidden') && <>
+          <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />
+          <HudAmmo combat={combat} />
+          <HudWeaponBar active={combat.weaponId} />
+          <HudScoreNote eliminations={combat.eliminations} deaths={combat.deaths} />
+          <HudHint inTower={inTower} />
+        </>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
         {!combat.alive && <div className="respawn-message" role="status">{propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
 
-        {combat.feed && <div className="combat-feed">{combat.feed}</div>}
+        {combat.feed && <HudFeedNote text={combat.feed} />}
 
       </>}
 
-      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <div className="crosshair" aria-hidden="true"><i /><b /></div>}
-
-      <div className="play-help"><kbd>ESC</kbd> Menú <span>·</span> <kbd>C</kbd> Agacharte <span>·</span> <kbd>ESPACIO</kbd> Saltar{inTower && <><span>·</span><kbd>E</kbd> Usar puertas y botones</>}</div>
+      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <HudCrosshair />}
 
     </>}
 
@@ -247,17 +260,17 @@ export function App() {
     {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
     {paused && !started && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>Haz clic para jugar</p></div>}
 
-    {paused && (started || showOptions) && <div className="menu-backdrop pause-backdrop"><section className="pause-menu" aria-label="Menú de pausa">
+    {paused && (started || showOptions) && <div className="menu-backdrop pause-backdrop"><PauseBoard>
       {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : <>
         <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
         {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
         {error && <p role="alert" className="error-message">{error}</p>}
-        <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span></button>
-        <button type="button" className="secondary" onClick={() => setShowOptions(true)}>Opciones</button>
-        {network.phase === 'local' && <button type="button" className="secondary" onClick={() => session.current?.reset()}>Volver al punto de inicio</button>}
-        <button type="button" className="secondary" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}</button>
+        <button className="primary wb-btn wb-yellow" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span><WbIcon name="stapler" /></button>
+        <button type="button" className="secondary wb-btn wb-blue" onClick={() => setShowOptions(true)}>Opciones<WbIcon name="gear" /></button>
+        {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => session.current?.reset()}>Volver al punto de inicio<WbIcon name="undo" /></button>}
+        <button type="button" className="secondary wb-btn wb-red" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}<WbIcon name="exit" /></button>
       </>}
-    </section></div>}
+    </PauseBoard></div>}
 
     {mainMenu && showOptions && <HomeSettings onClose={() => setShowOptions(false)}>
       <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} />
@@ -265,18 +278,21 @@ export function App() {
 
     {mainMenu && step !== 'setup' && error && <div className="room-error" role="alert">{error}{fatal && <button onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar la oficina</button>}</div>}
 
+    {mainMenu && step === 'setup' && <div className="setup-tools" inert={showOptions}>
+      <button type="button" aria-label={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} title={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} onClick={() => setCreatingCharacter(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg></button>
+      <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button>
+    </div>}
+
     {mainMenu && <HomeMenu blocked={showOptions} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : 'Piso corporativo'} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={() => setCreatingCharacter(true)} onOptions={() => setShowOptions(true)}>
       {step === 'setup' && <div className="office-preparation">
         <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>{propHunt ? 'Prop Hunt' : selectedMap === 'corporate-floor-practice' ? 'Práctica' : 'Todos contra todos'}</h2></div>
         <p>{propHunt ? 'Escóndete como objeto o sal a cazar.' : mode === 'group' ? 'En la sala elegirán mapa, tiempo y eliminaciones.' : 'Recorre la oficina y prueba tus armas.'}</p>
-        <div className="mode-choice" aria-label="Tipo de recorrido">
+        {import.meta.env.DEV && <div className="mode-choice" aria-label="Tipo de recorrido (solo desarrollo)">
           <button aria-pressed={mode === 'solo'} disabled={inRoom || pending} onClick={() => { if (network.phase !== 'local') void leave(); else setMode('solo'); }}>Explorar solo</button>
           <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Oficina en grupo</button>
-        </div>
-        <button className="setup-character" onClick={() => setCreatingCharacter(true)}>{hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'}</button>
+        </div>}
         {error && <p role="alert" className="error-message">{error}</p>}
-        {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Conectar a una sala' : 'Entrar a la oficina'} <span>↗</span></button>}
-        <button className="setup-options" onClick={() => setShowOptions(true)}>Opciones</button>
+        {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
         <p className="setup-help">W A S D: moverte · Mouse: mirar<br />C: agacharte · Esc: pausa</p>
         {network.phase !== 'local' && <button className="setup-options" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
       </div>}
@@ -300,7 +316,7 @@ export function App() {
 
     </footer>
 
-    {import.meta.env.DEV && ready && !inLobby && !inResults && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
+    {debugTools && ready && !inLobby && !inResults && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
 
       <p>Prueba visual de las animaciones importadas.</p><div>
 
@@ -310,7 +326,7 @@ export function App() {
 
       </div></details>}
 
-    {import.meta.env.DEV && diagnostics && <details className="diagnostics"><summary>Diagnóstico</summary><dl>
+    {debugTools && diagnostics && <details className="diagnostics"><summary>Diagnóstico</summary><dl>
 
       <dt>Vista</dt><dd>{diagnostics.resolution}</dd><dt>Frame p95</dt><dd>{diagnostics.frameP95Ms.toFixed(1)} ms</dd>
 
@@ -323,6 +339,8 @@ export function App() {
       {network.phase !== 'local' && <><dt>Pasos/s del servidor</dt><dd>{network.serverTickRate.toFixed(1)}</dd><dt>Simulación servidor</dt><dd>{network.serverSimulationMs.toFixed(2)} ms</dd><dt>Correcciones</dt><dd>{network.corrections}</dd><dt>Mensajes recibidos / enviados</dt><dd>{Math.round(network.receivedBytesPerSecond)} / {Math.round(network.sentBytesPerSecond)} B/s*</dd><dt>*Carga estimada</dt><dd>Representación JSON</dd></>}
 
     </dl></details>}
+
+    {intro && <IntroSplash ready={ready} onDone={() => setIntro(false)} />}
 
     {creatingCharacter && <CharacterCreator onClose={() => { setCreatingCharacter(false); setGuestName(readPlayerName()); setHasCharacter(hasPlayableCharacter()); setLookRevision(n => n + 1); }} />}
 
