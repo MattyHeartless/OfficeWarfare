@@ -22,10 +22,17 @@ export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {
     title = `${clock(hunt.seconds)} · ${hunt.hiddenLeft} ${hunt.hiddenLeft === 1 ? 'persona escondida' : 'personas escondidas'}`;
     detail = hidden
       ? `${hunt.disguise ?? 'Sin disfraz'}${hunt.frozen ? ' · inmóvil' : ''} · vida ${hunt.health}/${hunt.maxHealth} · cambios ${hunt.changesLeft ?? 0}`
-      : 'Disparar a un objeto de verdad te quita vida';
+      : 'Encuentra a todas antes de que acabe el tiempo';
+  } else if (hunt.winner === 'hidden') {
+    const survivors = hunt.roster.filter((p) => p.role === 'hidden').map((p) => p.name);
+    title = survivors.length === 1 ? `¡Gana ${survivors[0]}!` : '¡Ganan las presas!';
+    detail = `Sin encontrar: ${survivors.join(', ')}`;
+  } else if (hunt.total > 1 && hunt.lastFound) {
+    title = `¡Gana ${hunt.lastFound}!`;
+    detail = 'Fue la última presa en caer';
   } else {
-    title = hunt.winner === 'hunters' ? 'Ganan los cazadores' : 'Ganan los escondidos';
-    detail = hunt.winner === 'hunters' && hunt.lastFound ? `Empleado del mes: ${hunt.lastFound}` : `Nueva ronda en ${hunt.seconds} s`;
+    title = 'Ganan los cazadores';
+    detail = hunt.lastFound ? `Encontraron a ${hunt.lastFound}` : '';
   }
   return <>
     <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{detail}</small></div>

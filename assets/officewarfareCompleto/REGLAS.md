@@ -41,7 +41,7 @@ Los números son **un punto de partida**: se ajustan jugando.
 ### La ronda
 1. El servidor elige una **semilla** y todos arman el mismo edificio con `props.repartir(semilla)`.
 2. **30 s para esconderse.** Los cazadores esperan dentro del ascensor, con la pantalla en negro.
-3. **4 minutos de cacería.**
+3. **5 minutos de cacería.**
 
 ### Escondidos
 - Apuntan a un objeto y pulsan **F** para convertirse en él.
@@ -52,14 +52,14 @@ Los números son **un punto de partida**: se ajustan jugando.
 - Pueden usar puertas y ascensor, también disfrazados.
 
 ### Cazadores
-- Dispararle a un **objeto de verdad quita 5 de vida**.
-- Si se quedan sin vida, reaparecen a los 15 s con 100.
-- La taza granada no tiene castigo, pero solo hay una por ronda.
+- Disparar a un objeto de verdad **no tiene castigo**.
+- Tienen 5 minutos para encontrar a todas las presas.
+- Solo hay una taza granada por ronda.
 
 ### Infección
 - Al encontrar a un escondido, **se convierte en cazador** (5 s después, como su godín). Nadie se queda mirando.
-- Ganan los **cazadores** si encuentran a todos antes del tiempo.
-- Gana quien siga **escondido** al terminar. El último en ser hallado recibe el título de **Empleado del mes**.
+- Si se acaba el tiempo, ganan las **presas que sigan escondidas**.
+- Si encuentran a todas, gana la **última presa en caer**. Si solo había una presa, ganan los cazadores.
 
 ## Qué hay que sincronizar en multijugador
 

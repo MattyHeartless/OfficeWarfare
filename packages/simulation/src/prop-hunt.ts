@@ -1,4 +1,4 @@
-import { combatConfig, fpsConfig, networkConfig } from '@office/game-config';
+import { fpsConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
 import { huntConfig as config } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
@@ -119,11 +119,4 @@ export class PropHunt {
     this.state.lastFound = target.name;
   }
 
-  /** Disparar a un objeto de verdad cuesta vida. */
-  wrongShot(hunter: ArenaPlayer, tick: number) {
-    const c = hunter.combat;
-    c.health = Math.max(0, Math.min(c.health, combatConfig.maxHealth) - config.wrongShotDamage);
-    if (c.health > 0) return;
-    c.alive = false; c.deaths++; c.state = 'Empty'; c.respawnTick = tick + ticks(config.hunterRespawnSeconds);
-  }
 }

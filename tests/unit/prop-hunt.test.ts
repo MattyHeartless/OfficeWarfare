@@ -131,7 +131,7 @@ describe('Partida de Prop Hunt', () => {
     expect(player.combat.health).toBe(100);
   });
 
-  it('dispararle a un objeto real quita vida y al encontrar a alguien se vuelve cazador', () => {
+  it('dispararle a un objeto real no quita vida y al encontrar a alguien se vuelve cazador', () => {
     const sim = setup();
     toHiding(sim);
     const { hunter, hidden } = roles(sim);
@@ -144,7 +144,8 @@ describe('Partida de Prop Hunt', () => {
     const real = approach(sim, hunter, p => p.position.x < 0);
     run(sim, 0.5);
     send(sim, hunter.id, { yaw: real.yaw, pitch: real.pitch, fire: true });
-    expect(hunter.combat.health).toBe(100 - huntConfig.wrongShotDamage);
+    expect(hunter.combat.health).toBe(100);
+    expect(hunter.combat.shots).toBe(1);
     // disparos al escondido
     for (let shot = 0; shot < 12 && hidden.combat.alive; shot++) {
       run(sim, 0.3);
@@ -173,5 +174,5 @@ describe('Partida de Prop Hunt', () => {
     expect(hidden.noiseTick).toBeGreaterThan(0);
     run(sim, huntConfig.huntSeconds - huntConfig.noiseSeconds);
     expect(sim.hunt!.state.winner).toBe('hidden');
-  });
+  }, 30000); // simula varios minutos de partida
 });

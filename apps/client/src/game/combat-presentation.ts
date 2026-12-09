@@ -39,8 +39,7 @@ export class CombatPresentation {
       }
       if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? weaponAssets[initialWeaponAssetId].animations.reloadEmpty : weaponAssets[initialWeaponAssetId].animations.reload); this.audio.reload(); }
       if (before && c.deaths > before.deaths) {
-        this.feed = !player.role ? `${player.name} fuera de juego`
-          : before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} disparó de más`;
+        this.feed = before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} fuera de juego`;
         this.feedUntil = now + 3500;
       }
       this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role });

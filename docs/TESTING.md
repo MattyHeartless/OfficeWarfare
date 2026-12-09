@@ -189,7 +189,7 @@ No sustituir personas/navegadores reales con bots. Las pruebas de navegador incl
 
 ## Prop Hunt
 
-`pnpm test` incluye reparto repetible, paso libre a puertas y apariciones en 25 semillas, transformación, castigo por disparar a un objeto real, infección, victoria por tiempo y sonido delator.
+`pnpm test` incluye reparto repetible, paso libre a puertas y apariciones en 25 semillas, transformación, disparo a un objeto real sin castigo, infección, victoria por tiempo y sonido delator.
 
 Prueba manual: `pnpm dev`, abrir dos ventanas en `/?map=office-tower-props`, elegir **Recorrer en grupo** en ambas. La ronda empieza 10 s después de que entra la segunda persona.
 

@@ -58,5 +58,5 @@ describe('Sala de espera', () => {
     run(sim, huntConfig.hideSeconds + huntConfig.huntSeconds + huntConfig.endSeconds + 1);
     expect(sim.lobby).toMatchObject({ phase: 'lobby', ready: [] });
     expect(sim.hunt!.state.phase).toBe('waiting');
-  });
+  }, 30000); // simula varios minutos de partida
 });

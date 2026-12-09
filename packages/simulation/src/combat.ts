@@ -35,8 +35,8 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   const p = player.state.position;
   const origin = { x: p.x, y: p.y + (player.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset, z: p.z };
   const direction = lookDirection(player.yaw, player.pitch);
-  let distance: number = w.range, target: ArenaPlayer | null = null, solidId = '';
-  for (const solid of solids) { const hit = rayBox(origin, direction, solid, distance); if (hit !== null && hit < distance) { distance = hit; solidId = solid.id; } }
+  let distance: number = w.range, target: ArenaPlayer | null = null;
+  for (const solid of solids) { const hit = rayBox(origin, direction, solid, distance); if (hit !== null && hit < distance) distance = hit; }
   for (const other of players) {
     if (other.id === player.id || !other.connected || !other.combat.alive || (hunt && other.role !== 'hidden')) continue;
     const hit = rayBox(origin, direction, hitBox(other), distance);
@@ -52,5 +52,4 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
     }
   }
   c.lastShot = { tick, origin, point: { x: origin.x+direction.x*distance, y: origin.y+direction.y*distance, z: origin.z+direction.z*distance }, targetId: target?.id ?? null, damage };
-  if (hunt && !target && solidId.startsWith('prop-')) hunt.wrongShot(player, tick);
 }
