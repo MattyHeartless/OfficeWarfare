@@ -309,3 +309,7 @@ Configuración de la sala, puntos acumulados, varias rondas, tabla con Tab y pod
 
 Esc dentro de una partida abre Pausa (seguir, opciones, salir de la partida). Los ajustes de vista salieron del menú principal y viven en Opciones, también accesible con un botón del inicio. Verificado en navegador en práctica solo; la pausa dentro de una sala se revisó solo por tipos y pruebas, y `test:e2e`/`test:multiplayer` se actualizaron pero no se ejecutaron.
 
+### Portada y modo de juego
+
+La portada solo ofrece "Explorar solo" y "Oficina en grupo". El modo de juego (Shooter, Prop Hunt o Práctica) se elige en el paso siguiente, no en la portada. `?map=` o `?entrada=solo|grupo` saltan la portada. Revisado en navegador; las pruebas e2e se actualizaron pero no se ejecutaron.
+

@@ -184,3 +184,16 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .view-options { display: flex; flex-direction: column; gap: 10px; }
 .view-options .primary { margin-top: 14px; }
 .controls-heading:first-child { margin-top: 0; }
+/* Portada y preparación */
+.home-choice { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.home-choice .primary { text-align: left; }
+.home-choice-text { display: block; font-size: 16px; line-height: 1.3; }
+.home-choice-text small { display: block; font-weight: 400; font-size: 11px; opacity: .75; margin-top: 2px; }
+.back-button { display: block; margin: 0 0 14px; }
+.mode-title { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: #aec5c0; margin: 18px 0 8px; }
+.game-modes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.game-modes button { text-align: left; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 2px; padding: 11px 14px; }
+.game-modes button:hover:not(:disabled) { border-color: var(--accent); }
+.game-modes button[aria-pressed=true] { border-color: var(--accent); background: #e2efa41f; }
+.game-modes strong { display: block; font-size: 14px; }
+.game-modes small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }

@@ -5,9 +5,9 @@ import { createConnection } from 'node:net';
 test('el build abre el edificio como escenario inicial con recursos locales',async({page},info)=>{
   const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(r.url().startsWith('http')&&!r.url().startsWith('http://127.0.0.1:4173'))external.push(r.url());});
-  await page.goto('/?renderer=webgl2');
+  await page.goto('/?renderer=webgl2&entrada=solo');
   await expect(page.getByRole('button',{name:/Entrar a la oficina/})).toBeEnabled({timeout:30000});
-  await expect(page.getByLabel('Escenario',{exact:true})).toHaveValue('office-tower');
+  await expect(page.getByRole('button',{name:/Shooter/})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:/Entrar a la oficina/}).click();
   await expect(page.getByTestId('ammo')).toHaveText('12 / 60');
   expect(await page.evaluate(()=>'__officeDebug' in window)).toBe(false);

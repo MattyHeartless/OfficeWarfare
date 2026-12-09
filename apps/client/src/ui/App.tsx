@@ -30,7 +30,15 @@ import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-a
 
 const connectionLabels = { local: 'Práctica local', connecting: 'Conectando…', connected: 'En sala', reconnecting: 'Reconectando…', disconnected: 'Sin conexión' } as const;
 
-const requestedMap = new URLSearchParams(location.search).get('map');
+const params = new URLSearchParams(location.search);
+const requestedMap = params.get('map');
+// Con ?map= o ?entrada= se salta la portada y se abre directo la preparación.
+const startedInSetup = params.has('map') || params.has('entrada');
+const gameModes: { id: MapId; name: string; text: string }[] = [
+  { id: 'office-tower', name: 'Shooter · todos contra todos', text: 'Edificio de 6 pisos. Dispara a quien veas.' },
+  { id: 'office-tower-props', name: 'Prop Hunt', text: 'Escóndete como un objeto de la oficina o caza a quien lo haga.' },
+  { id: 'corporate-floor-practice', name: 'Práctica · piso corporativo', text: 'Recorre los pasillos y prueba el arma.' },
+];
 const selectedMap: MapId = mapIds.find((id) => id === requestedMap) ?? 'office-tower';
 const inTower = isTower(selectedMap), propHunt = selectedMap === 'office-tower-props';
 export function App() {
@@ -61,7 +69,8 @@ export function App() {
   // El personaje se guarda en este navegador; sin guardar, todos salen con el predeterminado.
   const [hasCharacter, setHasCharacter] = useState(hasPlayableCharacter);
 
-  const [mode, setMode] = useState<'solo' | 'group'>('solo');
+  const [mode, setMode] = useState<'solo' | 'group'>(params.get('entrada') === 'grupo' ? 'group' : 'solo');
+  const [step, setStep] = useState<'home' | 'setup'>(startedInSetup ? 'setup' : 'home');
 
   const [guestName, setGuestName] = useState(readPlayerName);
 
@@ -87,7 +96,7 @@ export function App() {
 
       onDiagnostics: (value) => { if (!disposed) setDiagnostics(value); },
 
-      onNetwork: (value) => { if (!disposed) { setNetwork(value); if (value.phase !== 'local') setMode('group'); } }
+      onNetwork: (value) => { if (!disposed) { setNetwork(value); if (value.phase !== 'local') { setMode('group'); setStep('setup'); } } }
 
     }, selectedMap)).then((game) => {
 
@@ -144,9 +153,9 @@ export function App() {
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
   useEffect(() => { if (locked || inLobby || inResults) setShowOptions(false); }, [locked, inLobby, inResults]);
 
-  function quitToMenu() { setStarted(false); setShowOptions(false); if (network.phase === 'local') session.current?.reset(); else void leave(); }
+  function quitToMenu() { setStarted(false); setShowOptions(false); setStep('home'); if (network.phase === 'local') session.current?.reset(); else void leave(); }
 
-  async function leave() { try { await session.current?.leave(); setMode('solo'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
+  async function leave() { try { await session.current?.leave(); setMode('solo'); setStep('home'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
 
   return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''}`}>
 
@@ -214,25 +223,39 @@ export function App() {
 
     {mainMenu && !showOptions && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
 
-      <div className="intro"><div className="map-choice"><label htmlFor="map-choice">Escenario</label><select id="map-choice" value={selectedMap} disabled={network.phase !== 'local'} onChange={(event) => { const url = new URL(location.href); url.searchParams.set('map', event.target.value); location.assign(url); }}>
-        <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="office-tower-props">Prop Hunt · esconderse y cazar</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
-      </select></div><p className="eyebrow">TU OFICINA. OTRO RITMO.</p>
+      <div className="intro"><p className="eyebrow">TU OFICINA. OTRO RITMO.</p>
 
         <h1>Office<br /><em>Warfare.</em></h1>
 
-        <p className="intro-text">Conoce el lugar antes de competir. {propHunt ? 'Escóndete como un objeto de la oficina o caza a quien lo haga. Los objetos cambian de lugar en cada ronda.' : inTower ? 'Explora seis pisos. Usa E junto a las puertas y botones; dentro del ascensor, elige piso con 1–6.' : 'Recorre los pasillos, salta las plataformas y encuentra el paso bajo.'}</p>
+        {step === 'home' ? <>
+          <p className="intro-text">Conoce el lugar antes de competir. Escóndete como un objeto de la oficina o caza a quien lo haga, o dispara en el edificio de seis pisos.</p>
 
-        <div className="mode-line"><span>{mode === 'group' ? '02' : '01'}</span><div><strong>{propHunt ? (mode === 'group' ? 'Prop Hunt' : 'Prueba de disfraces') : mode === 'group' ? 'Recorrido compartido' : 'Turno de práctica'}</strong><small>{propHunt ? (mode === 'group' ? `De 2 a ${networkConfig.maxPlayers} personas · al encontrado le toca cazar` : 'A solas, para probar. La partida necesita 2 personas') : mode === 'group' ? `Hasta ${networkConfig.maxPlayers} personas · combate libre` : 'Práctica de arma · sin objetivos'}</small></div></div>
+          <div className="home-choice" aria-label="Tipo de recorrido">
+            <button type="button" className="primary" onClick={() => { setMode('solo'); setStep('setup'); }}><span className="home-choice-text">Explorar solo<small>A solas, para practicar</small></span><span>↗</span></button>
+            <button type="button" className="primary" onClick={() => { setMode('group'); setStep('setup'); }}><span className="home-choice-text">Oficina en grupo<small>Hasta {networkConfig.maxPlayers} personas</small></span><span>↗</span></button>
+          </div>
+        </> : <>
+          {network.phase === 'local' && <button type="button" className="text-button back-button" onClick={() => setStep('home')}>← Atrás</button>}
 
-        <div className="mode-choice" aria-label="Tipo de recorrido">
+          <div className="mode-choice" aria-label="Tipo de recorrido">
 
-          <button aria-pressed={mode === 'solo'} disabled={inRoom || pending} onClick={() => { if (network.phase !== 'local') void leave(); else setMode('solo'); }}>Explorar solo</button>
+            <button aria-pressed={mode === 'solo'} disabled={inRoom || pending} onClick={() => { if (network.phase !== 'local') void leave(); else setMode('solo'); }}>Explorar solo</button>
 
-          <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Oficina en grupo</button>
+            <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Oficina en grupo</button>
 
-        </div>
+          </div>
 
-        {mode === 'group' && <div className="room-options">
+          <p className="mode-title">Modo de juego</p>
+          <div className="game-modes" role="group" aria-label="Modo de juego">
+            {gameModes.map((item) => <button key={item.id} type="button" aria-pressed={selectedMap === item.id} disabled={network.phase !== 'local'}
+              onClick={() => { if (item.id === selectedMap) return; const url = new URL(location.href); url.searchParams.set('map', item.id); url.searchParams.set('entrada', mode === 'group' ? 'grupo' : 'solo'); location.assign(url); }}>
+              <strong>{item.name}</strong><small>{item.text}</small></button>)}
+          </div>
+
+          <div className="mode-line"><span>{mode === 'group' ? '02' : '01'}</span><div><strong>{propHunt ? (mode === 'group' ? 'Prop Hunt' : 'Prueba de disfraces') : mode === 'group' ? 'Recorrido compartido' : 'Turno de práctica'}</strong><small>{propHunt ? (mode === 'group' ? `De 2 a ${networkConfig.maxPlayers} personas · al encontrado le toca cazar` : 'A solas, para probar. La partida necesita 2 personas') : mode === 'group' ? `Hasta ${networkConfig.maxPlayers} personas · combate libre` : 'Práctica de arma · sin objetivos'}</small></div></div>
+        </>}
+
+        {step === 'setup' && mode === 'group' && <div className="room-options">
 
           <p className="connection-status" role="status">{network.phase === 'local' ? 'Sin sala' : connectionLabels[network.phase]}</p>
 
@@ -242,13 +265,13 @@ export function App() {
 
         {error && <p role="alert" className="error-message">{error}</p>}
 
-        {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> :
+        {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> : step === 'home' ? null :
 
           <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Conectar a una sala' : 'Entrar a la oficina'} <span>↗</span></button>}
 
         <button type="button" className="text-button" onClick={() => setShowOptions(true)}>Opciones</button>
 
-        <p className="mouse-note">Al entrar, el mouse controla la vista. Pulsa Esc para soltarlo.</p>
+        {step === 'setup' && <p className="mouse-note">Al entrar, el mouse controla la vista. Pulsa Esc para soltarlo.</p>}
 
         {network.phase !== 'local' && <button className="text-button" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
 
