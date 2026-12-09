@@ -19,6 +19,12 @@ export function mapSolids(id: MapId, state: MapState, tick: number, seed?: numbe
     return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];
   }) : [])];
 }
+/** Altura de la cabina en un instante (puede ser fraccionario): sale de la misma fórmula que usa el servidor, para dibujarla fluida entre snapshots. */
+export function liftHeight(lift: { y: number; fromY: number; target: number | null; startedTick: number; arriveTick: number }, tick: number): number {
+  if (lift.target === null) return lift.y;
+  const t = Math.max(0, Math.min(1, (tick - lift.startedTick) / Math.max(1, lift.arriveTick - lift.startedTick))), smooth = t * t * (3 - 2 * t);
+  return lift.fromY + (lift.target * config.floorHeight - lift.fromY) * smooth;
+}
 export function insideLift(position: Vec3, y: number) {
   const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number];
   return position.x > x0 && position.x < x1 && position.z > -z1 && position.z < -z0 && Math.abs(position.y - y) < 0.8;
@@ -88,8 +94,8 @@ export class MapRuntime {
     const lift = this.state.lift;
     lift.riders = lift.riders.filter(id => players.some(p => p.id === id && p.combat.alive));
     if (lift.target !== null) {
-      const t = Math.min(1, (tick-lift.startedTick) / Math.max(1, lift.arriveTick-lift.startedTick)), smooth = t*t*(3-2*t);
-      lift.y = lift.fromY + (lift.target*config.floorHeight-lift.fromY)*smooth;
+      const t = Math.min(1, (tick-lift.startedTick) / Math.max(1, lift.arriveTick-lift.startedTick));
+      lift.y = liftHeight(lift, tick);
       if (t === 1) {
         lift.floor = lift.target; lift.target = null;
         const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${lift.floor+1}`);

@@ -9,6 +9,7 @@ import type { CombatAudio } from './combat-audio';
 import type { WeaponArsenal } from './weapon-arsenal';
 import type { BulletEffects } from './bullet-effects';
 import type { BoxCollider } from '@office/game-config';
+import { soundBlocked } from './sound-occlusion';
 export interface CombatHUD { mug: number; weapon: string; health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
@@ -46,9 +47,15 @@ export class CombatPresentation {
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
         item.mesh.position.set(p.x, p.y, p.z); item.mesh.setEnabled(true); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
-        this.audio.fire(c.lastShot.origin, { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset }, listenerYaw, player.id === own.id, c.weapon);
+        const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
+        this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
       }
       if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(c.weapon); }
+      else if (before && c.reloads > before.reloads) {
+        // Recarga de otro jugador: se oye desde donde está, más baja si hay un muro en medio.
+        const b = own.state.position, ear = { ...b, y: b.y + movementConfig.standingHeight - fpsConfig.eyeInset }, p = player.state.position, at = { x: p.x, y: p.y + 1.1, z: p.z };
+        this.audio.reloadAt(c.weapon, at, ear, listenerYaw, soundBlocked(ear, at, solids));
+      }
       if (before && c.deaths > before.deaths) {
         this.feed = before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} fuera de juego`;
         this.feedUntil = now + 3500;

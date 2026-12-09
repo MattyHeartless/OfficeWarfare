@@ -20,3 +20,8 @@ Estado: aceptada.
 
 ## Sonidos de puertas y ascensor
 Puertas (abrir 0.78 s, cerrar 0.55 s), puertas del ascensor (un solo sonido para abrir y cerrar), arranque, llegada con "ding" y un motor en bucle (`ascensor_motor.wav`, sin costura) que suena mientras la cabina se mueve y se corta al llegar. Archivos en `assets/optimized/environments/office-tower/sonidos/`.
+
+## Sonido espacial y ascensor fluido
+- Todo sonido que viene de un punto (puertas, ascensor, taza, disparos y recargas de otros) pasa por `CombatAudio.spatial`: volumen por distancia, paneo izquierda/derecha y, si hay un muro en medio (`soundBlocked`), menos volumen y sin agudos. El motor del ascensor es un bucle que sigue a la cabina.
+- La cabina se dibuja con `liftHeight(lift, tick)` y un tiempo fraccionario, la misma fórmula del servidor, en vez del valor del último snapshot (15 por segundo). Quien va dentro usa esa misma altura para la cámara, así los ojos y el piso suben juntos.
+- El rebote de la taza solo cuenta si el golpe es fuerte (>1.2 m/s), para que no suene sin parar cuando descansa en el piso.

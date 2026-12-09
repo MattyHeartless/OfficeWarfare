@@ -21,7 +21,9 @@ import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
 import furnishedUrl from '../../../../assets/optimized/environments/office-tower/office-tower.glb?url';
 import emptyUrl from '../../../../assets/optimized/environments/prop-hunt/office-tower-props.glb?url';
-const soundFiles = import.meta.glob('../../../../assets/optimized/environments/office-tower/sonidos/*.wav', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+/** Salida de sonido del edificio: la sesión decide volumen, paneo y muros según dónde está quien escucha. */
+type Point = { x: number; y: number; z: number };
+export interface BuildingAudioSink { play(name: string, source: Point): void; motor: { start(): void; move(source: Point): void; stop(): void } }
 export async function createBuildingScene(engine: AbstractEngine, propHunt = false) {
   // Prop Hunt usa el mismo edificio sin muebles sueltos: los objetos se reparten en cada ronda.
   const modelUrl = propHunt ? emptyUrl : furnishedUrl;
@@ -63,50 +65,38 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
     const cabinDisplay = MeshBuilder.CreatePlane('lift-cabin-display', {width:0.48,height:0.2}, scene);
     cabinDisplay.parent=cabin; const displayPos=towerData.ascensor.indicadorCabina;
     cabinDisplay.position.set(displayPos[0]!+0.004,displayPos[1]!,displayPos[2]!); cabinDisplay.rotation.y=Math.PI/2; cabinDisplay.material=displayMaterial;
-    let text = '', audioEnabled = false, liftMoving = false, audioCursor = 0, previousFloor = 0;
-    const audioPool = Array.from({length:6},()=>new Audio());
-    function sound(name: string, distance: number) {
-      if (!audioEnabled || distance > 18) return;
-      const url = Object.entries(soundFiles).find(([path])=>path.endsWith(`/${name}.wav`))?.[1]; if (!url) return;
-      const audio = audioPool[audioCursor++%audioPool.length]!; audio.pause(); audio.src=url; audio.volume=Math.min(0.6,1/(1+distance*0.4));
-      void audio.play().catch((error: unknown)=>console.warn('No se pudo reproducir el sonido del mapa.', error instanceof Error ? error.name : typeof error));
-    }
-    // Zumbido del motor: en bucle mientras el ascensor se mueve, entra cuando termina el arranque.
-    const motor = new Audio(); motor.loop = true;
-    const motorUrl = Object.entries(soundFiles).find(([path])=>path.endsWith('/ascensor_motor.wav'))?.[1]; if (motorUrl) motor.src = motorUrl;
+    let text = '', liftMoving = false, previousFloor = 0, sink: BuildingAudioSink | null = null;
+    // El motor entra cuando termina el arranque y se corta al llegar.
     let motorTimer: ReturnType<typeof setTimeout> | undefined;
-    const stopMotor = () => { clearTimeout(motorTimer); motor.pause(); motor.currentTime = 0; };
+    const stopMotor = () => { clearTimeout(motorTimer); sink?.motor.stop(); };
     let activeFloors: number[] = [];
-    return { scene, shadows, enableAudio: () => { audioEnabled=true; },
+    return { scene, shadows, enableAudio: () => {}, setAudioSink: (next: BuildingAudioSink | null) => { sink = next; },
       setShadows: (enabled: boolean) => { scene.shadowsEnabled=enabled; }, setDynamicShadows: (_enabled: boolean) => {},
-      update: (y: number, state: MapState, tick: number, position: {x:number;z:number}) => {
+      update: (y: number, state: MapState, tick: number, liftY: number) => {
         const floor = Math.max(0,Math.min(5,Math.floor((y+0.4)/mapInteractionConfig.floorHeight)));
         activeFloors=[]; floors.forEach((root,i)=>{ const enabled=Math.abs(i-floor)<=1; root.setEnabled(enabled); if(enabled)activeFloors.push(i+1); }); roof.setEnabled(floor>=4);
         for (const [i, d] of state.doors.entries()) {
           const clips=doorClips[i]!, clip=d.open?clips.open:clips.close;
           if(clips.lastChange!==d.changedTick || clips.wasOpen!==d.open) {
-            if(clips.lastChange>=0) { const p=towerData.puertas[i]!.centro; sound(towerData.puertas[i]!.tipo==='corrediza'?'ascensor':d.open?'puerta_abrir':'puerta_cerrar',Math.hypot(position.x-p[0]!,position.z+p[2]!,y-p[1]!)); }
+            if(clips.lastChange>=0) { const p=towerData.puertas[i]!.centro; sink?.play(towerData.puertas[i]!.tipo==='corrediza'?'ascensor':d.open?'puerta_abrir':'puerta_cerrar',{ x:p[0]!, y:p[1]!, z:-p[2]! }); }
             clips.active.stop(); clip.start(false); clip.pause(); clips.active=clip; clips.lastChange=d.changedTick; clips.wasOpen=d.open;
           }
           const progress=d.changedTick===0?1:Math.max(0,Math.min(1,(tick-d.changedTick)/(networkConfig.simulationHz*mapInteractionConfig.doorSeconds)));
           clip.goToFrame(clip.from+(clip.to-clip.from)*progress);
         }
-        cabin.position.y=state.lift.y;
+        cabin.position.y=liftY;
         for(const suffix of ['A','B']) node(`Cabina_Puerta_${suffix}`).position.z=node(`Ascensor_P${state.lift.floor+1}_${suffix}`).position.z;
         const moving=state.lift.target!==null;
-        const liftDistance=Math.hypot(position.x-12,y-state.lift.y,position.z);
-        if(liftMoving&&!moving) { stopMotor(); sound('ascensor_llega',liftDistance); }
-        if(!liftMoving&&moving) {
-          sound('ascensor_viaje',liftDistance);
-          if(audioEnabled&&motorUrl) { clearTimeout(motorTimer); motorTimer=setTimeout(()=>{ void motor.play().catch(()=>undefined); },1200); }
-        }
-        motor.volume=audioEnabled&&liftDistance<=18?Math.min(0.35,0.5/(1+liftDistance*0.4)):0;
+        const liftSource = { x: 12, y: liftY + 1, z: 0 };
+        if(liftMoving&&!moving) { stopMotor(); sink?.play('ascensor_llega',liftSource); }
+        if(!liftMoving&&moving) { sink?.play('ascensor_viaje',liftSource); clearTimeout(motorTimer); motorTimer=setTimeout(()=>sink?.motor.start(),1200); }
+        if(moving) sink?.motor.move(liftSource);
         const label=`${moving?(state.lift.target!>previousFloor?'↑ ':'↓ '):''}${Math.round(state.lift.y/3.6)+1}`;
         if(label!==text) { texture.drawText(label,null,88,'bold 70px monospace','#ff8855','#10151b',true); text=label; }
         liftMoving=moving; previousFloor=state.lift.floor;
       },
       snapshot: () => ({ id:'office-tower', meshes:container.meshes.filter(m=>m.getTotalVertices()>0).length, triangles:container.meshes.reduce((n,m)=>n+m.getTotalIndices()/3,0), texturesReady:container.textures.every(t=>t.isReady()), activeFloors, animations:container.animationGroups.length }),
-      dispose: () => { stopMotor(); motor.removeAttribute('src'); motor.load(); for(const audio of audioPool){audio.pause();audio.removeAttribute('src');audio.load();} }
+      dispose: () => { stopMotor(); }
     };
   } catch(error) {scene.dispose();throw error;}
 }

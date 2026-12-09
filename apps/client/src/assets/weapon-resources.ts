@@ -20,4 +20,7 @@ import mugThrowUrl from '../../../../assets/optimized/weapons/taza/throw.wav?url
 import mugBounceUrl from '../../../../assets/optimized/weapons/taza/bounce.wav?url';
 import mugExplodeUrl from '../../../../assets/optimized/weapons/taza/explode.wav?url';
 export const mugModelUrl = mugUrl;
+/** Sonidos del edificio (puertas y ascensor), por nombre de archivo sin extensión. */
+const mapSounds = import.meta.glob('../../../../assets/optimized/environments/office-tower/sonidos/*.wav', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+export const mapSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(mapSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 export const mugSoundUrls = { throw: mugThrowUrl, bounce: mugBounceUrl, explode: mugExplodeUrl } as const;

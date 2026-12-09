@@ -1,4 +1,4 @@
-import { createMovementState, ArenaSimulation, aimOrigin } from '@office/simulation';
+import { createMovementState, ArenaSimulation, aimOrigin, liftHeight } from '@office/simulation';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
@@ -29,6 +29,7 @@ import { neutralInput } from '@office/protocol';
 import type { CombatState } from '@office/protocol';
 import { CombatAudio } from './combat-audio';
 import { createGrenadeEffects } from './grenade-effects';
+import { soundBlocked } from './sound-occlusion';
 import type { GrenadeEffects } from './grenade-effects';
 import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
@@ -41,7 +42,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   const { engine, backend, fallback, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', `Arena ${map.name}`);
   try {
-    const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, dispose: undefined };
+    const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
     // El cañón se dibuja con otra cámara (la del arma). Para que la bala salga de él, se proyecta su punto
     // en pantalla sobre un rayo de la cámara del mundo, un poco por delante de los ojos.
@@ -60,7 +61,16 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let localPlayer = local.addPlayer('local', 'Invitado');
     const combatAudio = await CombatAudio.load();
     const bulletEffects = await createBulletEffects(world.scene);
-    const grenadeEffects = await createGrenadeEffects(world.scene, combatAudio);
+    // Todo sonido que viene de un punto del mundo se oye según dónde estás: más bajo si está lejos, del lado
+    // donde queda y apagado si hay un muro en medio.
+    const earPosition = () => ({ x: current.position.x, y: current.position.y + 1.6, z: current.position.z });
+    const worldSolids = () => network.active ? network.solids() : local.environment.solids(local.tick);
+    const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
+    const grenadeEffects = await createGrenadeEffects(world.scene, emitSound);
+    world.setAudioSink?.({ play: emitSound, motor: {
+      start: () => combatAudio.loopStart('ascensor_motor'),
+      move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); },
+      stop: () => combatAudio.loopStop() } });
     const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio, bulletEffects);
     combatView.muzzleSource = muzzleInWorld;
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
@@ -128,11 +138,18 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       if (area !== lastArea) { lastArea = area; callbacks.onArea(area); }
       const own = network.localPlayer ?? localPlayer;
       const solids = () => network.active ? network.solids() : local.environment.solids(local.tick);
-      grenadeEffects.update(network.active ? network.grenades : local.grenades.list, network.active ? network.status().serverTick : local.tick, new Vector3(current.position.x, current.position.y + 1.6, current.position.z), now, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds));
+      // La cabina se dibuja con la misma fórmula que el servidor y un tiempo fraccionario, no con el valor del último snapshot.
+      // Si vas dentro, la cámara usa esa misma altura: así el piso y tus ojos suben juntos, sin saltos ni atravesarlo.
+      const mapNow = network.active ? network.mapState : local.environment.state;
+      const liftTick = network.active ? network.presentationTick(now) : local.tick + alpha;
+      const liftY = liftHeight(mapNow.lift, liftTick);
+      const riding = mapNow.lift.riders.includes(own.id);
+      const rideY = (s: MovementState): MovementState => riding ? { ...s, position: { ...s.position, y: liftY } } : s;
+      grenadeEffects.update(network.active ? network.grenades : local.grenades.list, network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds));
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
-      camera.update(previous, current, alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, solids(),
+      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
       if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
         network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);
@@ -148,7 +165,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         props.disguises([...sampled.filter(p => p.id !== ownId), { ...own, state: { ...current, position } }]);
       }
       world.setDynamicShadows(avatars.count > 0);
-      world.update?.(current.position.y, network.active ? network.mapState : local.environment.state, network.active ? network.presentationTick(now) : local.tick, current.position);
+      world.update?.(current.position.y, mapNow, liftTick, liftY);
       world.scene.render();
       const intent = input.read();
       const weaponVisible = own.combat.alive && own.role !== 'hidden' && (input.locked || weaponPreviewVisible);

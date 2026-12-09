@@ -30,4 +30,4 @@ export type { PlacedProp } from './prop-layout';
 export { PropHunt } from './prop-hunt';
 export { GrenadeSystem } from './grenade';
 
-export { MapRuntime, createMapState, mapSolids, insideLift } from './map-runtime';
+export { MapRuntime, createMapState, mapSolids, insideLift, liftHeight } from './map-runtime';

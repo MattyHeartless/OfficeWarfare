@@ -67,7 +67,7 @@ export class GrenadeSystem {
       const result = sweepAxis(from, r * 2, axis, delta, solids, r);
       g.position[axis] = axis === 'y' ? result.position.y + r : result.position[axis];
       if (!result.hit) continue;
-      bounced = true;
+      if (Math.abs(v[axis]) > 1.2) bounced = true;
       v[axis] *= -grenadeConfig.restitution;
       if (axis === 'y') { v.x *= grenadeConfig.friction; v.z *= grenadeConfig.friction; if (Math.abs(v.y) < 0.8) v.y = 0; }
     }
