@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('crea un personaje, conserva sus cambios al recargar y descarta un borrador', async ({ page }) => {
   await page.goto('/?renderer=webgl2&map=corporate-floor-practice');
-  const open = page.getByRole('button', { name: 'Crear personaje' });
+  const open = page.getByRole('button', { name: /Crea tu personaje|Editar mi personaje/ });
   const editor = page.getByRole('dialog', { name: 'Crear personaje' });
   await open.click();
   await expect(editor.getByRole('button', { name: 'Acercar' })).toBeEnabled();
@@ -36,7 +36,7 @@ test('crea un personaje, conserva sus cambios al recargar y descarta un borrador
 
 test('carga el aspecto copiado de la demo y rechaza piezas desconocidas', async ({ page }) => {
   await page.goto('/?renderer=webgl2&map=corporate-floor-practice');
-  await page.getByRole('button', { name: 'Crear personaje' }).click();
+  await page.getByRole('button', { name: /Crea tu personaje|Editar mi personaje/ }).click();
   const editor = page.getByRole('dialog', { name: 'Crear personaje' });
   await editor.getByText('Importar desde la demo', { exact: true }).click();
   const recipe = editor.getByRole('textbox', { name: 'Receta copiada' });

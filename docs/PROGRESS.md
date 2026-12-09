@@ -160,7 +160,7 @@ SDK real valida autoridad, reloj, ocho plazas/novena rechazada, aislamiento, cuo
 ### 7. Resultados verificables
 [Evidencia JSON](evidence/phase-2/verification.json), [dos clientes](evidence/phase-2/two-players.png), [ocho clientes](evidence/phase-2/eight-players.png), [cliente/servidor compilados](evidence/phase-2/production-shared.png) y [vista compartida sin menú](evidence/phase-2/shared-preview.png). Con ocho clientes: 29.04 Hz de servidor y último paso ~0.319 ms. RTT de muestras: 1.9/129.4/153.2/271.4 ms para los cuatro perfiles; colas pendientes 2/6/7/10, sin crecimiento sin límite. Son muestras breves, no percentiles o certificación de carga.
 
-`pnpm dev` arranca cliente y servidor. Elegir Recorrer en grupo → nombre → Conectar a una sala → Entrar a la sala; repetir desde otro navegador. Salir de la sala vuelve a práctica local. Las suites usan el servidor compilado real; no se depende de un cargador TS en producción.
+`pnpm dev` arranca cliente y servidor. Elegir Oficina en grupo → nombre → Conectar a una sala → Entrar a la sala; repetir desde otro navegador. Salir de la sala vuelve a práctica local. Las suites usan el servidor compilado real; no se depende de un cargador TS en producción.
 
 Arranque conjunto comprobado en Windows tras corregir las comillas del filtro del script raíz: cliente HTTP 200 en 127.0.0.1:5173 y servidor escuchando en 127.0.0.1:2567. Captura adicional obtenida desde ambos servicios en desarrollo; los dos invitados de la captura salieron voluntariamente al terminar. Los servicios quedan en ejecución para revisión.
 

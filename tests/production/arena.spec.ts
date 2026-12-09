@@ -40,7 +40,7 @@ test('el cliente de producción entra a una sala del servidor compilado', async 
       await page.goto('/?map=corporate-floor-practice&renderer=webgl2');
       await expect(page.getByRole('button', { name: /Entrar a la oficina/ })).toBeEnabled();
       await page.getByLabel('Resolución de la vista').fill('0.5'); await page.getByLabel('Sombras', { exact: true }).uncheck();
-      await page.getByRole('button', { name: 'Recorrer en grupo' }).click(); await page.getByLabel('Tu nombre').fill(name);
+      await page.getByRole('button', { name: 'Oficina en grupo' }).click(); await page.getByLabel('Tu nombre').fill(name);
       await page.getByRole('button', { name: 'Conectar a una sala' }).click();
       await expect(page.getByRole('button', { name: 'Entrar a la sala' })).toBeEnabled();
     }

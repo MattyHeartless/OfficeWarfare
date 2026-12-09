@@ -18,7 +18,7 @@ Para probar en otros equipos de la misma red: **`pnpm dev:lan`** e ingresar a la
 
 **Sala de espera:** al conectar en grupo (cualquier escenario) se entra a una sala donde se ve el nombre y personaje de cada quien. Cada persona marca **Estoy listo** y quien creó la sala pulsa **Iniciar partida**. En Prop Hunt, quien creó la sala elige tiempo de cacería, tiempo para esconderse y número de rondas. **Tab** muestra los puntos y al final hay un podio con los personajes de los tres primeros. Luego cada quien pulsa **Entrar a la partida**. `LOBBY=0` en el servidor la desactiva (pruebas automáticas).
 
-En el menú, **Escenario → Prop Hunt**. A solas sirve para probar disfraces; con dos o más personas en **Recorrer en grupo** empiezan las rondas. **F** convertirte en lo que miras, **X** volver a ser godín, **T** quedarte quieto, **Q/R** girar. Detalle y límites en [ADR-012](docs/adr/012-prop-hunt.md). El protocolo actual es el 7.
+En el menú, **Escenario → Prop Hunt**. A solas sirve para probar disfraces; con dos o más personas en **Oficina en grupo** empiezan las rondas. **F** convertirte en lo que miras, **X** volver a ser godín, **T** quedarte quieto, **Q/R** girar. Detalle y límites en [ADR-012](docs/adr/012-prop-hunt.md). El protocolo actual es el 7.
 
 ## Inicio
 
@@ -29,7 +29,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Cliente: http://127.0.0.1:5173. **Explorar solo** permite practicar el arma sin servidor ni objetivos. Para jugar con otras personas, ejecuta `pnpm dev`, elige **Recorrer en grupo**, escribe tu nombre y pulsa **Conectar a una sala**. Cuando conecte, pulsa **Entrar a la sala** para controlar el mouse. Abre otro navegador o una ventana privada y repite: se unirán a una sala disponible de hasta ocho personas. El servidor usa ws://127.0.0.1:2567. Hay combate libre y contadores individuales, sin partida cronometrada todavía.
+Cliente: http://127.0.0.1:5173. **Explorar solo** permite practicar el arma sin servidor ni objetivos. Para jugar con otras personas, ejecuta `pnpm dev`, elige **Oficina en grupo**, escribe tu nombre y pulsa **Conectar a una sala**. Cuando conecte, pulsa **Entrar a la sala** para controlar el mouse. Abre otro navegador o una ventana privada y repite: se unirán a una sala disponible de hasta ocho personas. El servidor usa ws://127.0.0.1:2567. Hay combate libre y contadores individuales, sin partida cronometrada todavía.
 
 Esc abre ajustes y libera el mouse; en grupo el servidor sigue avanzando. **Salir de la sala** vuelve a la práctica local. Una caída breve conserva identidad y plaza durante 15 segundos; al recargar la misma pestaña se intenta recuperar su reserva. El token queda en sessionStorage y no se muestra ni se registra en logs. Reiniciar el servidor elimina las salas en memoria.
 

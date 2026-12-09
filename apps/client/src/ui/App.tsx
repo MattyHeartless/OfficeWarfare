@@ -25,6 +25,7 @@ import { localNetworkStatus } from '../network/network-status';
 
 import type { NetworkStatus } from '../network/network-status';
 
+import { characterStorageKey } from '../assets/character-catalog';
 import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-assets';
 
 const connectionLabels = { local: 'Práctica local', connecting: 'Conectando…', connected: 'En sala', reconnecting: 'Reconectando…', disconnected: 'Sin conexión' } as const;
@@ -57,6 +58,8 @@ export function App() {
   const [settings, setSettings] = useState<ViewSettings>({ ...defaultViewSettings });
 
   const [creatingCharacter, setCreatingCharacter] = useState(false);
+  // El personaje se guarda en este navegador; sin guardar, todos salen con el predeterminado.
+  const [hasCharacter, setHasCharacter] = useState(() => { try { return localStorage.getItem(characterStorageKey) !== null; } catch { return false; } });
 
   const [mode, setMode] = useState<'solo' | 'group'>('solo');
 
@@ -223,7 +226,7 @@ export function App() {
 
           <button aria-pressed={mode === 'solo'} disabled={inRoom || pending} onClick={() => { if (network.phase !== 'local') void leave(); else setMode('solo'); }}>Explorar solo</button>
 
-          <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Recorrer en grupo</button>
+          <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Oficina en grupo</button>
 
         </div>
 
@@ -235,7 +238,7 @@ export function App() {
 
         </div>}
 
-        {network.phase === 'local' && <button type="button" className="text-button character-menu-action" onClick={() => setCreatingCharacter(true)}>Crear personaje</button>}
+        {network.phase === 'local' && <button type="button" className="character-menu-action" onClick={() => setCreatingCharacter(true)}><span>{hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'}</span><small>{hasCharacter ? 'Se guarda en este navegador' : 'Así te verán los demás en la partida'}</small><i aria-hidden="true">☻</i></button>}
 
         {error && <p role="alert" className="error-message">{error}</p>}
 
@@ -301,7 +304,7 @@ export function App() {
 
     </dl></details>}
 
-    {creatingCharacter && <CharacterCreator onClose={() => setCreatingCharacter(false)} />}
+    {creatingCharacter && <CharacterCreator onClose={() => { setCreatingCharacter(false); try { setHasCharacter(localStorage.getItem(characterStorageKey) !== null); } catch { /* sin almacenamiento */ } }} />}
 
   </main>;
 

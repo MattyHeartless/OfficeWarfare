@@ -10,7 +10,7 @@ La comprobación LAN actual detecta el mapa abierto: el edificio guarda `docs/ev
 
 Ejecutar `pnpm dev:lan`. Compila el servidor y levanta cliente en `0.0.0.0:5173` y partidas en `0.0.0.0:2567`. Detecta la IP de una interfaz física, omitiendo WSL/Hyper-V/VPN; `LAN_HOST` permite elegirla si hay varias. Configura `VITE_GAME_SERVER_URL` y `CLIENT_ORIGINS` con esa IP. No se alteran las opciones locales de `pnpm dev`. Ctrl+C detiene ambos procesos.
 
-En esta sesión: **http://10.10.30.28:5173/**, Wi-Fi. Abrir esa misma URL en cada equipo de la red, elegir Recorrer en grupo, conectar y entrar a la sala. Esta IP puede cambiar con DHCP. Los servicios de pruebas automatizadas deben estar detenidos antes de iniciar el cliente del proyecto; Vite impide duplicar su proceso.
+En esta sesión: **http://10.10.30.28:5173/**, Wi-Fi. Abrir esa misma URL en cada equipo de la red, elegir Oficina en grupo, conectar y entrar a la sala. Esta IP puede cambiar con DHCP. Los servicios de pruebas automatizadas deben estar detenidos antes de iniciar el cliente del proyecto; Vite impide duplicar su proceso.
 
 Comprobación reproducible: definir `LAN_URL` con la URL impresa y ejecutar `node tools/check-lan.mjs`. Abre dos contextos reales por IP, comprueba HTTP, WebSocket al servidor, misma sala, HUD y Pointer Lock; guarda `docs/evidence/phase-3/lan.json`. Corre desde este PC y no sustituye la prueba de acceso desde otro dispositivo. No se modificaron reglas del firewall; existían reglas activas para Node en el perfil público de Wi-Fi. Si otro equipo no alcanza la URL, revisar aislamiento de clientes de Wi-Fi y permisos de los puertos 5173/2567.
 
