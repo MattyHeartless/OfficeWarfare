@@ -17,7 +17,7 @@ export function movePlayer(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase
   if (!player.disguise) return stepMovement(state, input, solids, stepHeight);
   if (player.disguise.frozen) return { ...state, velocity: { x: 0, y: 0, z: 0 }, jumpHeld: input.jump };
   const { radius, height } = propBody(player.disguise.prop);
-  return stepMovement(state, input, solids, stepHeight, { radius, height, speed: huntConfig.propSpeed });
+  return stepMovement(state, input, solids, stepHeight, { radius, height, speed: input.sprint ? huntConfig.propSprintSpeed : huntConfig.propSpeed });
 }
 
 export function bodyHeight(player: Pick<ArenaPlayer, 'state' | 'disguise'>) {

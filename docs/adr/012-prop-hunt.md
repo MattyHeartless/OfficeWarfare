@@ -11,7 +11,7 @@ Unas personas se disfrazan de objetos de la oficina y otras las buscan. Al encon
 - Es un mapa más (`office-tower-props`): reutiliza salas, filtro por mapa, puertas, ascensor y apariciones. Usa el edificio sin muebles sueltos.
 - El servidor elige la semilla. El reparto (`packages/simulation/src/prop-layout.ts`) es puro y repetible: solo viaja un número, no los ~300 objetos.
 - El servidor decide disfraces, vida, rondas y quién caza. El cliente envía intenciones (`transform`, `revert`, `freeze`, `turn`).
-- Movimiento disfrazado: caja del tamaño del objeto y 3 m/s. La predicción del cliente usa la misma función que el servidor (`movePlayer`).
+- Movimiento disfrazado: caja del tamaño del objeto, 7 m/s y 9 m/s con Shift. La predicción del cliente usa la misma función que el servidor (`movePlayer`).
 - Los disfraces y los objetos reales son copias de la misma malla.
 - Protocolo v7. Cliente y servidor se actualizan juntos.
 - Sala de espera en el servidor para todos los mapas: quien la crea inicia cuando los demás están listos (Prop Hunt pide dos personas). Si se va, pasa el mando a la siguiente. Se juegan las rondas elegidas seguidas; después hay podio y quien creó la sala regresa a todos a la sala de espera. Quien llega con la partida empezada entra directo (en Prop Hunt, cazando).

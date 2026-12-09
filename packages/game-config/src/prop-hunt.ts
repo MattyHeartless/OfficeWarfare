@@ -6,7 +6,8 @@ export const huntConfig = Object.freeze({
   maxChanges: 3, noiseSeconds: 20, reach: 6,
   // Puntos: la presa gana hasta survivalPoints según cuánto aguante, y un extra si no la encuentran.
   survivalPoints: 100, survivorBonus: 50, findPoints: 50,
-  propSpeed: 3, turnRadiansPerSecond: 2.2,
+  // Disfrazado se corre más que quien caza (4.5 caminando, 7 corriendo); Shift acelera.
+  propSpeed: 7, propSprintSpeed: 9, turnRadiansPerSecond: 2.2,
   cameraDistance: 2.6, cameraRise: 0.6, cameraMaxHeight: 2.2
 });
 /** Lo que puede cambiar quien crea la sala. */

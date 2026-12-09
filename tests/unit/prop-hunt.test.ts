@@ -4,7 +4,7 @@ import { maps, towerData, sourcePoint } from '@office/game-config/maps';
 import { huntConfig } from '@office/game-config/prop-hunt';
 import { neutralInput } from '@office/protocol';
 import type { ArenaPlayer, PlayerInput } from '@office/protocol';
-import { ArenaSimulation, aimOrigin, canOccupy, createMovementState, layoutProps, propBody, propBox } from '../../packages/simulation/src/index';
+import { ArenaSimulation, aimOrigin, canOccupy, createMovementState, layoutProps, movePlayer, propBody, propBox } from '../../packages/simulation/src/index';
 import type { PlacedProp } from '../../packages/simulation/src/index';
 
 const hz = networkConfig.simulationHz;
@@ -176,4 +176,18 @@ describe('Partida de Prop Hunt', () => {
     run(sim, huntConfig.huntSeconds - huntConfig.noiseSeconds);
     expect(sim.hunt!.state.winner).toBe('hidden');
   }, 30000); // simula varios minutos de partida
+
+  it('disfrazado se mueve más rápido que como godín, y más con Shift', () => {
+    const open = createMovementState({ x: 0, y: 0, z: 0 });
+    const input = { moveX: 0, moveZ: 1, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, aim: false };
+    const after = (disguised: boolean, sprint: boolean) => {
+      let state = open;
+      const player = { disguise: disguised ? { prop: layoutProps(1)[0]!.prop, yaw: 0, frozen: false, changes: 0 } : undefined };
+      for (let i = 0; i < 60; i++) state = movePlayer(player as never, 'hunting', state, { ...input, sprint } as never, [{ id: 'piso', min: { x: -99, y: -1, z: -99 }, max: { x: 99, y: 0, z: 99 } }] as never, 0);
+      return Math.hypot(state.velocity.x, state.velocity.z);
+    };
+    expect(after(true, false)).toBeCloseTo(huntConfig.propSpeed, 1);
+    expect(after(true, true)).toBeCloseTo(huntConfig.propSprintSpeed, 1);
+    expect(after(true, false)).toBeGreaterThan(after(false, false));
+  });
 });
