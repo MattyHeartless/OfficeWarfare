@@ -3,7 +3,7 @@ import { Client } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
 import { arenaSnapshotSchema, guestSchema, neutralInput, pingSchema } from '@office/protocol';
 import type { ArenaSnapshot, LobbyMessage, PlayerInput } from '@office/protocol';
-import { createMovementState, playerCollider, mapSolids, createMapState } from '@office/simulation';
+import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { networkConfig, roomConfig } from '@office/game-config';
 import { maps } from '@office/game-config/maps';
@@ -96,7 +96,7 @@ export class NetworkManager {
           if (this.needsReset) {
             this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
             this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
-          } else if (data.mapState.lift.riders.includes(own.id) || !own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids);
+          } else if (!own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids, data.mapState.lift.riders.includes(own.id) ? data.mapState.lift.y : undefined);
           this.previousAlive = own.combat.alive;
           const roster = JSON.stringify([data.players.map((player) => [player.id, player.name, player.connected]), data.lobby]);
           if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
@@ -144,8 +144,10 @@ export class NetworkManager {
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
     this.room?.send('input', frame);
-    if (this.localPlayer?.combat.alive === false || this.snapshot?.mapState.lift.riders.includes(this.room?.sessionId ?? '')) { this.predictor.nextSequence++; return this.predictor.state; }
-    return this.predictor.predict(frame, this.solids());
+    if (this.localPlayer?.combat.alive === false) { this.predictor.nextSequence++; return this.predictor.state; }
+    // Dentro de la cabina en movimiento te mueves libremente, pero la altura la manda la cabina.
+    const lift = this.snapshot?.mapState.lift, riding = lift?.riders.includes(this.room?.sessionId ?? '');
+    return this.predictor.predict(frame, riding ? [] : this.solids(), riding && lift ? liftHeight(lift, this.presentationTick(performance.now())) : undefined);
   }
   get mapState() { return this.snapshot?.mapState ?? createMapState(this.mapId); }
   presentationTick(now: number) { return (this.snapshot?.tick ?? 0) + Math.max(0, Math.min(2, (now-this.lastReceived)*networkConfig.simulationHz/1000)); }

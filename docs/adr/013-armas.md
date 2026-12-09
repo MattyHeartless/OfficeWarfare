@@ -36,3 +36,6 @@ Puertas (abrir 0.78 s, cerrar 0.55 s), puertas del ascensor (un solo sonido para
 - El servidor decide el lado al abrir (`swingSide` en `map-runtime.ts`): la puerta gira alejándose de quien la empuja. Si hay alguien parado donde giraría, prueba el lado contrario; si hay alguien en los dos, no abre. Se guarda en el estado de cada puerta (`side`: 1 = como su animación original, -1 = al revés).
 - La animación original solo gira hacia un lado. El cliente envuelve cada hoja en un nodo espejo y, con `side = -1`, refleja la animación en el plano de la puerta (`door-swing.ts` da ese plano y el lado original de cada puerta), sin necesitar otra animación.
 - La colisión no cambia: la puerta solo bloquea cerrada o mientras se mueve; abierta deja el paso libre.
+
+## Moverse dentro del ascensor
+Antes quien subía quedaba clavado. Ahora `rideMove` (`packages/simulation/src/ride.ts`) deja caminar dentro de la cabina mientras se mueve: sin saltar, sin salir de sus paredes (`towerData.ascensor.interior`) y con la altura mandada por la cabina. El servidor y la predicción del cliente usan la misma función, y ya no se reinicia la posición con cada snapshot.

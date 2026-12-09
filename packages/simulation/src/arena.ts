@@ -130,7 +130,7 @@ export class ArenaSimulation {
       if (input) this.environment.use(player, input, this.tick, [...this.players.values()]);
       const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
       if (input) this.hunt?.use(player, input, solids);
-      if (!this.environment.carry(player, intent)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight);
+      if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight);
       if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; }
     }
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.

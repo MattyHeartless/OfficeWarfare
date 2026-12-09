@@ -1,4 +1,4 @@
-import { movePlayer } from '@office/simulation';
+import { movePlayer, rideMove } from '@office/simulation';
 import type { MovementState } from '@office/simulation';
 import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
 import { networkConfig } from '@office/game-config';
@@ -11,18 +11,19 @@ export class MovementPredictor {
   correctionDistance = 0;
   /** Disfraz y fase actuales: cambian el tamaño y la velocidad igual que en el servidor. */
   rule: { player: Pick<ArenaPlayer, 'role' | 'disguise'>; phase: HuntState['phase'] | undefined } = { player: {}, phase: undefined };
-  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[]) { return movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight); }
+  /** `ride` = altura de la cabina si va dentro de ella: se mueve dentro, sin chocar con el edificio. */
+  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight); }
   constructor(state: MovementState, private readonly stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
-  predict(input: PlayerInput, solids: readonly BoxCollider[]): MovementState {
+  predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {
     if (this.pending.length >= networkConfig.maxPendingInputs) return this.state;
     this.pending.push(input); this.nextSequence = input.sequence + 1;
-    this.state = this.move(this.state, input, solids); return this.state;
+    this.state = this.move(this.state, input, solids, ride); return this.state;
   }
-  reconcile(state: MovementState, acknowledged: number, solids: readonly BoxCollider[]) {
+  reconcile(state: MovementState, acknowledged: number, solids: readonly BoxCollider[], ride?: number) {
     this.pending = this.pending.filter((input) => input.sequence > acknowledged);
     let replayed = structuredClone(state);
-    for (const input of this.pending) replayed = this.move(replayed, input, solids);
+    for (const input of this.pending) replayed = this.move(replayed, input, solids, ride);
     const a = this.state.position, b = replayed.position;
     this.correctionDistance = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     if (this.correctionDistance > 0.001) this.corrections++;

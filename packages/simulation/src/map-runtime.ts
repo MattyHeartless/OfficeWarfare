@@ -6,6 +6,9 @@ import type { ArenaPlayer, MapState, PlayerInput } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { canOccupy } from './collision';
 import { doorPlane } from '@office/game-config/door-swing';
+import { rideMove } from './ride';
+import type { MovementInput } from './movement';
+import type { HuntState } from '@office/protocol';
 import { rayBox } from './geometry';
 import { layoutProps } from './prop-layout';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
@@ -129,11 +132,11 @@ export class MapRuntime {
       }
     }
   }
-  carry(player: ArenaPlayer, input: PlayerInput): boolean {
+  /** Quien va en la cabina se mueve dentro de ella, pero sube y baja con ella. */
+  carry(player: ArenaPlayer, input: MovementInput, phase?: HuntState['phase']): boolean {
     const lift = this.state.lift;
     if (!lift.riders.includes(player.id)) return false;
-    const p = player.state.position;
-    player.state = { ...player.state, position: { x: p.x, y: lift.y, z: p.z }, velocity: { x: 0, y: 0, z: 0 }, grounded: true, jumpHeld: input.jump };
+    player.state = rideMove(player, phase, player.state, input, lift.y);
     if (lift.target === null) lift.riders = lift.riders.filter(id => id !== player.id);
     return true;
   }
