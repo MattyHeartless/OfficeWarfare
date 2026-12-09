@@ -321,3 +321,7 @@ Teclas 1 y 2 (y rueda) cambian entre pistola y rifle; el rifle es automático. P
 
 Modelo de bala y casquillo en Blender (`tools/asset-pipeline/bala_build.py`), bala en vuelo con estela y hueco al impactar. Verificado en navegador en práctica solo (vuelo en cámara lenta y huecos en el piso); no probado en pared ni en sala con varias personas.
 
+### Sonidos de disparo nuevos (rama `sonidos-armas`)
+
+Disparo de la OW-2000 (0.6 s) y del OW-M4 (0.5 s), generados con IA, pasados a mono, recortados y nivelados (48 kHz, 16 bits, pico ~-1 dB). Verificado en navegador: el audio carga y suena una vez por bala (10 por segundo con el rifle). La prueba de audio ahora cubre las dos armas. Los sonidos de recarga siguen siendo un tono provisional.
+
