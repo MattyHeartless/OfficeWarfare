@@ -8,7 +8,7 @@ import { canOccupy } from './collision';
 import { createCombatState } from './combat';
 import { createMovementState } from './movement';
 import { aimedProp, maxHealthOf } from './hunt-rules';
-import { propBody, seededRandom } from './prop-layout';
+import { propBody, propHalf, seededRandom } from './prop-layout';
 
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 
@@ -106,11 +106,14 @@ export class PropHunt {
     if (input.transform && !before.transform) {
       const target = aimedProp(player, input.yaw, input.pitch, this.state.seed, solids);
       if (!target || (limited && (player.changes ?? 0) >= config.maxChanges)) return;
-      const { radius, height } = propBody(target.prop);
+      const { height } = propBody(target.prop), half = propHalf(target.prop, target.yaw);
       const lifted = { ...player.state.position, y: player.state.position.y + fpsConfig.groundTolerance * 2 };
-      if (!canOccupy(lifted, height, solids, radius)) return;
+      // El objeto choca con su tamaño real; si al transformarte quedaría dentro de algo, te acomoda en el hueco libre más cercano.
+      const spot = [[0, 0], ...[0.3, 0.6, 0.9, 1.2].flatMap(d => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * d, Math.sin(i * Math.PI / 4) * d] as const))]
+        .map(([dx, dz]) => ({ ...lifted, x: lifted.x + dx!, z: lifted.z + dz! })).find(point => canOccupy(point, height, solids, half));
+      if (!spot) return;
       player.disguise = { prop: target.prop, yaw: target.yaw, frozen: false };
-      player.state = { ...player.state, position: lifted, crouched: false };
+      player.state = { ...player.state, position: spot, crouched: false };
       if (limited) player.changes = (player.changes ?? 0) + 1;
       heal(); return;
     }
@@ -122,7 +125,9 @@ export class PropHunt {
     if (input.freeze && !before.freeze) player.disguise.frozen = !player.disguise.frozen;
     if (input.turn) {
       const yaw = player.disguise.yaw + input.turn * config.turnRadiansPerSecond * fpsConfig.stepSeconds;
-      player.disguise.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      const next = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      // No gira si al hacerlo el objeto largo quedaría dentro de una pared u otro objeto.
+      if (canOccupy(player.state.position, propBody(player.disguise.prop).height, solids, propHalf(player.disguise.prop, next))) player.disguise.yaw = next;
     }
   }
 

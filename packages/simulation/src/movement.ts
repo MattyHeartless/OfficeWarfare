@@ -2,6 +2,7 @@ import type { Vec3 } from '@office/shared';
 import { fpsConfig, movementConfig as config } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
 import { canOccupy, sweepAxis } from './collision';
+import type { Half } from './collision';
 export interface MovementInput { readonly moveX: number; readonly moveZ: number; readonly yaw: number; readonly jump: boolean; readonly sprint: boolean; readonly crouch: boolean; readonly aim: boolean }
 export interface MovementState {
   readonly position: Vec3; readonly velocity: Vec3; readonly grounded: boolean;
@@ -11,7 +12,7 @@ export function createMovementState(position: Vec3): MovementState {
   return { position: { ...position }, velocity: { x: 0, y: 0, z: 0 }, grounded: false, crouched: false, jumpHeld: false };
 }
 /** Paso puro. El tiempo siempre lo determina el loop, nunca un mensaje de cliente. */
-export interface MovementBody { readonly radius: number; readonly height: number; readonly speed: number }
+export interface MovementBody { readonly radius: Half; readonly height: number; readonly speed: number }
 export function stepMovement(state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight = 0, body?: MovementBody): MovementState {
   const dt = fpsConfig.stepSeconds;
   // Un disfraz usa su propio tamaño y no se agacha ni corre.

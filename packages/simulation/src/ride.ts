@@ -3,7 +3,7 @@ import { towerData } from '@office/game-config/maps';
 import type { ArenaPlayer, HuntState } from '@office/protocol';
 import type { BoxCollider } from '@office/game-config';
 import { movePlayer } from './hunt-rules';
-import { propBody } from './prop-layout';
+import { propHalf } from './prop-layout';
 import type { MovementInput, MovementState } from './movement';
 
 /**
@@ -12,9 +12,11 @@ import type { MovementInput, MovementState } from './movement';
  */
 export function rideMove(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: HuntState['phase'] | undefined, state: MovementState, input: MovementInput, liftY: number): MovementState {
   const moved = movePlayer(player, phase, { ...state, position: { ...state.position, y: liftY }, grounded: true }, { ...input, jump: false }, [], 0);
-  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number], r = player.disguise ? propBody(player.disguise.prop).radius : movementConfig.radius;
-  const minX = x0 + r, maxX = x1 - r, minZ = -z1 + r, maxZ = -z0 - r;
-  const x = Math.min(maxX, Math.max(minX, moved.position.x)), z = Math.min(maxZ, Math.max(minZ, moved.position.z));
+  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number], half = player.disguise ? propHalf(player.disguise.prop, player.disguise.yaw) : { x: movementConfig.radius, z: movementConfig.radius };
+  const minX = x0 + half.x, maxX = x1 - half.x, minZ = -z1 + half.z, maxZ = -z0 - half.z;
+  // Si el objeto es más ancho que la cabina, se queda en el centro.
+  const fit = (v: number, lo: number, hi: number) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+  const x = fit(moved.position.x, minX, maxX), z = fit(moved.position.z, minZ, maxZ);
   return { ...moved, position: { x, y: liftY, z }, velocity: { x: x === moved.position.x ? moved.velocity.x : 0, y: 0, z: z === moved.position.z ? moved.velocity.z : 0 }, grounded: true, jumpHeld: input.jump };
 }
 

@@ -32,6 +32,12 @@ export function propBox(id: string, position: Vec3, yaw: number, name = id): Box
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Medio ancho real de un objeto en cada eje, según hacia dónde mira: choca con el tamaño con el que se dibuja. */
+export function propHalf(id: string, yaw: number): { x: number; z: number } {
+  const [w, , d] = typeOf(id).tam as [number, number, number];
+  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
+  return { x: Math.max(0.18, (w * c + d * s) / 2), z: Math.max(0.18, (w * s + d * c) / 2) };
+}
 /** Cuerpo con el que se mueve y la vida de un jugador disfrazado. */
 export function propBody(id: string) {
   const { tam, lugar } = typeOf(id);

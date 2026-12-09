@@ -4,7 +4,7 @@ import { huntConfig } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { rayBox, lookDirection } from './geometry';
-import { layoutProps, propBody, propBox } from './prop-layout';
+import { layoutProps, propBody, propBox, propHalf } from './prop-layout';
 import type { PlacedProp } from './prop-layout';
 import { stepMovement } from './movement';
 import type { MovementInput, MovementState } from './movement';
@@ -16,7 +16,7 @@ export function movePlayer(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase
   if (phase === 'hiding' && player.role === 'hunter') input = { ...input, moveX: 0, moveZ: 0, jump: false };
   if (!player.disguise) return stepMovement(state, input, solids, stepHeight);
   if (player.disguise.frozen) return { ...state, velocity: { x: 0, y: 0, z: 0 }, jumpHeld: input.jump };
-  const { radius, height } = propBody(player.disguise.prop);
+  const { height } = propBody(player.disguise.prop), radius = propHalf(player.disguise.prop, player.disguise.yaw);
   return stepMovement(state, input, solids, stepHeight, { radius, height, speed: input.sprint ? huntConfig.propSprintSpeed : huntConfig.propSpeed });
 }
 

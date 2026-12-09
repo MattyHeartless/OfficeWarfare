@@ -12,13 +12,13 @@ import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { createMovementState } from './movement';
 import { bodyHeight, movePlayer } from './hunt-rules';
 import { PropHunt } from './prop-hunt';
-import { propBody } from './prop-layout';
+import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat } from './combat';
 import { GrenadeSystem } from './grenade';
 export function playerCollider(player: Pick<ArenaPlayer, 'id' | 'state' | 'disguise'>): BoxCollider {
-  const p = player.state.position, r = player.disguise ? propBody(player.disguise.prop).radius : movementConfig.radius;
-  return { id: `player-${player.id}`, min: { x: p.x - r, y: p.y, z: p.z - r }, max: { x: p.x + r, y: p.y + bodyHeight(player), z: p.z + r } };
+  const p = player.state.position, h = player.disguise ? propHalf(player.disguise.prop, player.disguise.yaw) : { x: movementConfig.radius, z: movementConfig.radius };
+  return { id: `player-${player.id}`, min: { x: p.x - h.x, y: p.y, z: p.z - h.z }, max: { x: p.x + h.x, y: p.y + bodyHeight(player), z: p.z + h.z } };
 }
 /** Mundo puro por sala. No posee relojes, conexiones ni objetos gráficos. */
 export class ArenaSimulation {

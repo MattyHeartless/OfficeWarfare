@@ -3,16 +3,19 @@ import { movementConfig, fpsConfig } from '@office/game-config';
 import type { Vec3 } from '@office/shared';
 type Axis = 'x' | 'y' | 'z';
 const axes = ['x', 'y', 'z'] as const;
-function bounds(position: Vec3, height: number, r: number = movementConfig.radius) {
-  return { min: { x: position.x - r, y: position.y, z: position.z - r }, max: { x: position.x + r, y: position.y + height, z: position.z + r } };
+/** Medio ancho del cuerpo: un número (cuerpo cuadrado) o uno por eje (un objeto largo, según hacia dónde mira). */
+export type Half = number | { readonly x: number; readonly z: number };
+function bounds(position: Vec3, height: number, r: Half = movementConfig.radius) {
+  const hx = typeof r === 'number' ? r : r.x, hz = typeof r === 'number' ? r : r.z;
+  return { min: { x: position.x - hx, y: position.y, z: position.z - hz }, max: { x: position.x + hx, y: position.y + height, z: position.z + hz } };
 }
-export function canOccupy(position: Vec3, height: number, solids: readonly BoxCollider[], radius?: number): boolean {
+export function canOccupy(position: Vec3, height: number, solids: readonly BoxCollider[], radius?: Half): boolean {
   const body = bounds(position, height, radius);
   const e = fpsConfig.groundTolerance;
   return !solids.some((solid) => axes.every((a) => body.max[a] > solid.min[a] + e && body.min[a] < solid.max[a] - e));
 }
 /** Barrido de caja por eje: no atraviesa un muro aunque el desplazamiento sea grande. */
-export function sweepAxis(position: Vec3, height: number, axis: Axis, delta: number, solids: readonly BoxCollider[], radius?: number): { position: Vec3; hit: boolean } {
+export function sweepAxis(position: Vec3, height: number, axis: Axis, delta: number, solids: readonly BoxCollider[], radius?: Half): { position: Vec3; hit: boolean } {
   const body = bounds(position, height, radius);
   let distance = delta;
   const e = fpsConfig.groundTolerance;
