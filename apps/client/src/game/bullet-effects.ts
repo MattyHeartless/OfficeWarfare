@@ -70,7 +70,7 @@ export async function createBulletEffects(scene: Scene) {
   }
   return {
     /** `hit` es true si la bala pegó en un jugador; entonces no queda hueco. */
-    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number) {
+    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null) {
       const slot = free.pop(); if (slot === undefined) return;
       const d = new Vector3(point.x - origin.x, point.y - origin.y, point.z - origin.z), total = d.length();
       if (total < 0.5) { free.push(slot); return; }
@@ -78,7 +78,8 @@ export async function createBulletEffects(scene: Scene) {
       const right = Vector3.Cross(Vector3.Up(), d); if (right.lengthSquared() < 1e-6) right.set(1, 0, 0); right.normalize();
       // Sale del cañón, no de los ojos: un poco adelante, a la derecha y abajo.
       const lead = own ? 0.7 : 0.5, side = own ? 0.13 : 0.1, drop = own ? 0.11 : 0.15;
-      const start = new Vector3(origin.x + d.x * lead + right.x * side, origin.y + d.y * lead - drop, origin.z + d.z * lead + right.z * side);
+      // Si se conoce dónde se ve el cañón en pantalla, sale de ahí; si no, de un punto aproximado.
+      const start = muzzle ? new Vector3(muzzle.x, muzzle.y, muzzle.z) : new Vector3(origin.x + d.x * lead + right.x * side, origin.y + d.y * lead - drop, origin.z + d.z * lead + right.z * side);
       const end = new Vector3(point.x, point.y, point.z), travel = Vector3.Distance(start, end);
       const flight: Flight = { pivot: pivots[slot]!, trail: trails[slot]!, start, end, direction: end.subtract(start).normalize(), length: travel,
         startedAt: now, duration: Math.max(0.03, travel / visualSpeed) * 1000, solid: !hitPlayer, hit: point, shot: { x: d.x, y: d.y, z: d.z } };

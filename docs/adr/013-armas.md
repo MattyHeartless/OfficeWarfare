@@ -16,3 +16,4 @@ Estado: aceptada.
 - `bullet-effects.ts` solo presenta: por cada disparo que llega en el snapshot (`lastShot`), vuela una bala del cañón al punto de impacto con una estela, y al llegar deja un hueco (plano con textura generada, hasta 48 a la vez; el más viejo se recicla). No hay huecos si la bala pegó en una persona.
 - La normal del hueco sale de la caja de colisión más cercana al punto (`impact.ts`). Es visual: no cambia el daño ni la autoridad del servidor.
 - Los huecos se borran al reiniciar la presentación de combate (por ejemplo, al volver a la sala de espera). Entre rondas de Prop Hunt no se borran.
+- La bala propia sale del cañón tal como se ve en pantalla: el arma se dibuja con su propia cámara, así que se toma la posición del punto `Muzzle` en esa cámara y se proyecta sobre un rayo de la cámara del mundo, 0.45 m delante de los ojos (`muzzleInWorld` en `game-session.ts`). Las balas de otros jugadores siguen saliendo de un punto aproximado junto a sus ojos.

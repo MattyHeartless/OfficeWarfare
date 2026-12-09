@@ -18,6 +18,8 @@ export class CombatPresentation {
   private feed = '';
   private previousHUD = '';
   private cursor = 0;
+  /** Dónde se ve el cañón del arma propia en el mundo; lo provee la sesión. */
+  muzzleSource: ((weapon: ArenaPlayer['combat']['weapon']) => BoxCollider['min'] | null) | null = null;
   private impacts;
   private material: StandardMaterial;
   constructor(scene: Scene, private weapon: WeaponArsenal, private publish: (hud: CombatHUD) => void, private audio: CombatAudio, private bullets: BulletEffects) {
@@ -40,7 +42,7 @@ export class CombatPresentation {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
           if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000;
         }
-        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now);
+        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null);
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
         item.mesh.position.set(p.x, p.y, p.z); item.mesh.setEnabled(true); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;

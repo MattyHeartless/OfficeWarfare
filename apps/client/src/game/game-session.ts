@@ -6,7 +6,9 @@ import { isTower } from '@office/game-config/maps';
 import type { HuntSettings } from '@office/game-config/prop-hunt';
 import type { MovementState, MovementInput } from '@office/simulation';
 import { defaultViewSettings, fpsConfig } from '@office/game-config';
-import type { ViewSettings } from '@office/game-config';
+import type { ViewSettings, WeaponId } from '@office/game-config';
+import { weaponAssets } from '@office/game-config/weapon-assets';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { maps } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { createBuildingScene } from './building-scene';
@@ -39,6 +41,16 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   try {
     const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
+    // El cañón se dibuja con otra cámara (la del arma). Para que la bala salga de él, se proyecta su punto
+    // en pantalla sobre un rayo de la cámara del mundo, un poco por delante de los ojos.
+    const muzzleInWorld = (id: WeaponId) => {
+      const m = weapon.muzzleView(), cam = camera.camera;
+      if (m[2] < 0.05) return null;
+      const weaponHalf = Math.tan(weaponAssets[id].firstPerson.fovDegrees * Math.PI / 360), distance = 0.45;
+      const k = distance * Math.tan(cam.fov / 2) / (m[2] * weaponHalf);
+      const right = cam.getDirection(Vector3.Right()), up = cam.getDirection(Vector3.Up()), forward = cam.getDirection(Vector3.Forward()), eye = cam.globalPosition;
+      return { x: eye.x + right.x * m[0] * k + up.x * m[1] * k + forward.x * distance, y: eye.y + right.y * m[0] * k + up.y * m[1] * k + forward.y * distance, z: eye.z + right.z * m[0] * k + up.z * m[1] * k + forward.z * distance };
+    };
     const weapon = await createWeaponArsenal(engine);
     const props = mapId === 'office-tower-props' ? await createPropView(world.scene) : null;
     const huntView = new HuntPresentation(callbacks.onHunt);
@@ -47,6 +59,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const combatAudio = await CombatAudio.load();
     const bulletEffects = await createBulletEffects(world.scene);
     const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio, bulletEffects);
+    combatView.muzzleSource = muzzleInWorld;
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
     input.yaw = map.spawnYaw;
     let lastArea = -1;

@@ -73,7 +73,10 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
       triangles: container.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0), texturesReady: container.textures.every((texture) => texture.isReady()), clips: [...clips.keys()], activeClip: active?.name ?? null, playing, elapsedSeconds: elapsed, durationSeconds: duration, sockets: Object.values(definition.sockets),
       muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver')!; muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
       pose: Object.fromEntries(nodes.filter((node) => ['Slide', 'Magazine'].includes(node.name)).map((node) => [node.name, node.position.asArray()])) });
-    return { play, reset: restore, snapshot, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
+    /** Posición del cañón en el espacio de la cámara del arma (x derecha, y arriba, z al frente). */
+    const muzzleNode = nodes.find((node) => node.name === definition.sockets.muzzle)!;
+    const muzzleView = (): [number, number, number] => { muzzleNode.computeWorldMatrix(true); const p = muzzleNode.getAbsolutePosition(); return [p.x, p.y, p.z]; };
+    return { play, reset: restore, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
       render: (dt: number, speed: number, aiming: boolean, sprinting: boolean) => {
         clock += dt;
         muzzleFlash.setEnabled(flashRemaining > 0); flashRemaining = Math.max(0, flashRemaining - dt);

@@ -16,6 +16,7 @@ export async function createWeaponArsenal(engine: AbstractEngine) {
     play: (name: string) => models[current].play(name),
     reset: () => models[current].reset(),
     snapshot: () => models[current].snapshot(),
+    muzzleView: () => models[current].muzzleView(),
     metrics: () => models[current].metrics(),
     render: (dt: number, speed: number, aiming: boolean, sprinting: boolean) => models[current].render(dt, speed, aiming, sprinting),
     dispose: () => { for (const model of Object.values(models)) model.dispose(); }
