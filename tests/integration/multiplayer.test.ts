@@ -25,7 +25,7 @@ function waitSnapshot(room: Room, predicate: (snapshot: ArenaSnapshot) => boolea
   });
 }
 beforeEach(async () => {
-  server = createGameServer({ reconnectSeconds: 0.6 }); await server.listen(0, '127.0.0.1');
+  server = createGameServer({ reconnectSeconds: 0.6, lobby: false }); await server.listen(0, '127.0.0.1');
   const address = server.transport.server?.address(); if (!address || typeof address === 'string') throw new Error('Sin puerto.');
   endpoint = `ws://127.0.0.1:${address.port}`;
 });
@@ -149,5 +149,24 @@ describe('Salas reales con SDK y WebSocket', () => {
     const before = await waitSnapshot(b, (s) => s.players.some((p) => p.id === a.sessionId && !p.connected));
     const after = await waitSnapshot(b, (s) => s.tick > before.tick + 3);
     expect(after.players.find((p) => p.id === b.sessionId)?.connected).toBe(true);
+  });
+  it('con sala de espera, el anfitrión inicia cuando la otra persona está lista', async () => {
+    const lobbyServer = createGameServer(); await lobbyServer.listen(0, '127.0.0.1');
+    const address = lobbyServer.transport.server?.address(); if (!address || typeof address === 'string') throw new Error('Sin puerto.');
+    const previous = endpoint; endpoint = `ws://127.0.0.1:${address.port}`;
+    try {
+      const a = await join(undefined, 'Ana', 'office-tower'), b = await join(a.roomId, 'Bruno', 'office-tower');
+      const waiting = await waitSnapshot(a, (s) => s.players.length === 2);
+      expect(waiting.lobby).toMatchObject({ phase: 'lobby', host: a.sessionId, ready: [] });
+      b.send('lobby', { type: 'start' });
+      b.send('lobby', { type: 'ready', ready: true });
+      const ready = await waitSnapshot(a, (s) => s.lobby?.ready.includes(b.sessionId) === true);
+      expect(ready.lobby?.phase).toBe('lobby');
+      a.send('lobby', { type: 'start' });
+      await waitSnapshot(b, (s) => s.lobby?.phase === 'playing');
+    } finally {
+      for (const room of rooms.splice(0)) { room.reconnection.enabled = false; await room.leave(); }
+      endpoint = previous; await lobbyServer.gracefullyShutdown(false);
+    }
   });
 });

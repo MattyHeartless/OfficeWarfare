@@ -2,10 +2,13 @@ import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { ArenaRoom } from './arena-room.js';
 import { networkConfig, roomConfig } from '@office/game-config';
-export interface ServerOptions { reconnectSeconds?: number; allowedOrigins?: readonly string[] }
+export interface ServerOptions { reconnectSeconds?: number; allowedOrigins?: readonly string[]; lobby?: boolean }
 export function createGameServer(options: ServerOptions = {}): Server {
   const origins = options.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:5180', 'https://*.trycloudflare.com'];
-  class ConfiguredArenaRoom extends ArenaRoom { override reconnectionSeconds = options.reconnectSeconds ?? roomConfig.reconnectSeconds; }
+  class ConfiguredArenaRoom extends ArenaRoom {
+    override reconnectionSeconds = options.reconnectSeconds ?? roomConfig.reconnectSeconds;
+    override useLobby = options.lobby ?? true;
+  }
   const transport = new WebSocketTransport({
     maxPayload: networkConfig.maxMessageBytes,
     beforeUpgrade: (request) => {

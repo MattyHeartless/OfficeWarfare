@@ -16,18 +16,25 @@ export class PropHunt {
   readonly state: HuntState;
   private held = new Map<string, { transform: boolean; revert: boolean; freeze: boolean }>();
 
-  constructor(private readonly baseSeed: number) {
+  /** Con sala de espera, cada ronda la inicia el anfitrión. */
+  constructor(private readonly baseSeed: number, private readonly manual = false) {
     this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null };
   }
 
   join(player: ArenaPlayer) {
     // Quien llega con la cacería empezada entra cazando.
     player.role = this.state.phase === 'hunting' || this.state.phase === 'ended' ? 'hunter' : 'hidden';
-    player.disguise = null; player.changes = 0; player.noiseTick = 0;
+    player.disguise = null; player.changes = 0; player.noiseTick = 0; player.found = false;
   }
   remove(id: string) { this.held.delete(id); }
 
-  private startRound(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]) {
+  /** Vuelve a la espera sin repartir roles. */
+  reset(players: readonly ArenaPlayer[]) {
+    Object.assign(this.state, { phase: 'waiting', endsTick: 0, winner: null, lastFound: null });
+    for (const p of players) this.join(p);
+  }
+
+  startRound(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]) {
     const s = this.state;
     s.round++;
     s.seed = (this.baseSeed + Math.imul(s.round, 0x9e3779b1)) >>> 0;
@@ -39,36 +46,39 @@ export class PropHunt {
       const { eliminations, deaths, shots, reloads } = p.combat;
       p.combat = { ...createCombatState(tick), eliminations, deaths, shots, reloads };
       p.role = index < hunters ? 'hunter' : 'hidden';
-      p.disguise = null; p.changes = 0; p.noiseTick = 0;
+      p.disguise = null; p.changes = 0; p.noiseTick = 0; p.found = false;
       p.state = createMovementState(spawns[p.slot % spawns.length]!);
     });
   }
 
-  update(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]) {
+  /** Devuelve true cuando la ronda terminó y hay que volver a la sala de espera. */
+  update(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]): boolean {
     const s = this.state, connected = players.filter(p => p.connected).length;
     if (s.phase === 'waiting') {
       if (connected < config.minPlayers) s.endsTick = 0;
       else if (!s.endsTick) s.endsTick = tick + ticks(config.startSeconds);
       else if (tick >= s.endsTick) this.startRound(tick, players, spawns);
-      return;
+      return false;
     }
     if (s.phase === 'ended') {
-      if (tick < s.endsTick) return;
+      if (tick < s.endsTick) return false;
+      if (this.manual) return true;
       if (connected >= config.minPlayers) this.startRound(tick, players, spawns);
-      else { s.phase = 'waiting'; s.endsTick = 0; for (const p of players) this.join(p); }
-      return;
+      else this.reset(players);
+      return false;
     }
     const hidden = players.filter(p => p.role === 'hidden'), hunters = players.filter(p => p.role === 'hunter');
-    const end = (winner: 'hunters' | 'hidden') => { s.phase = 'ended'; s.winner = winner; s.endsTick = tick + ticks(config.endSeconds); };
+    const end = (winner: 'hunters' | 'hidden') => { s.phase = 'ended'; s.winner = winner; s.endsTick = tick + ticks(config.endSeconds); return false; };
     if (!hunters.length) return end('hidden');
     if (!hidden.length) return end('hunters');
     if (s.phase === 'hiding') {
       if (tick >= s.endsTick) { s.phase = 'hunting'; s.endsTick = tick + ticks(config.huntSeconds); }
-      return;
+      return false;
     }
     if (tick >= s.endsTick) return end('hidden');
     const elapsed = tick - (s.endsTick - ticks(config.huntSeconds));
     if (elapsed > 0 && elapsed % ticks(config.noiseSeconds) === 0) for (const p of hidden) p.noiseTick = tick;
+    return false;
   }
 
   /** Transformarse, volver a ser godín, quedarse quieto y girar. */
@@ -104,7 +114,7 @@ export class PropHunt {
 
   /** Un escondido hallado se vuelve cazador tras unos segundos. */
   found(target: ArenaPlayer, tick: number) {
-    target.role = 'hunter'; target.disguise = null;
+    target.role = 'hunter'; target.disguise = null; target.found = true;
     target.combat.respawnTick = tick + ticks(config.foundSeconds);
     this.state.lastFound = target.name;
   }

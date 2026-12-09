@@ -11,7 +11,8 @@ import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import type { ArenaPlayer } from '@office/protocol';
-import { characterCatalog, characterCategories, characterPieceColor, defaultCharacterLook } from '@office/game-config/characters';
+import { defaultCharacterLook } from '@office/game-config/characters';
+import { dressCharacter } from './dress-character';
 import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { AvatarAnimationLayer } from './avatar-animation-layer';
@@ -103,30 +104,7 @@ export class RemoteAvatars {
     for (const node of model.rootNodes) node.parent = root;
     // El personaje aportado mira hacia +Z tras la conversión del cargador glTF.
     const descendants = model.rootNodes.flatMap((node) => [node, ...node.getDescendants()]);
-    const appearance = player.appearance ?? defaultCharacterLook;
-    const materials = new Set<PBRMaterial>();
-    for (const category of characterCategories) {
-      for (const piece of characterCatalog[category]) {
-        if (!piece.nodo) continue;
-        const nodes = descendants.filter(({ name }) => name === piece.nodo);
-        if (!nodes.length) throw new Error(`Falta la pieza del personaje ${piece.id}.`);
-        for (const node of nodes) node.setEnabled(piece.id === appearance[category]);
-        const meshes = root.getChildMeshes().filter((mesh) => nodes.some((node) => mesh === node || mesh.isDescendantOf(node)));
-        for (const mesh of meshes) {
-          if (!(mesh.material instanceof PBRMaterial)) continue;
-          const material = mesh.material.clone(`${player.id}-${mesh.name}`);
-          materials.add(material);
-          if (mesh.material.name === 'tela' && category !== 'cabeza') {
-            material.albedoColor = Color3.FromHexString(characterPieceColor(appearance, category)).toLinearSpace();
-          }
-          if (mesh.material.name === 'piel') material.albedoColor = Color3.FromHexString(characterPieceColor(appearance, 'piel')).toLinearSpace();
-          if (category === 'accesorio') material.backFaceCulling = false;
-          mesh.material = material;
-          mesh.isPickable = false;
-          if (piece.id === appearance[category]) this.shadows.addShadowCaster(mesh);
-        }
-      }
-    }
+    const materials = dressCharacter(root, player.appearance ?? defaultCharacterLook, player.id, (mesh) => this.shadows.addShadowCaster(mesh));
     const upperPattern = /^(Spine|Chest|Neck|Head|Shoulder|UpperArm|Elbow|LowerArm|Hand|Fingers|Thumb)/;
     const lowerClips: AnimationGroup[] = [];
     const upperClips: AnimationGroup[] = [];
@@ -181,7 +159,7 @@ export class RemoteAvatars {
     const labelMaterial = new StandardMaterial('player-label', this.scene);
     labelMaterial.diffuseTexture = texture; labelMaterial.emissiveColor = Color3.White();
     labelMaterial.backFaceCulling = false; label.material = labelMaterial;
-    return { root, label, model, labelMaterial, texture, materials: [...materials], text: '',
+    return { root, label, model, labelMaterial, texture, materials, text: '',
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       weapon, hammer, weaponClip: null,
       weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })),

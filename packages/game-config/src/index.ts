@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 5, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 6, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,

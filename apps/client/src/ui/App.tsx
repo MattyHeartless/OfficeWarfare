@@ -11,6 +11,8 @@ import type { CombatHUD } from '../game/combat-presentation';
 import type { GameSession } from '../game/game-session';
 import type { HuntHUD } from '../game/hunt-presentation';
 import { HuntOverlay, HuntBlind } from './HuntOverlay';
+import { HuntScoreboard } from './HuntScoreboard';
+import { Lobby } from './Lobby';
 
 import type { Diagnostics } from '../game/performance-monitor';
 
@@ -106,6 +108,7 @@ export function App() {
   const pending = network.phase === 'connecting' || network.phase === 'reconnecting';
 
   const inRoom = network.phase === 'connected';
+  const inLobby = inRoom && network.lobby?.phase === 'lobby';
 
   async function enter() {
 
@@ -119,10 +122,10 @@ export function App() {
 
   async function leave() { try { await session.current?.leave(); setMode('solo'); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
 
-  return <main className={`arena ${locked ? 'is-playing' : ''}`}>
+  return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''}`}>
 
     <div ref={canvasRef} className="game-view" />
-    {propHunt && hunt && <HuntBlind hunt={hunt} />}
+    {propHunt && hunt && <HuntBlind hunt={hunt} quiet={!locked} />}
 
     <header className="top-bar" aria-label="Estado de la práctica">
 
@@ -158,7 +161,12 @@ export function App() {
 
     </>}
 
-    {!locked && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
+    {propHunt && hunt && inRoom && locked && <HuntScoreboard hunt={hunt} />}
+
+    {inLobby && <Lobby network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : maps[selectedMap].name}
+      onReady={(ready) => session.current?.setReady(ready)} onStart={() => session.current?.startMatch()} onLeave={() => { void leave(); }} />}
+
+    {!locked && !inLobby && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
 
       <div className="intro"><div className="map-choice"><label htmlFor="map-choice">Escenario</label><select id="map-choice" value={selectedMap} disabled={network.phase !== 'local'} onChange={(event) => { const url = new URL(location.href); url.searchParams.set('map', event.target.value); location.assign(url); }}>
         <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="office-tower-props">Prop Hunt · esconderse y cazar</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
@@ -194,7 +202,7 @@ export function App() {
 
         {fatal ? <button className="primary" onClick={() => location.reload()}>Volver a cargar <span>↻</span></button> :
 
-          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : mode === 'group' ? inRoom ? 'Entrar a la sala' : 'Conectar a una sala' : started ? 'Continuar recorrido' : 'Entrar a la oficina'} <span>↗</span></button>}
+          <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? connectionLabels[network.phase] : mode === 'group' ? inRoom ? (network.lobby ? 'Entrar a la partida' : 'Entrar a la sala') : 'Conectar a una sala' : started ? 'Continuar recorrido' : 'Entrar a la oficina'} <span>↗</span></button>}
 
         <p className="mouse-note">Al entrar, el mouse controla la vista. Pulsa Esc para soltarlo.</p>
 
@@ -248,7 +256,7 @@ export function App() {
 
     </footer>
 
-    {import.meta.env.DEV && ready && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
+    {import.meta.env.DEV && ready && !inLobby && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
 
       <p>Prueba visual de las animaciones importadas.</p><div>
 

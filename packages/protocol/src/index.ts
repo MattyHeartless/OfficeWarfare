@@ -54,7 +54,18 @@ export const huntStateSchema = z.strictObject({
   winner: z.enum(['hunters', 'hidden']).nullable(), lastFound: z.string().nullable()
 });
 export type HuntState = z.infer<typeof huntStateSchema>;
+/** Sala de espera antes de jugar en grupo. */
+export const lobbySchema = z.strictObject({
+  phase: z.enum(['lobby', 'playing']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers)
+});
+export type LobbyState = z.infer<typeof lobbySchema>;
+export const lobbyMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
+  z.strictObject({ type: z.literal('start') })
+]);
+export type LobbyMessage = z.infer<typeof lobbyMessageSchema>;
 export const arenaPlayerSchema = z.strictObject({
+  found: z.boolean().optional(),
   role: z.enum(['hunter', 'hidden']).optional(),
   disguise: disguiseSchema.nullable().optional(),
   changes: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),
@@ -74,7 +85,7 @@ export type MapState = z.infer<typeof mapStateSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, hunt: huntStateSchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;

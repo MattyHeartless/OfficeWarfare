@@ -3,7 +3,7 @@ import { Room, ServerError } from '@colyseus/core';
 import type { Client, AuthContext } from '@colyseus/core';
 import { ArenaSimulation } from '@office/simulation';
 import { guestSchema } from '@office/protocol';
-import { pingSchema } from '@office/protocol';
+import { pingSchema, lobbyMessageSchema } from '@office/protocol';
 import type { ArenaSnapshot, Guest, PlayerInput } from '@office/protocol';
 import { networkConfig, roomConfig } from '@office/game-config';
 import { InputGate } from './input-gate.js';
@@ -12,12 +12,13 @@ export class ArenaRoom extends Room {
   simulation = new ArenaSimulation();
   readonly gates = new Map<string, InputGate>();
   reconnectionSeconds: number = roomConfig.reconnectSeconds;
+  useLobby = true;
   private simulationMs = 0;
   private tickRate: number = networkConfig.simulationHz;
   private rateStart = performance.now();
   private rateTicks = 0;
   onCreate(options: unknown) {
-    this.simulation = new ArenaSimulation(guestSchema.parse(options).mapId, randomInt(2 ** 31));
+    this.simulation = new ArenaSimulation(guestSchema.parse(options).mapId, randomInt(2 ** 31), this.useLobby);
     this.maxClients = networkConfig.maxPlayers;
     this.maxMessagesPerSecond = networkConfig.maxMessagesPerSecond;
     this.onMessage('input', (client, payload: unknown) => {
@@ -26,6 +27,12 @@ export class ArenaRoom extends Room {
       const result = gate.receive(payload, performance.now());
       if (result === 'invalid') client.send('notice', { type: 'notice', code: 'invalid-input' });
       if (result === 'rate-limited' || gate.invalid >= roomConfig.maxInvalidMessages) client.leave(4000, 'Se rechazaron demasiadas entradas.');
+    });
+    this.onMessage('lobby', (client, payload: unknown) => {
+      const parsed = lobbyMessageSchema.safeParse(payload);
+      if (!parsed.success) { client.send('notice', { type: 'notice', code: 'invalid-input' }); return; }
+      if (parsed.data.type === 'ready') this.simulation.setReady(client.sessionId, parsed.data.ready);
+      else this.simulation.start(client.sessionId);
     });
     this.onMessage('ping', (client, payload: unknown) => { const parsed = pingSchema.safeParse(payload); if (parsed.success) client.send('pong', parsed.data); });
     this.onMessage('*', (client) => { client.send('notice', { type: 'notice', code: 'invalid-input' }); });
@@ -62,7 +69,7 @@ export class ArenaRoom extends Room {
   onLeave(client: Client) { this.simulation.removePlayer(client.sessionId); this.gates.delete(client.sessionId); }
   onDispose() { this.gates.clear(); this.simulation.players.clear(); }
   snapshot(): ArenaSnapshot {
-    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), ...(this.simulation.hunt ? { hunt: { ...this.simulation.hunt.state } } : {}), players: this.simulation.snapshot(),
+    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), ...(this.simulation.hunt ? { hunt: { ...this.simulation.hunt.state } } : {}), ...(this.simulation.lobby ? { lobby: structuredClone(this.simulation.lobby) } : {}), players: this.simulation.snapshot(),
       metrics: { simulationMs: this.simulationMs, tickRate: this.tickRate, rejectedInputs: [...this.gates.values()].reduce((sum, gate) => sum + gate.rejected, 0) } };
   }
 }

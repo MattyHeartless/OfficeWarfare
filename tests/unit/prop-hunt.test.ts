@@ -155,6 +155,8 @@ describe('Partida de Prop Hunt', () => {
       send(sim, hunter.id, { yaw: -Math.PI / 2, pitch: Math.atan2(o.y - c.y, 8.4 - hidden.state.position.x), fire: true });
     }
     expect(hidden.role).toBe('hunter');
+    expect(hidden.found).toBe(true);
+    expect(hunter.combat.eliminations).toBe(1);
     expect(hidden.disguise).toBeNull();
     run(sim, 0.1);
     expect(sim.hunt!.state).toMatchObject({ phase: 'ended', winner: 'hunters', lastFound: hidden.name });

@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
+import { networkConfig } from '@office/game-config';
+import { huntConfig } from '@office/game-config/prop-hunt';
+import { defaultCharacterLook } from '@office/game-config/characters';
+import type { createLobbyPreview } from '../game/lobby-preview';
+import type { NetworkStatus } from '../network/network-status';
+
+interface Props {
+  network: NetworkStatus; title: string; propHunt: boolean;
+  onReady(ready: boolean): void; onStart(): void; onLeave(): void;
+}
+
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const surface = host.current;
+    if (!surface) return;
+    let disposed = false;
+    void import('../game/lobby-preview').then(async ({ createLobbyPreview }) => {
+      const view = await createLobbyPreview(surface);
+      if (disposed) { view.dispose(); return; }
+      preview.current = view; setLoaded(true);
+    }).catch((error: unknown) => { console.error('No se pudo mostrar a los personajes.', error); if (!disposed) setFailed(true); });
+    return () => { disposed = true; preview.current?.dispose(); preview.current = null; };
+  }, []);
+
+  const members = network.players;
+  const looks = JSON.stringify(members.map((p) => [p.id, p.appearance]));
+  useEffect(() => {
+    if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })));
+  }, [loaded, looks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const lobby = network.lobby!;
+  const isHost = lobby.host === network.sessionId;
+  const ready = lobby.ready.includes(network.sessionId);
+  const connected = members.filter((p) => p.connected);
+  const missing = connected.filter((p) => p.id !== lobby.host && !lobby.ready.includes(p.id)).length;
+  const tooFew = propHunt && connected.length < huntConfig.minPlayers;
+  const status = tooFew ? 'Falta al menos otra persona'
+    : missing ? (missing === 1 ? 'Falta 1 persona por estar lista' : `Faltan ${missing} personas por estar listas`)
+      : isHost ? 'Todos listos: puedes iniciar' : 'Todos listos: esperando a quien creó la sala';
+
+  return <section className="lobby" aria-label="Sala de espera">
+    <header><div><p className="eyebrow">SALA DE ESPERA</p><h2>{title}</h2></div>
+      <p>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</p></header>
+    <div className="lobby-stage">
+      <div ref={host} className="lobby-view" />
+      {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}
+      <ul className="lobby-members" style={{ ['--lobby-column' as string]: `${100 / Math.max(4, members.length)}%` }}>
+        {members.map((player) => {
+          const state = !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
+          return <li key={player.id} className={lobby.ready.includes(player.id) || player.id === lobby.host ? 'is-ready' : ''}>
+            <strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}</small></li>;
+        })}
+      </ul>
+    </div>
+    <footer>
+      <button type="button" className="text-button" onClick={onLeave}>Salir de la sala</button>
+      <p role="status" data-testid="lobby-status">{status}</p>
+      {isHost
+        ? <button type="button" className="primary" disabled={tooFew || missing > 0} onClick={onStart}>Iniciar partida <span>▶</span></button>
+        : <button type="button" className="primary" aria-pressed={ready} onClick={() => onReady(!ready)}>{ready ? 'Ya no estoy listo' : 'Estoy listo'} <span>{ready ? '✕' : '✓'}</span></button>}
+    </footer>
+  </section>;
+}

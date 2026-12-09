@@ -3,9 +3,10 @@ import type { HuntHUD } from '../game/hunt-presentation';
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** Va fuera del HUD para que el cazador tampoco pueda mirar desde el menú de pausa. */
-export function HuntBlind({ hunt }: { hunt: HuntHUD }) {
+export function HuntBlind({ hunt, quiet }: { hunt: HuntHUD; quiet: boolean }) {
   if (hunt.phase !== 'hiding' || hunt.role !== 'hunter') return null;
-  return <div className="hunt-blind"><strong data-testid="hunt-countdown">{hunt.seconds}</strong>No mires: se están escondiendo</div>;
+  // Con el menú abierto basta tapar la vista; el texto se encimaría.
+  return <div className="hunt-blind">{!quiet && <><strong data-testid="hunt-countdown">{hunt.seconds}</strong>No mires: se están escondiendo</>}</div>;
 }
 
 export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {

@@ -13,7 +13,9 @@ Unas personas se disfrazan de objetos de la oficina y otras las buscan. Al encon
 - El servidor decide disfraces, vida, rondas y quién caza. El cliente envía intenciones (`transform`, `revert`, `freeze`, `turn`).
 - Movimiento disfrazado: caja del tamaño del objeto y 3 m/s. La predicción del cliente usa la misma función que el servidor (`movePlayer`).
 - Los disfraces y los objetos reales son copias de la misma malla.
-- Protocolo v5. Cliente y servidor se actualizan juntos.
+- Protocolo v6. Cliente y servidor se actualizan juntos.
+- Sala de espera en el servidor para todos los mapas: quien la crea inicia cuando los demás están listos (Prop Hunt pide dos personas). Si se va, pasa el mando a la siguiente. Al terminar una ronda de Prop Hunt se regresa a la sala. Quien llega con la partida empezada entra directo (en Prop Hunt, cazando).
+- Marcador de Prop Hunt: nombres, quién caza, quién sigue escondido y cuántos van encontrados. Nunca posiciones.
 - Recursos: `tools/asset-pipeline/import_props.py` copia los GLB y sonidos y genera `prop-hunt-data.ts`.
 
 ## Diferencias con las reglas escritas
@@ -26,4 +28,5 @@ Unas personas se disfrazan de objetos de la oficina y otras las buscan. Al encon
 
 - Los navegadores de los cazadores reciben la posición de los escondidos; alguien que sepa inspeccionar la red podría hacer trampa.
 - Un disfraz grande usa un cuerpo de movimiento más angosto que su modelo y puede asomarse a través de un muro.
-- No hay marcador entre rondas ni modo espectador.
+- No hay puntuación acumulada entre rondas ni modo espectador.
+- El modo libre (disparos) todavía no termina ni regresa solo a la sala de espera.

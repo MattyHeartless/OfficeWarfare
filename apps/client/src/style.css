@@ -133,3 +133,28 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .hunt-hint { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); z-index: 3; padding: 5px 12px; border-radius: 16px; background: rgb(0 0 0 / 70%); color: #fff; pointer-events: none; white-space: nowrap; }
 .hunt-blind { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: #0b1618; color: #f3f3d9; font-size: 22px; text-align: center; }
 .hunt-blind strong { font-size: 64px; }
+
+/* Sala de espera */
+.lobby { position: absolute; inset: 0; z-index: 10; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; padding: 28px 36px; background: #173337; }
+.lobby header, .lobby footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
+.lobby h2 { margin: 0; font-size: 30px; }
+.lobby .eyebrow { margin-bottom: 6px; }
+.lobby-stage { display: grid; grid-template-rows: 1fr auto; min-height: 0; border: 1px solid var(--line); background: #31504f; }
+.lobby-view { min-height: 0; position: relative; overflow: hidden; }
+.lobby-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lobby-members { display: flex; justify-content: center; list-style: none; margin: 0; padding: 8px 0 10px; background: #173337cc; }
+.lobby-members li { flex: 0 0 var(--lobby-column); display: grid; justify-items: center; gap: 3px; padding: 0 4px; text-align: center; overflow-wrap: anywhere; }
+.lobby-members small { color: #aec5c0; }
+.lobby-members li.is-ready small { color: var(--accent); font-weight: 700; }
+.lobby footer .primary { width: auto; min-width: 240px; gap: 18px; }
+.lobby footer .primary:disabled { cursor: not-allowed; }
+/* Marcador de Prop Hunt */
+.scoreboard { position: absolute; right: 18px; top: 84px; z-index: 4; width: 210px; max-height: calc(100% - 200px); overflow: auto; padding: 10px 12px; border-radius: 8px; background: rgb(16 35 38 / 85%); font-size: 12px; pointer-events: none; }
+.scoreboard h3 { margin: 10px 0 4px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.scoreboard ul { list-style: none; margin: 0; padding: 0; }
+.scoreboard li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.scoreboard li.is-me { font-weight: 700; }
+.scoreboard small { color: #aec5c0; white-space: nowrap; }
+.scoreboard-total { margin: 0; }
+@media (max-width: 900px) { .hunt-banner { left: 18px; transform: none; white-space: normal; max-width: calc(100% - 260px); } }
+.arena.is-hunt .combat-feed { top: 150px; left: 50%; right: auto; bottom: auto; transform: translateX(-50%); white-space: nowrap; }

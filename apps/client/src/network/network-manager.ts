@@ -2,7 +2,7 @@ import { readCharacterLook } from '../assets/character-catalog';
 import { Client } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
 import { arenaSnapshotSchema, guestSchema, neutralInput, pingSchema } from '@office/protocol';
-import type { ArenaSnapshot, PlayerInput } from '@office/protocol';
+import type { ArenaSnapshot, LobbyMessage, PlayerInput } from '@office/protocol';
 import { createMovementState, playerCollider, mapSolids, createMapState } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { networkConfig, roomConfig } from '@office/game-config';
@@ -86,16 +86,19 @@ export class NetworkManager {
           if (!this.needsReset && data.tick <= (this.snapshot?.tick ?? -1)) return;
           const own = data.players.find((player) => player.id === room.sessionId);
           if (!own) return;
+          const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
           this.predictor.rule = { player: own, phase: data.hunt?.phase };
           const solids = this.solids();
+          // Al empezar o terminar una partida el servidor recoloca a todos.
+          if (!this.needsReset && previousLobby !== data.lobby?.phase) this.predictor.reset(own.state, own.lastProcessedSequence);
           if (this.needsReset) {
             this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
             this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
           } else if (data.mapState.lift.riders.includes(own.id) || !own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids);
           this.previousAlive = own.combat.alive;
-          const roster = JSON.stringify(data.players.map((player) => [player.id, player.name, player.connected]));
+          const roster = JSON.stringify([data.players.map((player) => [player.id, player.name, player.connected]), data.lobby]);
           if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
           clearTimeout(snapshotTimeout); resolve();
         });
@@ -133,8 +136,10 @@ export class NetworkManager {
   get players() { return this.snapshot?.players ?? []; }
   get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
   get hunt() { return this.snapshot?.hunt; }
+  get lobby() { return this.snapshot?.lobby; }
+  sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
   step(intent: MovementInput & { fire?: boolean; reload?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
-    if (!this.connected || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
+    if (!this.connected || this.lobby?.phase === 'lobby' || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
     this.room?.send('input', frame);
@@ -161,7 +166,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected }) => ({ id, name, connected })),
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance }) => ({ id, name, connected, appearance })), lobby: this.snapshot?.lobby,
       latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

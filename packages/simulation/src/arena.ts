@@ -6,7 +6,8 @@ import { maps } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
-import type { ArenaPlayer, PlayerInput } from '@office/protocol';
+import type { ArenaPlayer, LobbyState, PlayerInput } from '@office/protocol';
+import { huntConfig } from '@office/game-config/prop-hunt';
 import { createMovementState } from './movement';
 import { bodyHeight, movePlayer } from './hunt-rules';
 import { PropHunt } from './prop-hunt';
@@ -24,9 +25,37 @@ export class ArenaSimulation {
   readonly map;
   readonly environment: MapRuntime;
   readonly hunt: PropHunt | undefined;
-  constructor(id: MapId = 'corporate-floor-practice', seed = 1) {
+  readonly lobby: LobbyState | undefined;
+  constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.map = maps[id]; this.environment = new MapRuntime(id);
-    if (id === 'office-tower-props') { this.hunt = new PropHunt(seed); this.environment.seed = this.hunt.state.seed; }
+    if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [] };
+    if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby); this.environment.seed = this.hunt.state.seed; }
+  }
+  setReady(id: string, ready: boolean) {
+    const lobby = this.lobby;
+    if (!lobby || lobby.phase !== 'lobby' || !this.players.has(id)) return;
+    lobby.ready = lobby.ready.filter(other => other !== id);
+    if (ready) lobby.ready.push(id);
+  }
+  /** Por qué no se puede empezar todavía; null si ya se puede. */
+  startBlocker(): 'players' | 'ready' | null {
+    const connected = [...this.players.values()].filter(p => p.connected);
+    if (connected.length < (this.hunt ? huntConfig.minPlayers : 1)) return 'players';
+    return connected.some(p => p.id !== this.lobby?.host && !this.lobby?.ready.includes(p.id)) ? 'ready' : null;
+  }
+  /** Solo quien creó la sala, y con todos listos. */
+  start(id: string): boolean {
+    const lobby = this.lobby;
+    if (!lobby || lobby.phase !== 'lobby' || id !== lobby.host || this.startBlocker()) return false;
+    lobby.phase = 'playing'; lobby.ready = [];
+    const players = [...this.players.values()];
+    for (const player of players) {
+      player.combat = createCombatState(this.tick);
+      player.state = createMovementState(this.map.spawns[player.slot % this.map.spawns.length]!);
+      player.yaw = this.map.spawnYaw; player.pitch = 0;
+    }
+    if (this.hunt) { this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed; }
+    return true;
   }
   addPlayer(id: string, name: string, appearance: CharacterLook = defaultCharacterLook): ArenaPlayer {
     if (this.players.has(id)) throw new Error('El jugador ya pertenece a la sala.');
@@ -37,17 +66,32 @@ export class ArenaSimulation {
     if (!spawn || this.players.size >= networkConfig.maxPlayers) throw new Error('La sala está llena.');
     const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.hunt?.join(player);
+    if (this.lobby && !this.lobby.host) this.lobby.host = id;
     this.players.set(id, player); return player;
   }
-  removePlayer(id: string) { this.players.delete(id); this.environment.remove(id); this.hunt?.remove(id); }
+  removePlayer(id: string) {
+    this.players.delete(id); this.environment.remove(id); this.hunt?.remove(id);
+    if (!this.lobby) return;
+    this.lobby.ready = this.lobby.ready.filter(other => other !== id);
+    if (this.lobby.host === id) this.lobby.host = this.players.keys().next().value ?? '';
+  }
   setConnected(id: string, connected: boolean, discardThrough?: number) {
     const player = this.players.get(id);
     if (player) { player.connected = connected; if (discardThrough !== undefined) player.lastProcessedSequence = Math.max(player.lastProcessedSequence, discardThrough); }
   }
   step(inputs: ReadonlyMap<string, PlayerInput>) {
     this.tick++;
+    // En la sala de espera nadie se mueve ni dispara.
+    if (this.lobby?.phase === 'lobby') {
+      for (const [id, input] of inputs) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
+      return;
+    }
     this.environment.update(this.tick, [...this.players.values()]);
-    if (this.hunt) { this.hunt.update(this.tick, [...this.players.values()], this.map.spawns); this.environment.seed = this.hunt.state.seed; }
+    if (this.hunt) {
+      const finished = this.hunt.update(this.tick, [...this.players.values()], this.map.spawns);
+      this.environment.seed = this.hunt.state.seed;
+      if (finished && this.lobby) { this.lobby.phase = 'lobby'; this.lobby.ready = []; this.hunt.reset([...this.players.values()]); return; }
+    }
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       const input = inputs.get(player.id);
       if (!player.combat.alive) {

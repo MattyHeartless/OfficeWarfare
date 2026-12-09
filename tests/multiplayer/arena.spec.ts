@@ -20,7 +20,7 @@ async function join(page: Page, name: string, map = 'corporate-floor-practice') 
 }
 test.beforeEach(async () => {
   logs = '';
-  server = spawn(process.execPath, ['apps/game-server/dist/main.js'], { env: { ...process.env, HOST: '127.0.0.1', PORT: '2568' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  server = spawn(process.execPath, ['apps/game-server/dist/main.js'], { env: { ...process.env, HOST: '127.0.0.1', PORT: '2568', LOBBY: '0' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stdout?.on('data', (data: Buffer) => { logs = (logs + data.toString()).slice(-20000); });
   server.stderr?.on('data', (data: Buffer) => { logs = (logs + data.toString()).slice(-20000); });
   await expect.poll(() => new Promise<boolean>((resolve) => { const socket = createConnection(2568, '127.0.0.1'); socket.once('connect', () => { socket.end(); resolve(true); }); socket.once('error', () => resolve(false)); }), { timeout: 10000 }).toBe(true);

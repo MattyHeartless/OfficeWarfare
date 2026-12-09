@@ -57,6 +57,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let wasAlive = true;
     const avatars = await RemoteAvatars.load(world.scene, world.shadows);
     let lastConnection = 'local';
+    let lastLobby: string | undefined;
     const network = new NetworkManager((status) => {
       if (status.phase !== lastConnection) {
         input.clear();
@@ -66,6 +67,12 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         }
         if (status.phase === 'reconnecting' || status.phase === 'disconnected') { if (input.locked) document.exitPointerLock(); }
         lastConnection = status.phase;
+      }
+      if (status.lobby?.phase !== lastLobby) {
+        // Al volver a la sala de espera se suelta el mouse; al empezar se mira hacia donde indica el servidor.
+        if (status.lobby?.phase === 'lobby' && input.locked) document.exitPointerLock();
+        if (status.lobby?.phase === 'playing') { input.clear(); input.yaw = network.localPlayer?.yaw ?? input.yaw; input.pitch = 0; current = network.predictor.state; previous = current; combatView.reset(); huntView.reset(); }
+        lastLobby = status.lobby?.phase;
       }
       callbacks.onNetwork(status);
     }, callbacks.onError, mapId);
@@ -133,7 +140,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     return { backend, lock: () => { world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
-      join: (name: string) => network.join(name), leave: async () => { await network.leave(); reset(); },
+      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), leave: async () => { await network.leave(); reset(); },
       reset: () => { if (!network.active) reset(); },
       dispose: () => {
         engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); network.dispose(); avatars.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();

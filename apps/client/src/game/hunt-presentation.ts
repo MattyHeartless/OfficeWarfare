@@ -10,6 +10,8 @@ export interface HuntHUD {
   phase: HuntState['phase']; seconds: number; role: 'hunter' | 'hidden'; hiddenLeft: number; players: number;
   health: number; maxHealth: number; alive: boolean; disguise: string | null; frozen: boolean;
   changesLeft: number | null; hint: string; winner: HuntState['winner']; lastFound: string | null;
+  found: number; total: number;
+  roster: { id: string; name: string; role: 'hunter' | 'hidden'; found: boolean; finds: number; me: boolean }[];
 }
 
 /** Textos y sonidos del modo a partir del estado oficial. No decide nada. */
@@ -56,7 +58,10 @@ export class HuntPresentation {
       const target = aimedProp(own, yaw, pitch, hunt.seed, solids());
       if (target) hint = changesLeft === 0 ? 'Ya no te quedan cambios' : `F: convertirte en ${propTypes.get(target.prop)!.nombre.toLowerCase()}`;
     }
+    const found = players.filter(p => p.found).length;
     const hud: HuntHUD = {
+      found, total: found + players.filter(p => p.role === 'hidden').length,
+      roster: players.map(p => ({ id: p.id, name: p.name, role: p.role ?? 'hidden', found: p.found ?? false, finds: p.combat.eliminations, me: p.id === own.id })),
       phase: hunt.phase, seconds: hunt.endsTick ? Math.max(0, Math.ceil((hunt.endsTick - tick) / networkConfig.simulationHz)) : 0,
       role, hiddenLeft: players.filter(p => p.role === 'hidden').length, players: players.length,
       health: own.combat.health, maxHealth: maxHealthOf(own), alive: own.combat.alive,

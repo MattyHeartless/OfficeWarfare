@@ -297,3 +297,7 @@ Objetivo: segundo modo de juego, pedido por el usuario. Alcance, decisiones y l�
 
 Pruebas: tipos estrictos; 97 pruebas unitarias/integración (6 nuevas en `tests/unit/prop-hunt.test.ts`); build de cliente y servidor; ronda manual con dos pestañas (esconderse, transformarse, encontrar, infección y victoria). `pnpm test:e2e` y las pruebas multijugador de navegador **no se ejecutaron**: este equipo no tiene instalado el navegador de Playwright. Falta jugarlo con personas en equipos distintos.
 
+### Sala de espera y marcador (rama `lobby-sala`)
+
+Sala con personajes y estado "listo", inicio por quien la creó, cazador al azar y marcador de participantes. Pruebas: 103 unitarias/integración; build; recorrido manual con tres pestañas (listo, iniciar, marcador y un hallazgo). `test:e2e` y `test:multiplayer` sin ejecutar; este último arranca el servidor con `LOBBY=0`.
+
