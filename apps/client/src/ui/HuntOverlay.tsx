@@ -27,15 +27,14 @@ export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {
     const survivors = hunt.roster.filter((p) => p.role === 'hidden').map((p) => p.name);
     title = survivors.length === 1 ? `¡Gana ${survivors[0]}!` : '¡Ganan las presas!';
     detail = `Sin encontrar: ${survivors.join(', ')}`;
-  } else if (hunt.total > 1 && hunt.lastFound) {
-    title = `¡Gana ${hunt.lastFound}!`;
-    detail = 'Fue la última presa en caer';
   } else {
     title = 'Ganan los cazadores';
-    detail = hunt.lastFound ? `Encontraron a ${hunt.lastFound}` : '';
+    detail = hunt.lastFound ? `Quien más aguantó: ${hunt.lastFound}` : '';
   }
+  if (hunt.phase === 'ended' && hunt.rounds > 0) detail += ` · ${hunt.round < hunt.rounds ? `siguiente ronda en ${hunt.seconds} s` : `resultados en ${hunt.seconds} s`}`;
+  const round = hunt.rounds > 0 ? `Ronda ${hunt.round} de ${hunt.rounds} · ` : '';
   return <>
-    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{detail}</small></div>
+    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{round}{detail} {hunt.phase !== 'waiting' && '· Tab: puntos'}</small></div>
     {hunt.hint && <div className="hunt-hint" data-testid="hunt-hint">{hunt.hint}</div>}
   </>;
 }

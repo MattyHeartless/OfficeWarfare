@@ -166,7 +166,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance }) => ({ id, name, connected, appearance })), lobby: this.snapshot?.lobby,
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points }) => ({ id, name, connected, appearance, points })), lobby: this.snapshot?.lobby,
       latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

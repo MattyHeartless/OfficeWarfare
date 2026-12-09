@@ -157,6 +157,7 @@ describe('Partida de Prop Hunt', () => {
     }
     expect(hidden.role).toBe('hunter');
     expect(hidden.found).toBe(true);
+    expect(hunter.points).toBe(huntConfig.findPoints);
     expect(hunter.combat.eliminations).toBe(1);
     expect(hidden.disguise).toBeNull();
     run(sim, 0.1);

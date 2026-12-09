@@ -1,6 +1,7 @@
 import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
+import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { networkConfig } from '@office/game-config';
 export const inputSchema = z.strictObject({
@@ -55,17 +56,25 @@ export const huntStateSchema = z.strictObject({
 });
 export type HuntState = z.infer<typeof huntStateSchema>;
 /** Sala de espera antes de jugar en grupo. */
+export const huntSettingsSchema = z.strictObject({
+  huntSeconds: z.number().int().min(limits.huntSeconds[0]).max(limits.huntSeconds[1]),
+  hideSeconds: z.number().int().min(limits.hideSeconds[0]).max(limits.hideSeconds[1]),
+  rounds: z.number().int().min(limits.rounds[0]).max(limits.rounds[1])
+});
 export const lobbySchema = z.strictObject({
-  phase: z.enum(['lobby', 'playing']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers)
+  phase: z.enum(['lobby', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
+  round: z.number().int().nonnegative(), settings: huntSettingsSchema
 });
 export type LobbyState = z.infer<typeof lobbySchema>;
 export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
-  z.strictObject({ type: z.literal('start') })
+  z.strictObject({ type: z.literal('start') }),
+  z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),
+  z.strictObject({ type: z.literal('again') })
 ]);
 export type LobbyMessage = z.infer<typeof lobbyMessageSchema>;
 export const arenaPlayerSchema = z.strictObject({
-  found: z.boolean().optional(),
+  found: z.boolean().optional(), points: z.number().int().nonnegative().optional(),
   role: z.enum(['hunter', 'hidden']).optional(),
   disguise: disguiseSchema.nullable().optional(),
   changes: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),

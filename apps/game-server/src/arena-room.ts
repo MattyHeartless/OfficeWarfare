@@ -31,7 +31,10 @@ export class ArenaRoom extends Room {
     this.onMessage('lobby', (client, payload: unknown) => {
       const parsed = lobbyMessageSchema.safeParse(payload);
       if (!parsed.success) { client.send('notice', { type: 'notice', code: 'invalid-input' }); return; }
-      if (parsed.data.type === 'ready') this.simulation.setReady(client.sessionId, parsed.data.ready);
+      const message = parsed.data;
+      if (message.type === 'ready') this.simulation.setReady(client.sessionId, message.ready);
+      else if (message.type === 'settings') this.simulation.setSettings(client.sessionId, message.settings);
+      else if (message.type === 'again') this.simulation.again(client.sessionId);
       else this.simulation.start(client.sessionId);
     });
     this.onMessage('ping', (client, payload: unknown) => { const parsed = pingSchema.safeParse(payload); if (parsed.success) client.send('pong', parsed.data); });

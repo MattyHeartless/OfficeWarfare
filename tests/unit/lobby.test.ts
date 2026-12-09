@@ -52,11 +52,35 @@ describe('Sala de espera', () => {
     shooter.addPlayer('a', 'Ana');
     expect(shooter.start('a')).toBe(true);
   });
-  it('al terminar la ronda regresa a la sala de espera sin nadie listo', () => {
+  it('solo el anfitrión cambia tiempos y rondas', () => {
+    const sim = room(), settings = { huntSeconds: 60, hideSeconds: 10, rounds: 2 };
+    sim.setSettings('b', settings);
+    expect(sim.lobby!.settings.rounds).toBe(3);
+    sim.setSettings('a', settings);
+    expect(sim.lobby!.settings).toEqual(settings);
+  });
+  it('juega las rondas pedidas con cazador distinto, reparte puntos y termina en el podio', () => {
     const sim = room();
+    sim.setSettings('a', { huntSeconds: 60, hideSeconds: 10, rounds: 2 });
     sim.setReady('b', true); sim.setReady('c', true); sim.start('a');
-    run(sim, huntConfig.hideSeconds + huntConfig.huntSeconds + huntConfig.endSeconds + 1);
-    expect(sim.lobby).toMatchObject({ phase: 'lobby', ready: [] });
-    expect(sim.hunt!.state.phase).toBe('waiting');
-  }, 30000); // simula varios minutos de partida
+    const hunter = () => [...sim.players.values()].find(p => p.role === 'hunter')!.id;
+    const first = hunter();
+    run(sim, 10.1);
+    expect(sim.hunt!.state.phase).toBe('hunting');
+    run(sim, 30);
+    const half = [...sim.players.values()].filter(p => p.role === 'hidden').map(p => p.points!);
+    for (const points of half) { expect(points).toBeGreaterThanOrEqual(48); expect(points).toBeLessThanOrEqual(52); }
+    run(sim, 30.1);
+    expect(sim.hunt!.state.winner).toBe('hidden');
+    expect(sim.players.get(first)!.points).toBe(0);
+    for (const p of sim.players.values()) if (p.id !== first) expect(p.points).toBe(huntConfig.survivalPoints + huntConfig.survivorBonus);
+    run(sim, huntConfig.endSeconds + 0.1);
+    expect(sim.lobby).toMatchObject({ phase: 'playing', round: 2 });
+    expect(hunter()).not.toBe(first);
+    run(sim, 10 + 60 + huntConfig.endSeconds + 0.5);
+    expect(sim.lobby!.phase).toBe('results');
+    expect([...sim.players.values()].reduce((sum, p) => sum + p.points!, 0)).toBe(4 * 150);
+    sim.again('b'); expect(sim.lobby!.phase).toBe('results');
+    sim.again('a'); expect(sim.lobby!.phase).toBe('lobby');
+  }, 30000);
 });

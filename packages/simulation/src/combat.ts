@@ -48,7 +48,7 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
     if (target.combat.health === 0) {
       target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
       target.combat.state = 'Empty'; player.combat.eliminations++;
-      hunt?.found(target, tick);
+      hunt?.found(target, player, tick);
     }
   }
   c.lastShot = { tick, origin, point: { x: origin.x+direction.x*distance, y: origin.y+direction.y*distance, z: origin.z+direction.z*distance }, targetId: target?.id ?? null, damage };

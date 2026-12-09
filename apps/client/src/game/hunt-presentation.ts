@@ -10,8 +10,8 @@ export interface HuntHUD {
   phase: HuntState['phase']; seconds: number; role: 'hunter' | 'hidden'; hiddenLeft: number; players: number;
   health: number; maxHealth: number; alive: boolean; disguise: string | null; frozen: boolean;
   changesLeft: number | null; hint: string; winner: HuntState['winner']; lastFound: string | null;
-  found: number; total: number;
-  roster: { id: string; name: string; role: 'hunter' | 'hidden'; found: boolean; finds: number; me: boolean }[];
+  found: number; total: number; round: number; rounds: number;
+  roster: { id: string; name: string; role: 'hunter' | 'hidden'; found: boolean; finds: number; points: number; me: boolean }[];
 }
 
 /** Textos y sonidos del modo a partir del estado oficial. No decide nada. */
@@ -35,7 +35,7 @@ export class HuntPresentation {
     void audio.play().catch((error: unknown) => console.warn('No se pudo reproducir un sonido.', error instanceof Error ? error.name : typeof error));
   }
 
-  update(hunt: HuntState, players: readonly ArenaPlayer[], own: ArenaPlayer, tick: number, yaw: number, pitch: number, solids: () => readonly BoxCollider[]) {
+  update(hunt: HuntState, players: readonly ArenaPlayer[], own: ArenaPlayer, tick: number, yaw: number, pitch: number, solids: () => readonly BoxCollider[], match?: { round: number; rounds: number }) {
     const listener = own.state.position;
     for (const player of players) {
       const noise = player.noiseTick ?? 0, before = this.noises.get(player.id);
@@ -60,8 +60,8 @@ export class HuntPresentation {
     }
     const found = players.filter(p => p.found).length;
     const hud: HuntHUD = {
-      found, total: found + players.filter(p => p.role === 'hidden').length,
-      roster: players.map(p => ({ id: p.id, name: p.name, role: p.role ?? 'hidden', found: p.found ?? false, finds: p.combat.eliminations, me: p.id === own.id })),
+      found, total: found + players.filter(p => p.role === 'hidden').length, round: match?.round ?? 0, rounds: match?.rounds ?? 0,
+      roster: players.map(p => ({ id: p.id, name: p.name, role: p.role ?? 'hidden', found: p.found ?? false, finds: p.combat.eliminations, points: p.points ?? 0, me: p.id === own.id })),
       phase: hunt.phase, seconds: hunt.endsTick ? Math.max(0, Math.ceil((hunt.endsTick - tick) / networkConfig.simulationHz)) : 0,
       role, hiddenLeft: players.filter(p => p.role === 'hidden').length, players: players.length,
       health: own.combat.health, maxHealth: maxHealthOf(own), alive: own.combat.alive,

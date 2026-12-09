@@ -301,3 +301,7 @@ Pruebas: tipos estrictos; 97 pruebas unitarias/integración (6 nuevas en `tests/
 
 Sala con personajes y estado "listo", inicio por quien la creó, cazador al azar y marcador de participantes. Pruebas: 103 unitarias/integración; build; recorrido manual con tres pestañas (listo, iniciar, marcador y un hallazgo). `test:e2e` y `test:multiplayer` sin ejecutar; este último arranca el servidor con `LOBBY=0`.
 
+### Puntos, rondas y podio (rama `lobby-sala`)
+
+Configuración de la sala, puntos acumulados, varias rondas, tabla con Tab y podio con los personajes. Pruebas: 104 unitarias/integración; build; partida manual de 3 rondas con tres pestañas. `test:e2e` y `test:multiplayer` sin ejecutar.
+

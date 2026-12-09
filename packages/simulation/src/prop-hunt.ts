@@ -1,6 +1,7 @@
 import { fpsConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
-import { huntConfig as config } from '@office/game-config/prop-hunt';
+import { huntConfig as config, defaultHuntSettings } from '@office/game-config/prop-hunt';
+import type { HuntSettings } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { canOccupy } from './collision';
@@ -15,6 +16,8 @@ const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationH
 export class PropHunt {
   readonly state: HuntState;
   private held = new Map<string, { transform: boolean; revert: boolean; freeze: boolean }>();
+  private settings: HuntSettings = { ...defaultHuntSettings };
+  private hunterTurns = new Map<string, number>();
 
   /** Con sala de espera, cada ronda la inicia el anfitrión. */
   constructor(private readonly baseSeed: number, private readonly manual = false) {
@@ -26,7 +29,9 @@ export class PropHunt {
     player.role = this.state.phase === 'hunting' || this.state.phase === 'ended' ? 'hunter' : 'hidden';
     player.disguise = null; player.changes = 0; player.noiseTick = 0; player.found = false;
   }
-  remove(id: string) { this.held.delete(id); }
+  remove(id: string) { this.held.delete(id); this.hunterTurns.delete(id); }
+  /** Al empezar una partida nueva: tiempos elegidos y turnos de cazador en cero. */
+  newMatch(settings: HuntSettings) { this.settings = { ...settings }; this.hunterTurns.clear(); }
 
   /** Vuelve a la espera sin repartir roles. */
   reset(players: readonly ArenaPlayer[]) {
@@ -38,14 +43,17 @@ export class PropHunt {
     const s = this.state;
     s.round++;
     s.seed = (this.baseSeed + Math.imul(s.round, 0x9e3779b1)) >>> 0;
-    s.phase = 'hiding'; s.endsTick = tick + ticks(config.hideSeconds); s.winner = null; s.lastFound = null;
+    s.phase = 'hiding'; s.endsTick = tick + ticks(this.settings.hideSeconds); s.winner = null; s.lastFound = null;
     const random = seededRandom(s.seed ^ 0x5bf03635);
-    const order = [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => ({ p, key: random() })).sort((a, b) => a.key - b.key);
+    // Al azar, pero primero quienes menos veces han empezado cazando.
+    const turns = (p: ArenaPlayer) => this.hunterTurns.get(p.id) ?? 0;
+    const order = [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => ({ p, key: random() })).sort((a, b) => turns(a.p) - turns(b.p) || a.key - b.key);
     const hunters = Math.max(1, Math.ceil(players.length / config.playersPerHunter));
     order.forEach(({ p }, index) => {
       const { eliminations, deaths, shots, reloads } = p.combat;
       p.combat = { ...createCombatState(tick), eliminations, deaths, shots, reloads };
       p.role = index < hunters ? 'hunter' : 'hidden';
+      if (p.role === 'hunter') this.hunterTurns.set(p.id, turns(p) + 1);
       p.disguise = null; p.changes = 0; p.noiseTick = 0; p.found = false;
       p.state = createMovementState(spawns[p.slot % spawns.length]!);
     });
@@ -72,11 +80,17 @@ export class PropHunt {
     if (!hunters.length) return end('hidden');
     if (!hidden.length) return end('hunters');
     if (s.phase === 'hiding') {
-      if (tick >= s.endsTick) { s.phase = 'hunting'; s.endsTick = tick + ticks(config.huntSeconds); }
+      if (tick >= s.endsTick) { s.phase = 'hunting'; s.endsTick = tick + ticks(this.settings.huntSeconds); }
       return false;
     }
-    if (tick >= s.endsTick) return end('hidden');
-    const elapsed = tick - (s.endsTick - ticks(config.huntSeconds));
+    const total = ticks(this.settings.huntSeconds), elapsed = tick - (s.endsTick - total);
+    // Puntos por aguantar, repartidos a lo largo de la cacería.
+    const gained = Math.floor(config.survivalPoints * Math.min(total, elapsed) / total) - Math.floor(config.survivalPoints * Math.max(0, elapsed - 1) / total);
+    if (gained > 0) for (const p of hidden) if (p.connected) p.points = (p.points ?? 0) + gained;
+    if (tick >= s.endsTick) {
+      for (const p of hidden) if (p.connected) p.points = (p.points ?? 0) + config.survivorBonus;
+      return end('hidden');
+    }
     if (elapsed > 0 && elapsed % ticks(config.noiseSeconds) === 0) for (const p of hidden) p.noiseTick = tick;
     return false;
   }
@@ -113,7 +127,8 @@ export class PropHunt {
   }
 
   /** Un escondido hallado se vuelve cazador tras unos segundos. */
-  found(target: ArenaPlayer, tick: number) {
+  found(target: ArenaPlayer, hunter: ArenaPlayer, tick: number) {
+    hunter.points = (hunter.points ?? 0) + config.findPoints;
     target.role = 'hunter'; target.disguise = null; target.found = true;
     target.combat.respawnTick = tick + ticks(config.foundSeconds);
     this.state.lastFound = target.name;

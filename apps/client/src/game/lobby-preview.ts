@@ -6,6 +6,9 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { InstantiatedEntries } from '@babylonjs/core/assetContainer';
@@ -20,8 +23,11 @@ interface Figure { key: string; root: TransformNode; model: InstantiatedEntries;
 /** Columnas mínimas, para que con poca gente los personajes no se vean gigantes. */
 export const lobbyColumns = (count: number) => Math.max(4, count);
 
-/** Los personajes de la sala en fila, uno por columna. */
-export async function createLobbyPreview(host: HTMLElement) {
+/**
+ * Personajes en fila, uno por columna. Con `steps` (alturas) se dibuja un podio;
+ * un hueco vacío se indica con null.
+ */
+export async function createLobbyPreview(host: HTMLElement, steps?: readonly number[]) {
   const { engine, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', 'Personajes en la sala');
   const scene = new Scene(engine);
@@ -37,15 +43,25 @@ export async function createLobbyPreview(host: HTMLElement) {
   const container = await LoadAssetContainerAsync(modelUrl, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
   const figures = new Map<string, Figure>();
   let order: string[] = [];
+  const blocks: Mesh[] = [];
+  if (steps) {
+    const gold = new StandardMaterial('podium', scene);
+    gold.diffuseColor = new Color3(0.83, 0.66, 0.2); gold.specularColor.set(0.1, 0.1, 0.1);
+    for (const height of steps) {
+      const block = CreateBox('podium-step', { width: 1, height, depth: 0.8 }, scene);
+      block.material = gold; block.position.y = height / 2; blocks.push(block);
+    }
+  }
 
   const destroy = (figure: Figure) => { figure.model.dispose(); figure.root.dispose(); for (const m of figure.materials) m.dispose(); };
   const place = () => {
-    const aspect = canvas.width / Math.max(1, canvas.height), columns = lobbyColumns(order.length);
+    const aspect = canvas.width / Math.max(1, canvas.height), columns = steps ? steps.length : lobbyColumns(order.length);
     // Ancho suficiente para las columnas y alto suficiente para un personaje.
-    const width = Math.max(columns * 0.95, 2.6 * aspect), column = width / columns;
+    const width = Math.max(columns * 0.95, (steps ? 3.4 : 2.6) * aspect), column = width / columns;
     camera.orthoLeft = -width / 2; camera.orthoRight = width / 2;
     camera.orthoTop = width / aspect / 2; camera.orthoBottom = -width / aspect / 2;
-    order.forEach((id, i) => figures.get(id)?.root.position.set((i - (order.length - 1) / 2) * column, 0, 0));
+    order.forEach((id, i) => figures.get(id)?.root.position.set((i - (order.length - 1) / 2) * column, steps?.[i] ?? 0, 0));
+    blocks.forEach((block, i) => { block.position.x = (i - (blocks.length - 1) / 2) * column; block.scaling.x = Math.min(1.2, column * 0.8); });
     host.style.setProperty('--lobby-column', `${100 / columns}%`);
   };
   const resize = new ResizeObserver(() => { engine.resize(); place(); });
@@ -53,10 +69,12 @@ export async function createLobbyPreview(host: HTMLElement) {
   engine.runRenderLoop(() => scene.render());
 
   return {
-    show(members: readonly LobbyMember[]) {
-      order = members.map((m) => m.id);
+    show(members: readonly (LobbyMember | null)[]) {
+      order = members.map((m) => m?.id ?? '');
       for (const [id, figure] of figures) if (!order.includes(id)) { destroy(figure); figures.delete(id); }
-      for (const { id, look } of members) {
+      for (const member of members) {
+        if (!member) continue;
+        const { id, look } = member;
         const key = JSON.stringify(look), existing = figures.get(id);
         if (existing?.key === key) continue;
         if (existing) destroy(existing);

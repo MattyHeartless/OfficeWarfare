@@ -13,6 +13,8 @@ import type { HuntHUD } from '../game/hunt-presentation';
 import { HuntOverlay, HuntBlind } from './HuntOverlay';
 import { HuntScoreboard } from './HuntScoreboard';
 import { Lobby } from './Lobby';
+import { Podium } from './Podium';
+import { ScoreTable } from './ScoreTable';
 
 import type { Diagnostics } from '../game/performance-monitor';
 
@@ -109,6 +111,15 @@ export function App() {
 
   const inRoom = network.phase === 'connected';
   const inLobby = inRoom && network.lobby?.phase === 'lobby';
+  const inResults = inRoom && network.lobby?.phase === 'results';
+  const [showScores, setShowScores] = useState(false);
+  useEffect(() => {
+    const key = (down: boolean) => (event: KeyboardEvent) => { if (event.code === 'Tab' && locked) { event.preventDefault(); setShowScores(down); } };
+    const down = key(true), up = key(false);
+    if (!locked) setShowScores(false);
+    document.addEventListener('keydown', down); document.addEventListener('keyup', up);
+    return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up); };
+  }, [locked]);
 
   async function enter() {
 
@@ -163,10 +174,14 @@ export function App() {
 
     {propHunt && hunt && inRoom && locked && <HuntScoreboard hunt={hunt} />}
 
-    {inLobby && <Lobby network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : maps[selectedMap].name}
+    {propHunt && hunt && locked && showScores && <ScoreTable hunt={hunt} />}
+
+    {inResults && <Podium network={network} onAgain={() => session.current?.playAgain()} onLeave={() => { void leave(); }} />}
+
+    {inLobby && <Lobby onSettings={(next) => session.current?.setMatch(next)} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : maps[selectedMap].name}
       onReady={(ready) => session.current?.setReady(ready)} onStart={() => session.current?.startMatch()} onLeave={() => { void leave(); }} />}
 
-    {!locked && !inLobby && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
+    {!locked && !inLobby && !inResults && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
 
       <div className="intro"><div className="map-choice"><label htmlFor="map-choice">Escenario</label><select id="map-choice" value={selectedMap} disabled={network.phase !== 'local'} onChange={(event) => { const url = new URL(location.href); url.searchParams.set('map', event.target.value); location.assign(url); }}>
         <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="office-tower-props">Prop Hunt · esconderse y cazar</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
@@ -232,7 +247,7 @@ export function App() {
 
         <div className="section-heading controls-heading"><span>DOMINA EL RECORRIDO</span></div>
 
-        <dl className="controls"><div><dt><kbd>W A S D</kbd></dt><dd>Moverte</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>Correr</dd></div><div><dt><kbd>ESPACIO</kbd></dt><dd>Saltar</dd></div><div><dt><kbd>CTRL</kbd></dt><dd>Agacharte</dd></div><div><dt><kbd>MOUSE</kbd></dt><dd>Mirar</dd></div><div><dt><kbd>CLICK DER.</kbd></dt><dd>Apuntar</dd></div><div><dt><kbd>CLICK IZQ.</kbd></dt><dd>Disparar</dd></div><div><dt><kbd>R</kbd></dt><dd>Recargar</dd></div>{propHunt && <><div><dt><kbd>F</kbd></dt><dd>Convertirte</dd></div><div><dt><kbd>X</kbd></dt><dd>Volver a ser godín</dd></div><div><dt><kbd>T</kbd></dt><dd>Quedarte quieto</dd></div><div><dt><kbd>Q / R</kbd></dt><dd>Girar disfrazado</dd></div></>}</dl>
+        <dl className="controls"><div><dt><kbd>W A S D</kbd></dt><dd>Moverte</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>Correr</dd></div><div><dt><kbd>ESPACIO</kbd></dt><dd>Saltar</dd></div><div><dt><kbd>CTRL</kbd></dt><dd>Agacharte</dd></div><div><dt><kbd>MOUSE</kbd></dt><dd>Mirar</dd></div><div><dt><kbd>CLICK DER.</kbd></dt><dd>Apuntar</dd></div><div><dt><kbd>CLICK IZQ.</kbd></dt><dd>Disparar</dd></div><div><dt><kbd>R</kbd></dt><dd>Recargar</dd></div>{propHunt && <><div><dt><kbd>F</kbd></dt><dd>Convertirte</dd></div><div><dt><kbd>X</kbd></dt><dd>Volver a ser godín</dd></div><div><dt><kbd>T</kbd></dt><dd>Quedarte quieto</dd></div><div><dt><kbd>Q / R</kbd></dt><dd>Girar disfrazado</dd></div><div><dt><kbd>TAB</kbd></dt><dd>Ver puntos</dd></div></>}</dl>
 
       </div>
 
@@ -256,7 +271,7 @@ export function App() {
 
     </footer>
 
-    {import.meta.env.DEV && ready && !inLobby && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
+    {import.meta.env.DEV && ready && !inLobby && !inResults && <details className="weapon-inspector" onToggle={(event) => session.current?.setWeaponPreviewVisible(event.currentTarget.open)}><summary>Modelo {weaponAssets[initialWeaponAssetId].name}</summary>
 
       <p>Prueba visual de las animaciones importadas.</p><div>
 

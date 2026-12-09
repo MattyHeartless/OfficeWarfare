@@ -59,7 +59,14 @@ Los números son **un punto de partida**: se ajustan jugando.
 ### Infección
 - Al encontrar a un escondido, **se convierte en cazador** (5 s después, como su godín). Nadie se queda mirando.
 - Si se acaba el tiempo, ganan las **presas que sigan escondidas**.
-- Si encuentran a todas, gana la **última presa en caer**. Si solo había una presa, ganan los cazadores.
+- Si encuentran a todas, ganan los **cazadores** y se menciona a la presa que más aguantó.
+
+### Rondas y puntos
+- Quien crea la sala elige tiempo de cacería, tiempo para esconderse y número de rondas.
+- Cada ronda empieza con un cazador al azar entre quienes menos veces lo han sido.
+- Presa: hasta **100** puntos según cuánto aguante, **+50** si sobrevive la ronda.
+- Cazador: **50** por cada presa que encuentre.
+- **Tab** muestra la tabla. Al final hay podio con 1.º, 2.º y 3.er lugar.
 
 ## Qué hay que sincronizar en multijugador
 

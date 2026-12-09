@@ -135,11 +135,11 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .hunt-blind strong { font-size: 64px; }
 
 /* Sala de espera */
-.lobby { position: absolute; inset: 0; z-index: 10; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; padding: 28px 36px; background: #173337; }
+.lobby { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 14px; padding: 28px 36px; background: #173337; }
 .lobby header, .lobby footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
 .lobby h2 { margin: 0; font-size: 30px; }
 .lobby .eyebrow { margin-bottom: 6px; }
-.lobby-stage { display: grid; grid-template-rows: 1fr auto; min-height: 0; border: 1px solid var(--line); background: #31504f; }
+.lobby-stage { flex: 1; display: grid; grid-template-rows: 1fr auto; min-height: 0; border: 1px solid var(--line); background: #31504f; }
 .lobby-view { min-height: 0; position: relative; overflow: hidden; }
 .lobby-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lobby-members { display: flex; justify-content: center; list-style: none; margin: 0; padding: 8px 0 10px; background: #173337cc; }
@@ -158,3 +158,20 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .scoreboard-total { margin: 0; }
 @media (max-width: 900px) { .hunt-banner { left: 18px; transform: none; white-space: normal; max-width: calc(100% - 260px); } }
 .arena.is-hunt .combat-feed { top: 150px; left: 50%; right: auto; bottom: auto; transform: translateX(-50%); white-space: nowrap; }
+.lobby-settings { display: flex; flex-wrap: wrap; gap: 10px 24px; border: 1px solid var(--line); padding: 8px 14px 12px; margin: 0; }
+.lobby-settings legend { font-size: 11px; color: var(--accent); padding: 0 6px; }
+.lobby-settings label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.lobby-settings select { font: inherit; padding: 4px 8px; }
+.podium .lobby-members em { font-style: normal; font-weight: 800; color: var(--accent); }
+.podium-rest { margin: 0; font-size: 12px; color: #aec5c0; white-space: pre-wrap; }
+/* Tabla de puntos (Tab) */
+.score-table { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 8; width: min(520px, 90%); padding: 14px 18px; border-radius: 10px; background: rgb(16 35 38 / 95%); border: 1px solid var(--line); }
+.score-table header { display: flex; justify-content: space-between; align-items: baseline; }
+.score-table h2 { margin: 0 0 8px; font-size: 20px; }
+.score-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.score-table th { text-align: left; font-size: 10px; text-transform: uppercase; color: #aec5c0; padding: 4px 6px; }
+.score-table td { padding: 5px 6px; border-top: 1px solid var(--line); }
+.score-table td.hunter { color: #f0a47c; }
+.score-table td.hidden { color: var(--accent); }
+.score-table th:last-child, .score-table td:last-child { text-align: right; }
+.score-table tr.is-me { font-weight: 700; }

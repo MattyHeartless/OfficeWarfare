@@ -7,7 +7,8 @@ import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
 import type { ArenaPlayer, LobbyState, PlayerInput } from '@office/protocol';
-import { huntConfig } from '@office/game-config/prop-hunt';
+import { huntConfig, defaultHuntSettings } from '@office/game-config/prop-hunt';
+import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { createMovementState } from './movement';
 import { bodyHeight, movePlayer } from './hunt-rules';
 import { PropHunt } from './prop-hunt';
@@ -28,7 +29,7 @@ export class ArenaSimulation {
   readonly lobby: LobbyState | undefined;
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.map = maps[id]; this.environment = new MapRuntime(id);
-    if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [] };
+    if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
     if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby); this.environment.seed = this.hunt.state.seed; }
   }
   setReady(id: string, ready: boolean) {
@@ -36,6 +37,13 @@ export class ArenaSimulation {
     if (!lobby || lobby.phase !== 'lobby' || !this.players.has(id)) return;
     lobby.ready = lobby.ready.filter(other => other !== id);
     if (ready) lobby.ready.push(id);
+  }
+  setSettings(id: string, settings: HuntSettings) {
+    if (this.lobby?.phase === 'lobby' && id === this.lobby.host) this.lobby.settings = { ...settings };
+  }
+  /** Del podio de regreso a la sala de espera. */
+  again(id: string) {
+    if (this.lobby?.phase === 'results' && id === this.lobby.host) { this.lobby.phase = 'lobby'; this.lobby.ready = []; }
   }
   /** Por qué no se puede empezar todavía; null si ya se puede. */
   startBlocker(): 'players' | 'ready' | null {
@@ -47,10 +55,11 @@ export class ArenaSimulation {
   start(id: string): boolean {
     const lobby = this.lobby;
     if (!lobby || lobby.phase !== 'lobby' || id !== lobby.host || this.startBlocker()) return false;
-    lobby.phase = 'playing'; lobby.ready = [];
+    lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1;
+    this.hunt?.newMatch(lobby.settings);
     const players = [...this.players.values()];
     for (const player of players) {
-      player.combat = createCombatState(this.tick);
+      player.combat = createCombatState(this.tick); player.points = 0;
       player.state = createMovementState(this.map.spawns[player.slot % this.map.spawns.length]!);
       player.yaw = this.map.spawnYaw; player.pitch = 0;
     }
@@ -81,8 +90,8 @@ export class ArenaSimulation {
   }
   step(inputs: ReadonlyMap<string, PlayerInput>) {
     this.tick++;
-    // En la sala de espera nadie se mueve ni dispara.
-    if (this.lobby?.phase === 'lobby') {
+    // En la sala de espera y en el podio nadie se mueve ni dispara.
+    if (this.lobby && this.lobby.phase !== 'playing') {
       for (const [id, input] of inputs) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
       return;
     }
@@ -90,7 +99,14 @@ export class ArenaSimulation {
     if (this.hunt) {
       const finished = this.hunt.update(this.tick, [...this.players.values()], this.map.spawns);
       this.environment.seed = this.hunt.state.seed;
-      if (finished && this.lobby) { this.lobby.phase = 'lobby'; this.lobby.ready = []; this.hunt.reset([...this.players.values()]); return; }
+      if (finished && this.lobby) {
+        const players = [...this.players.values()];
+        if (this.lobby.round < this.lobby.settings.rounds && players.filter(p => p.connected).length >= huntConfig.minPlayers) {
+          this.lobby.round++;
+          this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed;
+        } else { this.lobby.phase = 'results'; this.hunt.reset(players); }
+        return;
+      }
     }
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       const input = inputs.get(player.id);

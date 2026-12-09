@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { networkConfig } from '@office/game-config';
-import { huntConfig } from '@office/game-config/prop-hunt';
+import { huntConfig, huntSettingChoices } from '@office/game-config/prop-hunt';
+import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
 
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
-  onReady(ready: boolean): void; onStart(): void; onLeave(): void;
+  onReady(ready: boolean): void; onStart(): void; onLeave(): void; onSettings(settings: HuntSettings): void;
 }
+const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
+  { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
+  { key: 'hideSeconds', label: 'Tiempo para esconderse', text: (s) => `${s} s` },
+  { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
+];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -47,6 +53,13 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave }: P
   return <section className="lobby" aria-label="Sala de espera">
     <header><div><p className="eyebrow">SALA DE ESPERA</p><h2>{title}</h2></div>
       <p>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</p></header>
+    {propHunt && <fieldset className="lobby-settings" disabled={!isHost}>
+      <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
+      {fields.map(({ key, label, text }) => <label key={key}>{label}
+        <select value={lobby.settings[key]} onChange={(event) => onSettings({ ...lobby.settings, [key]: Number(event.target.value) })}>
+          {huntSettingChoices[key].map((value) => <option key={value} value={value}>{text(value)}</option>)}
+        </select></label>)}
+    </fieldset>}
     <div className="lobby-stage">
       <div ref={host} className="lobby-view" />
       {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}

@@ -3,6 +3,7 @@ import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
 import { isTower } from '@office/game-config/maps';
+import type { HuntSettings } from '@office/game-config/prop-hunt';
 import type { MovementState, MovementInput } from '@office/simulation';
 import { defaultViewSettings, fpsConfig } from '@office/game-config';
 import type { ViewSettings } from '@office/game-config';
@@ -70,7 +71,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       }
       if (status.lobby?.phase !== lastLobby) {
         // Al volver a la sala de espera se suelta el mouse; al empezar se mira hacia donde indica el servidor.
-        if (status.lobby?.phase === 'lobby' && input.locked) document.exitPointerLock();
+        if (status.lobby && status.lobby.phase !== 'playing' && input.locked) document.exitPointerLock();
         if (status.lobby?.phase === 'playing') { input.clear(); input.yaw = network.localPlayer?.yaw ?? input.yaw; input.pitch = 0; current = network.predictor.state; previous = current; combatView.reset(); huntView.reset(); }
         lastLobby = status.lobby?.phase;
       }
@@ -113,7 +114,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const disguised = own.disguise && own.combat.alive;
       camera.update(previous, current, alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
-      if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids);
+      if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
+        network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);
       // La vista de fondo del menú no necesita 60 dibujos/s. La red y el paso fijo siguen activos.
       if (!input.locked && now - lastRender < 1000 / fpsConfig.menuRenderHz) return;
       const renderElapsedMs = now - lastRender; lastRender = now;
@@ -140,7 +142,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     return { backend, lock: () => { world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
-      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), leave: async () => { await network.leave(); reset(); },
+      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },
       reset: () => { if (!network.active) reset(); },
       dispose: () => {
         engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); network.dispose(); avatars.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();
