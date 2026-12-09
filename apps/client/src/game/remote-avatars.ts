@@ -20,6 +20,7 @@ import modelUrl from '../../../../assets/optimized/characters/office-worker/offi
 
 interface Avatar {
   root: TransformNode;
+  label: ReturnType<typeof MeshBuilder.CreatePlane>;
   model: InstantiatedEntries;
   labelMaterial: StandardMaterial;
   texture: DynamicTexture;
@@ -180,7 +181,7 @@ export class RemoteAvatars {
     const labelMaterial = new StandardMaterial('player-label', this.scene);
     labelMaterial.diffuseTexture = texture; labelMaterial.emissiveColor = Color3.White();
     labelMaterial.backFaceCulling = false; label.material = labelMaterial;
-    return { root, model, labelMaterial, texture, materials: [...materials], text: '',
+    return { root, label, model, labelMaterial, texture, materials: [...materials], text: '',
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       weapon, hammer, weaponClip: null,
       weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })),
@@ -197,7 +198,11 @@ export class RemoteAvatars {
       if (player.id === ownId) continue;
       let avatar = this.avatars.get(player.id);
       if (!avatar) { avatar = this.create(player); this.avatars.set(player.id, avatar); }
-      avatar.root.setEnabled(player.combat.alive);
+      avatar.root.setEnabled(player.combat.alive && !player.disguise);
+      // Un escondido no lleva nombre ni arma: delatarían dónde está.
+      const hiding = player.role === 'hidden';
+      avatar.label.setEnabled(!hiding);
+      for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding);
       const p = player.state.position;
       avatar.root.position.set(p.x, p.y, p.z);
       avatar.root.rotation.y = player.yaw;
@@ -217,7 +222,7 @@ export class RemoteAvatars {
       avatar.yaw = player.yaw;
       avatar.pitch = player.pitch;
       // La pistola se sostiene al frente también al caminar y recargar.
-      avatar.upper.update('Apuntar_Pistola', 1, elapsed);
+      avatar.upper.update(hiding ? name : 'Apuntar_Pistola', hiding ? speedRatio : 1, elapsed);
       let weaponAction: string | null = null;
       if (player.combat.reloads > avatar.reloads) weaponAction = player.combat.ammo === 0 ? 'ReloadEmpty' : 'Reload';
       if (player.combat.shots > avatar.shots) {

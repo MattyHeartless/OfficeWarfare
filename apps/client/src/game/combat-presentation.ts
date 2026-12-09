@@ -10,7 +10,7 @@ import type { WeaponModel } from './weapon-model';
 export interface CombatHUD { health: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
-  private seen = new Map<string, { shots: number; reloads: number; deaths: number }>();
+  private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
   private hitUntil = 0;
   private feedUntil = 0;
   private feed = '';
@@ -38,8 +38,12 @@ export class CombatPresentation {
         this.audio.fire(c.lastShot.origin, { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset }, listenerYaw, player.id === own.id);
       }
       if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? weaponAssets[initialWeaponAssetId].animations.reloadEmpty : weaponAssets[initialWeaponAssetId].animations.reload); this.audio.reload(); }
-      if (before && c.deaths > before.deaths) { this.feed = `${player.name} fuera de juego`; this.feedUntil = now + 3500; }
-      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths });
+      if (before && c.deaths > before.deaths) {
+        this.feed = !player.role ? `${player.name} fuera de juego`
+          : before.role === 'hidden' ? `¡Encontraron a ${player.name}! Ahora también caza` : `${player.name} disparó de más`;
+        this.feedUntil = now + 3500;
+      }
+      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role });
     }
     for (const id of this.seen.keys()) if (!players.some((p) => p.id === id)) this.seen.delete(id);
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);

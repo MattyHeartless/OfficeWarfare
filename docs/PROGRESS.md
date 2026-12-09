@@ -290,3 +290,10 @@ La base está preparada para iniciar FPS Core. La aceptación completa de la com
 
 ### 10. Roadmap actualizado
 F0: implementación base terminada, pendiente E2E por entorno. F1–F10: no iniciadas. Próxima unidad autorizable: Fase 1 completa según ROADMAP, sin adelantar red o combate.
+
+## Prop Hunt (rama `prophuntbranch`, 2026-12-08)
+
+Objetivo: segundo modo de juego, pedido por el usuario. Alcance, decisiones y límites en [ADR-012](adr/012-prop-hunt.md). No cambia el estado de las fases numeradas.
+
+Pruebas: tipos estrictos; 97 pruebas unitarias/integración (6 nuevas en `tests/unit/prop-hunt.test.ts`); build de cliente y servidor; ronda manual con dos pestañas (esconderse, transformarse, encontrar, infección y victoria). `pnpm test:e2e` y las pruebas multijugador de navegador **no se ejecutaron**: este equipo no tiene instalado el navegador de Playwright. Falta jugarlo con personas en equipos distintos.
+

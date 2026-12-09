@@ -88,6 +88,7 @@ export class NetworkManager {
           if (!own) return;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
+          this.predictor.rule = { player: own, phase: data.hunt?.phase };
           const solids = this.solids();
           if (this.needsReset) {
             this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
@@ -131,7 +132,8 @@ export class NetworkManager {
   get active() { return this.phase !== 'local'; }
   get players() { return this.snapshot?.players ?? []; }
   get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
-  step(intent: MovementInput & { fire?: boolean; reload?: boolean; interact?: boolean; liftFloor?: number | null }): MovementState {
+  get hunt() { return this.snapshot?.hunt; }
+  step(intent: MovementInput & { fire?: boolean; reload?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
     if (!this.connected || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
@@ -142,7 +144,7 @@ export class NetworkManager {
   get mapState() { return this.snapshot?.mapState ?? createMapState(this.mapId); }
   presentationTick(now: number) { return (this.snapshot?.tick ?? 0) + Math.max(0, Math.min(2, (now-this.lastReceived)*networkConfig.simulationHz/1000)); }
   orientationPitch = 0;
-  solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider)]; }
+  solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0, this.snapshot?.hunt?.seed), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider)]; }
   update(now: number) {
     if (this.connected && now - this.lastReceived > roomConfig.snapshotTimeoutMs) {
       this.phase = 'reconnecting'; this.needsReset = true; this.publish(); this.room?.connection.close(1000, 'Sin actualizaciones.');

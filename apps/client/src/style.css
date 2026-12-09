@@ -125,3 +125,11 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 
 .map-choice { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1.2rem; font-size: .8rem; }
 .map-choice select { font: inherit; color: #f3f3d9; background: #173337; border: 1px solid #6a8581; padding: .7rem; width: 100%; max-width: 27rem; }
+
+/* Prop Hunt */
+.hunt-banner { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); z-index: 3; display: grid; justify-items: center; gap: 2px; padding: 8px 18px; border-radius: 8px; background: rgb(16 35 38 / 85%); color: #f3f3d9; pointer-events: none; white-space: nowrap; text-align: center; }
+.hunt-banner strong { font-size: 17px; }
+.hunt-banner small { opacity: .8; }
+.hunt-hint { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); z-index: 3; padding: 5px 12px; border-radius: 16px; background: rgb(0 0 0 / 70%); color: #fff; pointer-events: none; white-space: nowrap; }
+.hunt-blind { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: #0b1618; color: #f3f3d9; font-size: 22px; text-align: center; }
+.hunt-blind strong { font-size: 64px; }

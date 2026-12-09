@@ -19,9 +19,12 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { towerData, mapInteractionConfig } from '@office/game-config/maps';
 import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
-import modelUrl from '../../../../assets/optimized/environments/office-tower/office-tower.glb?url';
+import furnishedUrl from '../../../../assets/optimized/environments/office-tower/office-tower.glb?url';
+import emptyUrl from '../../../../assets/optimized/environments/prop-hunt/office-tower-props.glb?url';
 const soundFiles = import.meta.glob('../../../../assets/optimized/environments/office-tower/sonidos/*.wav', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
-export async function createBuildingScene(engine: AbstractEngine) {
+export async function createBuildingScene(engine: AbstractEngine, propHunt = false) {
+  // Prop Hunt usa el mismo edificio sin muebles sueltos: los objetos se reparten en cada ronda.
+  const modelUrl = propHunt ? emptyUrl : furnishedUrl;
   registerBuiltInLoaders();
   const scene = new Scene(engine); scene.clearColor = new Color4(0.12, 0.16, 0.2, 1);
   scene.imageProcessingConfiguration.toneMappingEnabled = true;

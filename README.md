@@ -14,6 +14,10 @@ FPS competitivo de oficinas ficticias, estilizado y sin violencia gráfica. **Fa
 
 Para probar en otros equipos de la misma red: **`pnpm dev:lan`** e ingresar a la URL por IP que imprime. En esta sesión: http://10.10.30.28:5173/. Ver [pruebas LAN](docs/DEPLOYMENT.md).
 
+## Prop Hunt
+
+En el menú, **Escenario → Prop Hunt**. A solas sirve para probar disfraces; con dos o más personas en **Recorrer en grupo** empiezan las rondas. **F** convertirte en lo que miras, **X** volver a ser godín, **T** quedarte quieto, **Q/R** girar. Detalle y límites en [ADR-012](docs/adr/012-prop-hunt.md). El protocolo actual es el 5.
+
 ## Inicio
 
 Requisitos: Node.js 24 (mínimo 24.13.0), pnpm 10.18.2. Usar una revisión de seguridad vigente de Node 24 para despliegue; esta máquina tiene 24.13.0.

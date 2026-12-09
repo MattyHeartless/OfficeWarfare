@@ -1,6 +1,6 @@
 import { fpsConfig } from '@office/game-config';
 import type { MovementInput } from '@office/simulation';
-const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
+const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'KeyF', 'KeyX', 'KeyT', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
 export class InputManager {
   private keys = new Set<string>();
   private aiming = false;
@@ -10,6 +10,9 @@ export class InputManager {
   private jumpQueued = false;
   private interactQueued = false;
   private liftQueued: number | null = null;
+  private transformQueued = false;
+  private revertQueued = false;
+  private freezeQueued = false;
   yaw = 0;
   pitch = 0;
   sensitivity = 1;
@@ -35,6 +38,9 @@ export class InputManager {
     if (this.locked && handled.has(event.code)) {
       event.preventDefault();
       if (event.code === 'KeyE' && !event.repeat) this.interactQueued = true;
+      if (event.code === 'KeyF' && !event.repeat) this.transformQueued = true;
+      if (event.code === 'KeyX' && !event.repeat) this.revertQueued = true;
+      if (event.code === 'KeyT' && !event.repeat) this.freezeQueued = true;
       if (/^Digit[1-6]$/.test(event.code) && !event.repeat) this.liftQueued = Number(event.code.slice(-1))-1;
       if (event.code === 'KeyR' && !event.repeat) this.reloadQueued = true;
       if (event.code === 'Space' && !this.keys.has(event.code)) this.jumpQueued = true;
@@ -54,11 +60,11 @@ export class InputManager {
   private lockChange = () => { if (!this.locked) this.clear(); this.onLock(this.locked); };
   private blur = () => { this.clear(); if (this.locked) document.exitPointerLock(); };
   private visibility = () => { if (document.hidden) this.blur(); };
-  clear() { this.keys.clear(); this.aiming = false; this.jumpQueued = false; this.firing = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; }
-  consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; return input; }
-  read(): MovementInput & { fire: boolean; reload: boolean; interact: boolean; liftFloor: number | null } {
+  clear() { this.keys.clear(); this.aiming = false; this.jumpQueued = false; this.firing = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; }
+  consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; return input; }
+  read(): MovementInput & { fire: boolean; reload: boolean; interact: boolean; liftFloor: number | null; transform: boolean; revert: boolean; freeze: boolean; turn: number } {
     const pressed = (code: string) => this.locked && this.keys.has(code);
-    return { interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('ControlLeft') || pressed('ControlRight'), aim: this.locked && this.aiming };
+    return { transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('KeyQ')) - Number(pressed('KeyR')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('ControlLeft') || pressed('ControlRight'), aim: this.locked && this.aiming };
   }
   dispose() {
     if (this.locked) document.exitPointerLock();

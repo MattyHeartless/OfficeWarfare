@@ -186,3 +186,12 @@ Consulta HTTP local al cliente: 200, HTML con contenedor React. Se comprobó la 
 - F10: carga por sala y múltiples salas, memoria tras partidas, proxy WSS, límites, herramientas de administración ausentes en producción y recuperación de servicio.
 
 No sustituir personas/navegadores reales con bots. Las pruebas de navegador incluirán contextos independientes y, cuando se valide compatibilidad, Chrome/Edge/Firefox; no presumir soporte WebGPU en todos. Registrar versión, GPU, entorno, configuración y commit por informe.
+
+## Prop Hunt
+
+`pnpm test` incluye reparto repetible, paso libre a puertas y apariciones en 25 semillas, transformación, castigo por disparar a un objeto real, infección, victoria por tiempo y sonido delator.
+
+Prueba manual: `pnpm dev`, abrir dos ventanas en `/?map=office-tower-props`, elegir **Recorrer en grupo** en ambas. La ronda empieza 10 s después de que entra la segunda persona.
+
+Entorno de la comprobación del 2026-12-08: macOS, Node 26.13.1 (el proyecto pide 24), navegador integrado de Claude con captura de mouse simulada. Sin ejecutar: `test:e2e`, `test:production`, `test:multiplayer`.
+

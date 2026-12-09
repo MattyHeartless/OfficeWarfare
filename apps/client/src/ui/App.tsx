@@ -1,4 +1,4 @@
-import { maps, towerData } from '@office/game-config/maps';
+import { maps, mapIds, isTower, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
 
@@ -9,6 +9,8 @@ import type { ViewSettings } from '@office/game-config';
 import type { CombatHUD } from '../game/combat-presentation';
 
 import type { GameSession } from '../game/game-session';
+import type { HuntHUD } from '../game/hunt-presentation';
+import { HuntOverlay, HuntBlind } from './HuntOverlay';
 
 import type { Diagnostics } from '../game/performance-monitor';
 
@@ -22,7 +24,9 @@ import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-a
 
 const connectionLabels = { local: 'Práctica local', connecting: 'Conectando…', connected: 'En sala', reconnecting: 'Reconectando…', disconnected: 'Sin conexión' } as const;
 
-const selectedMap: MapId = new URLSearchParams(location.search).get('map') === 'corporate-floor-practice' ? 'corporate-floor-practice' : 'office-tower';
+const requestedMap = new URLSearchParams(location.search).get('map');
+const selectedMap: MapId = mapIds.find((id) => id === requestedMap) ?? 'office-tower';
+const inTower = isTower(selectedMap), propHunt = selectedMap === 'office-tower-props';
 export function App() {
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -31,6 +35,7 @@ export function App() {
 
   const [area, setArea] = useState(0);
   const [combat, setCombat] = useState<CombatHUD | null>(null);
+  const [hunt, setHunt] = useState<HuntHUD | null>(null);
 
   const [ready, setReady] = useState(false);
 
@@ -66,6 +71,7 @@ export function App() {
 
       onArea: (value) => { if (!disposed) setArea(value); },
       onCombat: (value) => { if (!disposed) setCombat(value); },
+      onHunt: (value) => { if (!disposed) setHunt(value); },
 
       onLock: (value) => { if (!disposed) { setLocked(value); if (value) { setStarted(true); setError(''); } } },
 
@@ -116,12 +122,13 @@ export function App() {
   return <main className={`arena ${locked ? 'is-playing' : ''}`}>
 
     <div ref={canvasRef} className="game-view" />
+    {propHunt && hunt && <HuntBlind hunt={hunt} />}
 
     <header className="top-bar" aria-label="Estado de la práctica">
 
       <a className="wordmark" href="/" aria-label="Office Warfare, volver al inicio">OW<span>OFFICE<br />WARFARE</span></a>
 
-      <div className="map-tag"><i />{maps[selectedMap].name}<span>{selectedMap === 'office-tower' ? towerData.pisos[area]?.nombre : 'ARENA DE PRÁCTICA'}</span></div>
+      <div className="map-tag"><i />{maps[selectedMap].name}<span>{inTower ? towerData.pisos[area]?.nombre : 'ARENA DE PRÁCTICA'}</span></div>
 
       <div className="build-tag">{connectionLabels[network.phase]} <span>{mode === 'group' ? 'FASE 03 / COMBATE' : 'FASE 03 / PRÁCTICA'}</span></div>
 
@@ -129,37 +136,39 @@ export function App() {
 
     {locked && <>
 
+      {propHunt && hunt && <HuntOverlay hunt={hunt} />}
+
       {combat && <>
 
-        <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong></span><span>OW-2000 <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
+        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong></span><span>OW-2000 <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
 
-          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? 'Pulsa R para recargar' : combat.protected ? 'Protección de aparición' : 'Click: disparar · R: recargar'}</small></div>
+          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? 'Pulsa R para recargar' : combat.protected ? 'Protección de aparición' : 'Click: disparar · R: recargar'}</small></div>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
-        {!combat.alive && <div className="respawn-message" role="status">Vuelves en {combat.respawnSeconds} s</div>}
+        {!combat.alive && <div className="respawn-message" role="status">{propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
 
         {combat.feed && <div className="combat-feed">{combat.feed}</div>}
 
       </>}
 
-      <div className="crosshair" aria-hidden="true"><i /><b /></div>
+      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <div className="crosshair" aria-hidden="true"><i /><b /></div>}
 
-      <div className="play-help"><kbd>ESC</kbd> Pausar y ajustar <span>·</span> <kbd>CTRL</kbd> Agacharte <span>·</span> <kbd>ESPACIO</kbd> Saltar{selectedMap === 'office-tower' && <><span>·</span><kbd>E</kbd> Usar puertas y botones</>}</div>
+      <div className="play-help"><kbd>ESC</kbd> Pausar y ajustar <span>·</span> <kbd>CTRL</kbd> Agacharte <span>·</span> <kbd>ESPACIO</kbd> Saltar{inTower && <><span>·</span><kbd>E</kbd> Usar puertas y botones</>}</div>
 
     </>}
 
     {!locked && <div className="menu-backdrop"><section className="menu" aria-label="Menú de práctica">
 
       <div className="intro"><div className="map-choice"><label htmlFor="map-choice">Escenario</label><select id="map-choice" value={selectedMap} disabled={network.phase !== 'local'} onChange={(event) => { const url = new URL(location.href); url.searchParams.set('map', event.target.value); location.assign(url); }}>
-        <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
+        <option value="office-tower">Edificio Office Warfare · 6 pisos</option><option value="office-tower-props">Prop Hunt · esconderse y cazar</option><option value="corporate-floor-practice">Corporate Floor · práctica</option>
       </select></div><p className="eyebrow">TU OFICINA. OTRO RITMO.</p>
 
         <h1>Office<br /><em>Warfare.</em></h1>
 
-        <p className="intro-text">{started ? 'Tu recorrido está en pausa.' : 'Conoce el lugar antes de competir.'} {selectedMap === 'office-tower' ? 'Explora seis pisos. Usa E junto a las puertas y botones; dentro del ascensor, elige piso con 1–6.' : 'Recorre los pasillos, salta las plataformas y encuentra el paso bajo.'}</p>
+        <p className="intro-text">{started ? 'Tu recorrido está en pausa.' : 'Conoce el lugar antes de competir.'} {propHunt ? 'Escóndete como un objeto de la oficina o caza a quien lo haga. Los objetos cambian de lugar en cada ronda.' : inTower ? 'Explora seis pisos. Usa E junto a las puertas y botones; dentro del ascensor, elige piso con 1–6.' : 'Recorre los pasillos, salta las plataformas y encuentra el paso bajo.'}</p>
 
-        <div className="mode-line"><span>{mode === 'group' ? '02' : '01'}</span><div><strong>{mode === 'group' ? 'Recorrido compartido' : 'Turno de práctica'}</strong><small>{mode === 'group' ? `Hasta ${networkConfig.maxPlayers} personas · combate libre` : 'Práctica de arma · sin objetivos'}</small></div></div>
+        <div className="mode-line"><span>{mode === 'group' ? '02' : '01'}</span><div><strong>{propHunt ? (mode === 'group' ? 'Prop Hunt' : 'Prueba de disfraces') : mode === 'group' ? 'Recorrido compartido' : 'Turno de práctica'}</strong><small>{propHunt ? (mode === 'group' ? `De 2 a ${networkConfig.maxPlayers} personas · al encontrado le toca cazar` : 'A solas, para probar. La partida necesita 2 personas') : mode === 'group' ? `Hasta ${networkConfig.maxPlayers} personas · combate libre` : 'Práctica de arma · sin objetivos'}</small></div></div>
 
         <div className="mode-choice" aria-label="Tipo de recorrido">
 
@@ -215,7 +224,7 @@ export function App() {
 
         <div className="section-heading controls-heading"><span>DOMINA EL RECORRIDO</span></div>
 
-        <dl className="controls"><div><dt><kbd>W A S D</kbd></dt><dd>Moverte</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>Correr</dd></div><div><dt><kbd>ESPACIO</kbd></dt><dd>Saltar</dd></div><div><dt><kbd>CTRL</kbd></dt><dd>Agacharte</dd></div><div><dt><kbd>MOUSE</kbd></dt><dd>Mirar</dd></div><div><dt><kbd>CLICK DER.</kbd></dt><dd>Apuntar</dd></div><div><dt><kbd>CLICK IZQ.</kbd></dt><dd>Disparar</dd></div><div><dt><kbd>R</kbd></dt><dd>Recargar</dd></div></dl>
+        <dl className="controls"><div><dt><kbd>W A S D</kbd></dt><dd>Moverte</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>Correr</dd></div><div><dt><kbd>ESPACIO</kbd></dt><dd>Saltar</dd></div><div><dt><kbd>CTRL</kbd></dt><dd>Agacharte</dd></div><div><dt><kbd>MOUSE</kbd></dt><dd>Mirar</dd></div><div><dt><kbd>CLICK DER.</kbd></dt><dd>Apuntar</dd></div><div><dt><kbd>CLICK IZQ.</kbd></dt><dd>Disparar</dd></div><div><dt><kbd>R</kbd></dt><dd>Recargar</dd></div>{propHunt && <><div><dt><kbd>F</kbd></dt><dd>Convertirte</dd></div><div><dt><kbd>X</kbd></dt><dd>Volver a ser godín</dd></div><div><dt><kbd>T</kbd></dt><dd>Quedarte quieto</dd></div><div><dt><kbd>Q / R</kbd></dt><dd>Girar disfrazado</dd></div></>}</dl>
 
       </div>
 
@@ -223,7 +232,7 @@ export function App() {
 
     <footer className="bottom-bar">
 
-      <div className="floor-label"><span>{selectedMap === 'office-tower' ? String(area+1).padStart(2,'0') : '01'} /</span> {selectedMap === 'office-tower' ? towerData.pisos[area]?.nombre.toUpperCase() : 'PISO CORPORATIVO'}</div>
+      <div className="floor-label"><span>{inTower ? String(area+1).padStart(2,'0') : '01'} /</span> {inTower ? towerData.pisos[area]?.nombre.toUpperCase() : 'PISO CORPORATIVO'}</div>
 
       <div className="performance" aria-label="Rendimiento" aria-live="off">
 
