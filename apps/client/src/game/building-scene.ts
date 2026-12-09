@@ -71,6 +71,11 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
       const audio = audioPool[audioCursor++%audioPool.length]!; audio.pause(); audio.src=url; audio.volume=Math.min(0.6,1/(1+distance*0.4));
       void audio.play().catch((error: unknown)=>console.warn('No se pudo reproducir el sonido del mapa.', error instanceof Error ? error.name : typeof error));
     }
+    // Zumbido del motor: en bucle mientras el ascensor se mueve, entra cuando termina el arranque.
+    const motor = new Audio(); motor.loop = true;
+    const motorUrl = Object.entries(soundFiles).find(([path])=>path.endsWith('/ascensor_motor.wav'))?.[1]; if (motorUrl) motor.src = motorUrl;
+    let motorTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopMotor = () => { clearTimeout(motorTimer); motor.pause(); motor.currentTime = 0; };
     let activeFloors: number[] = [];
     return { scene, shadows, enableAudio: () => { audioEnabled=true; },
       setShadows: (enabled: boolean) => { scene.shadowsEnabled=enabled; }, setDynamicShadows: (_enabled: boolean) => {},
@@ -89,14 +94,19 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
         cabin.position.y=state.lift.y;
         for(const suffix of ['A','B']) node(`Cabina_Puerta_${suffix}`).position.z=node(`Ascensor_P${state.lift.floor+1}_${suffix}`).position.z;
         const moving=state.lift.target!==null;
-        if(liftMoving&&!moving) sound('ascensor_llega',Math.hypot(position.x-12,y-state.lift.y,position.z));
-        if(!liftMoving&&moving) sound('ascensor_viaje',Math.hypot(position.x-12,y-state.lift.y,position.z));
+        const liftDistance=Math.hypot(position.x-12,y-state.lift.y,position.z);
+        if(liftMoving&&!moving) { stopMotor(); sound('ascensor_llega',liftDistance); }
+        if(!liftMoving&&moving) {
+          sound('ascensor_viaje',liftDistance);
+          if(audioEnabled&&motorUrl) { clearTimeout(motorTimer); motorTimer=setTimeout(()=>{ void motor.play().catch(()=>undefined); },1200); }
+        }
+        motor.volume=audioEnabled&&liftDistance<=18?Math.min(0.35,0.5/(1+liftDistance*0.4)):0;
         const label=`${moving?(state.lift.target!>previousFloor?'↑ ':'↓ '):''}${Math.round(state.lift.y/3.6)+1}`;
         if(label!==text) { texture.drawText(label,null,88,'bold 70px monospace','#ff8855','#10151b',true); text=label; }
         liftMoving=moving; previousFloor=state.lift.floor;
       },
       snapshot: () => ({ id:'office-tower', meshes:container.meshes.filter(m=>m.getTotalVertices()>0).length, triangles:container.meshes.reduce((n,m)=>n+m.getTotalIndices()/3,0), texturesReady:container.textures.every(t=>t.isReady()), activeFloors, animations:container.animationGroups.length }),
-      dispose: () => { for(const audio of audioPool){audio.pause();audio.removeAttribute('src');audio.load();} }
+      dispose: () => { stopMotor(); motor.removeAttribute('src'); motor.load(); for(const audio of audioPool){audio.pause();audio.removeAttribute('src');audio.load();} }
     };
   } catch(error) {scene.dispose();throw error;}
 }
