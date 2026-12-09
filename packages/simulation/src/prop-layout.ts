@@ -1,0 +1,147 @@
+import { towerData, sourceBox, mapInteractionConfig } from '@office/game-config/maps';
+import { propData, propHuntColliders } from '@office/game-config/prop-hunt-data';
+import type { PropType } from '@office/game-config/prop-hunt-data';
+import { movementConfig } from '@office/game-config';
+import type { BoxCollider } from '@office/game-config';
+import type { Vec3 } from '@office/shared';
+
+/** Objeto puesto en el edificio, en coordenadas del juego. */
+export interface PlacedProp { readonly prop: string; readonly floor: number; readonly position: Vec3; readonly yaw: number; readonly box: BoxCollider }
+
+export const propTypes: ReadonlyMap<string, PropType> = new Map(propData.props.map(p => [p.id, p]));
+const typeOf = (id: string) => { const type = propTypes.get(id); if (!type) throw new Error(`Objeto desconocido: ${id}`); return type; };
+
+/** Generador repetible (mulberry32): la misma semilla produce lo mismo en todos los equipos. */
+export function seededRandom(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Caja visible de un objeto cuyos pies están en `position`. */
+export function propBox(id: string, position: Vec3, yaw: number, name = id): BoxCollider {
+  const { tam, base } = typeOf(id);
+  const [w, h, d] = tam as [number, number, number];
+  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
+  const x = (w * c + d * s) / 2, z = (w * s + d * c) / 2;
+  return { id: name, min: { x: position.x - x, y: position.y + base, z: position.z - z }, max: { x: position.x + x, y: position.y + base + h, z: position.z + z } };
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Cuerpo con el que se mueve y la vida de un jugador disfrazado. */
+export function propBody(id: string) {
+  const { tam, lugar } = typeOf(id);
+  const [w, h, d] = tam as [number, number, number];
+  return {
+    radius: clamp(Math.min(w, d) / 2, 0.18, 0.42),
+    height: clamp(lugar === 'colgado' ? 0.7 : h, 0.3, 1.9),
+    health: Math.round(clamp(40 + w * h * d * 160, 40, 160))
+  };
+}
+
+// ---------------------------------------------------------------- reparto
+// Se calcula en las coordenadas originales del modelo y se convierte al final.
+type Rect = [number, number, number, number]; // x0, z0, x1, z1
+const MIDDLE_GAP = 0.8; // más ancho que un jugador (0.7)
+const ZONES: Rect[] = [[-14.84, -9.84, 9.88, 9.84], [10.12, 2.12, 14.84, 9.84]];
+const WITH_CHAIR = new Set(['escritorio', 'escritorio_mampara']);
+const CHAIRS = ['silla_verde', 'silla_verde', 'silla_azul', 'silla_roja', 'silla_negra', 'silla_roja'];
+const overlap = (a: Rect, b: Rect, gap: number) => a[0] - gap < b[2] && a[2] + gap > b[0] && a[1] - gap < b[3] && a[3] + gap > b[1];
+
+function sourceExtent(id: string, x: number, y: number, z: number, turn: number): number[] {
+  const box = propBox(id, { x, y, z }, turn);
+  return [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z];
+}
+
+function layoutFloor(floor: number, random: () => number, out: PlacedProp[]) {
+  const y = floor * mapInteractionConfig.floorHeight;
+  const rect = (b: readonly number[]): Rect => [b[0]!, b[2]!, b[3]!, b[5]!];
+  const fixed = propHuntColliders.filter(c => c[4]! > y + 0.05 && c[1]! < y + 1.9).map(rect);
+  const keepOut: [number, number, number][] = [
+    ...towerData.puertas.filter(p => p.piso === floor).map(p => [p.centro[0]!, p.centro[2]!, 1.7] as [number, number, number]),
+    ...towerData.apariciones.filter(p => p.piso === floor).map(p => [p.pos[0]!, p.pos[2]!, 0.9] as [number, number, number]),
+    ...towerData.objetos.filter(p => p.piso === floor).map(p => [p.pos[0]!, p.pos[2]!, 0.8] as [number, number, number]),
+    [10, 0, 2.3] // frente al ascensor
+  ];
+  const placed: { r: Rect; gap: number }[] = [], hanging: Rect[] = [];
+  const fits = (a: Rect, gap: number, fixedGap: number) =>
+    !fixed.some(b => overlap(a, b, fixedGap)) &&
+    !placed.some(b => overlap(a, b.r, Math.min(gap, b.gap))) &&
+    !keepOut.some(([x, z, radius]) => overlap(a, [x, z, x, z], radius));
+
+  const weights = Object.entries(propData.pisos[floor]!);
+  const total = weights.reduce((sum, [, w]) => sum + w, 0);
+  const draw = () => {
+    let v = random() * total;
+    for (const [id, w] of weights) if ((v -= w) <= 0) return id;
+    return weights[0]![0];
+  };
+  const add = (id: string, x: number, z: number, turn: number) => {
+    const source = sourceExtent(id, x, y, z, turn);
+    const index = out.length;
+    // Lo colgado no debe estorbar la cabeza de quien pasa por debajo.
+    if (typeOf(id).lugar === 'colgado') source[1] = Math.max(source[1]!, y + movementConfig.standingHeight + 0.02);
+    out.push({ prop: id, floor, position: { x, y, z: -z }, yaw: -turn, box: sourceBox(source, `prop-${index}`) });
+  };
+
+  const goal = propData.porPiso - 6 + Math.floor(random() * 13);
+  for (let attempt = 0, count = 0; count < goal && attempt < goal * 2; attempt++) {
+    const id = draw(), type = typeOf(id);
+    const [w, , d] = type.tam as [number, number, number];
+    for (let tryIndex = 0; tryIndex < 40; tryIndex++) {
+      const zone = ZONES[random() < 0.88 ? 0 : 1]!;
+      let x: number, z: number, turn: number;
+      if (type.lugar === 'pared') {
+        const side = Math.floor(random() * 4); // de espaldas a un muro
+        turn = [0, Math.PI, Math.PI / 2, -Math.PI / 2][side]!;
+        const length = side < 2 ? zone[2] - zone[0] : zone[3] - zone[1];
+        const u = w / 2 + random() * Math.max(0, length - w);
+        if (side === 0) { x = zone[0] + u; z = zone[1] + d / 2; }
+        else if (side === 1) { x = zone[0] + u; z = zone[3] - d / 2; }
+        else if (side === 2) { x = zone[0] + d / 2; z = zone[1] + u; }
+        else { x = zone[2] - d / 2; z = zone[1] + u; }
+      } else {
+        turn = Math.floor(random() * 4) * (Math.PI / 2);
+        x = zone[0] + 0.7 + random() * Math.max(0, zone[2] - zone[0] - 1.4);
+        z = zone[1] + 0.7 + random() * Math.max(0, zone[3] - zone[1] - 1.4);
+      }
+      x = Math.round(x * 100) / 100; z = Math.round(z * 100) / 100;
+      const footprint = rect(sourceExtent(id, x, y, z, turn));
+      if (type.lugar === 'colgado') {
+        if (hanging.some(b => overlap(footprint, b, 1.5))) continue;
+        hanging.push(footprint); add(id, x, z, turn); count++; break;
+      }
+      let chair: { x: number; z: number } | null = null;
+      const used: Rect = [...footprint];
+      if (WITH_CHAIR.has(id)) { // un escritorio llega con su silla
+        chair = { x: x + Math.sin(turn) * 0.78, z: z + Math.cos(turn) * 0.78 };
+        const c = rect(sourceExtent(CHAIRS[floor]!, chair.x, y, chair.z, turn));
+        used[0] = Math.min(used[0], c[0]); used[1] = Math.min(used[1], c[1]);
+        used[2] = Math.max(used[2], c[2]); used[3] = Math.max(used[3], c[3]);
+      }
+      const wall = type.lugar === 'pared', gap = wall ? 0.08 : MIDDLE_GAP;
+      if (!fits(used, gap, wall ? -0.001 : MIDDLE_GAP)) continue;
+      placed.push({ r: used, gap });
+      add(id, x, z, turn);
+      if (chair) add(CHAIRS[floor]!, chair.x, chair.z, turn);
+      count++; break;
+    }
+  }
+}
+
+const cache = new Map<number, readonly PlacedProp[]>();
+export function layoutProps(seed: number): readonly PlacedProp[] {
+  let layout = cache.get(seed);
+  if (!layout) {
+    const random = seededRandom(seed), out: PlacedProp[] = [];
+    for (let floor = 0; floor < towerData.pisos.length; floor++) layoutFloor(floor, random, out);
+    layout = out;
+    if (cache.size > 16) cache.delete(cache.keys().next().value!);
+    cache.set(seed, layout);
+  }
+  return layout;
+}

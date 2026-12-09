@@ -70,7 +70,7 @@ describe('Predicción e interpolación', () => {
   });
   it('interpola entre estados y no extrapola tras perder conexión', () => {
     const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');
-    const snapshot = (tick: number, x: number): ArenaSnapshot => ({ version: 4, tick, mapId: 'corporate-floor-practice', mapState: new ArenaSimulation().environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...structuredClone(player), state: { ...player.state, position: { x, y: 0, z: 0 } } }] });
+    const snapshot = (tick: number, x: number): ArenaSnapshot => ({ version: 5, tick, mapId: 'corporate-floor-practice', mapState: new ArenaSimulation().environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...structuredClone(player), state: { ...player.state, position: { x, y: 0, z: 0 } } }] });
     const buffer = new SnapshotBuffer(); buffer.push(snapshot(0, 0), 0); buffer.push(snapshot(6, 6), 200);
     expect(buffer.sample(200)[0]?.state.position.x).toBeCloseTo(3);
     buffer.push(snapshot(2, 100), 250); expect(buffer.sample(250)[0]?.state.position.x).toBeCloseTo(4.5);
@@ -79,7 +79,7 @@ describe('Predicción e interpolación', () => {
   });
   it('interpola el giro por el camino corto al cruzar π', () => {
     const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');
-    const make = (tick: number, yaw: number): ArenaSnapshot => ({ version: 4, tick, mapId: 'corporate-floor-practice', mapState: new ArenaSimulation().environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...player, yaw } as ArenaPlayer] });
+    const make = (tick: number, yaw: number): ArenaSnapshot => ({ version: 5, tick, mapId: 'corporate-floor-practice', mapState: new ArenaSimulation().environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...player, yaw } as ArenaPlayer] });
     const buffer = new SnapshotBuffer(); buffer.push(make(0, 3), 0); buffer.push(make(6, -3), 200);
     expect(Math.abs(buffer.sample(200)[0]?.yaw ?? 0)).toBeCloseTo(Math.PI);
   });

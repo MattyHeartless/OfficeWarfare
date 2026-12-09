@@ -1,18 +1,20 @@
-import { maps, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
+import { maps, isTower, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { fpsConfig, movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
 import type { ArenaPlayer, MapState, PlayerInput } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { canOccupy } from './collision';
-import { rayBox } from './combat';
+import { rayBox } from './geometry';
+import { layoutProps } from './prop-layout';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createMapState(id: MapId): MapState {
-  return { doors: id === 'office-tower' ? towerData.puertas.map(() => ({ open: false, changedTick: 0 })) : [],
+  return { doors: isTower(id) ? towerData.puertas.map(() => ({ open: false, changedTick: 0 })) : [],
     lift: { floor: 0, y: 0, target: null, fromY: 0, startedTick: 0, arriveTick: 0, queue: [], riders: [] } };
 }
-export function mapSolids(id: MapId, state: MapState, tick: number): BoxCollider[] {
-  return [...maps[id].solids, ...(id === 'office-tower' ? towerData.puertas.flatMap((door, i) => {
+export function mapSolids(id: MapId, state: MapState, tick: number, seed?: number): BoxCollider[] {
+  const props = id === 'office-tower-props' && seed !== undefined ? layoutProps(seed).map(p => p.box) : [];
+  return [...maps[id].solids, ...props, ...(isTower(id) ? towerData.puertas.flatMap((door, i) => {
     const d = state.doors[i]!;
     return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];
   }) : [])];
@@ -26,9 +28,11 @@ export class MapRuntime {
   readonly state: MapState;
   private nextUse = new Map<string, number>();
   private pauseUntil = 0;
+  /** Semilla del reparto de objetos (solo Prop Hunt). */
+  seed: number | undefined;
   constructor(readonly id: MapId) { this.state = createMapState(id); }
   remove(id: string) { this.nextUse.delete(id); this.state.lift.riders = this.state.lift.riders.filter(r => r !== id); }
-  solids(tick: number) { return mapSolids(this.id, this.state, tick); }
+  solids(tick: number) { return mapSolids(this.id, this.state, tick, this.seed); }
   private toggle(index: number, tick: number, players: readonly ArenaPlayer[]) {
     const d = this.state.doors[index]!;
     if (tick - d.changedTick < ticks(config.doorSeconds) && d.changedTick !== 0) return false;
@@ -48,7 +52,7 @@ export class MapRuntime {
     if (lift.target !== floor && !lift.queue.includes(floor)) lift.queue.push(floor);
   }
   use(player: ArenaPlayer, input: PlayerInput, tick: number, players: readonly ArenaPlayer[]) {
-    if (this.id !== 'office-tower' || !player.connected || !player.combat.alive || (!input.interact && input.liftFloor === null) || tick < (this.nextUse.get(player.id) ?? 0)) return;
+    if (!isTower(this.id) || !player.connected || !player.combat.alive || (!input.interact && input.liftFloor === null) || tick < (this.nextUse.get(player.id) ?? 0)) return;
     this.nextUse.set(player.id, tick + ticks(0.25));
     const lift = this.state.lift, p = player.state.position;
     if (input.liftFloor !== null && insideLift(p, lift.y)) { this.request(input.liftFloor, tick, players); return; }
@@ -80,7 +84,7 @@ export class MapRuntime {
     else this.toggle(nearest, tick, players);
   }
   update(tick: number, players: readonly ArenaPlayer[]) {
-    if (this.id !== 'office-tower') return;
+    if (!isTower(this.id)) return;
     const lift = this.state.lift;
     lift.riders = lift.riders.filter(id => players.some(p => p.id === id && p.combat.alive));
     if (lift.target !== null) {

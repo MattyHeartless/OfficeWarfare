@@ -23,5 +23,10 @@ export interface GameMode {
 }
 
 export { createCombatState, stepCombat, rayBox } from './combat';
+export { lookDirection } from './geometry';
+export { movePlayer, aimedProp, aimOrigin, bodyHeight, hitBox, maxHealthOf } from './hunt-rules';
+export { layoutProps, propBody, propBox, propTypes } from './prop-layout';
+export type { PlacedProp } from './prop-layout';
+export { PropHunt } from './prop-hunt';
 
 export { MapRuntime, createMapState, mapSolids, insideLift } from './map-runtime';

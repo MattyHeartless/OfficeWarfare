@@ -10,7 +10,9 @@ export const inputSchema = z.strictObject({
   yaw: z.number().finite().min(-Math.PI).max(Math.PI),
   pitch: z.number().finite().min(-Math.PI / 2).max(Math.PI / 2),
   jump: z.boolean(), sprint: z.boolean(), crouch: z.boolean(), fire: z.boolean(), aim: z.boolean(),
-  reload: z.boolean(), slot: z.union([z.literal(1), z.literal(2)]), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null)
+  reload: z.boolean(), slot: z.union([z.literal(1), z.literal(2)]), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
+  transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false),
+  turn: z.number().int().min(-1).max(1).default(0)
 });
 export type PlayerInput = z.infer<typeof inputSchema>;
 export const characterLookSchema = z.unknown().transform((value, ctx): CharacterLook => {
@@ -31,7 +33,7 @@ export interface ServerNotice { readonly type: 'notice'; readonly code: 'version
 const vectorSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
 export const movementStateSchema = z.strictObject({ position: vectorSchema, velocity: vectorSchema, grounded: z.boolean(), crouched: z.boolean(), jumpHeld: z.boolean() });
 export const combatStateSchema = z.strictObject({
-  health: z.number().int().min(0).max(100), alive: z.boolean(),
+  health: z.number().int().min(0).max(160), alive: z.boolean(),
   ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative(),
   state: z.enum(['Idle', 'Equipping', 'Firing', 'Reloading', 'Aiming', 'Sprinting', 'Empty']),
   readyTick: z.number().int().nonnegative(), respawnTick: z.number().int().nonnegative(),
@@ -42,7 +44,20 @@ export const combatStateSchema = z.strictObject({
     targetId: z.string().nullable(), damage: z.number().nonnegative() }).nullable()
 });
 export type CombatState = z.infer<typeof combatStateSchema>;
+export const disguiseSchema = z.strictObject({
+  prop: z.string().min(1).max(32), yaw: z.number().finite(), frozen: z.boolean()
+});
+export type Disguise = z.infer<typeof disguiseSchema>;
+export const huntStateSchema = z.strictObject({
+  phase: z.enum(['waiting', 'hiding', 'hunting', 'ended']), seed: z.number().int().min(0).max(2 ** 32 - 1),
+  round: z.number().int().nonnegative(), endsTick: z.number().int().nonnegative(),
+  winner: z.enum(['hunters', 'hidden']).nullable(), lastFound: z.string().nullable()
+});
+export type HuntState = z.infer<typeof huntStateSchema>;
 export const arenaPlayerSchema = z.strictObject({
+  role: z.enum(['hunter', 'hidden']).optional(),
+  disguise: disguiseSchema.nullable().optional(),
+  changes: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),
   appearance: characterLookSchema.optional(),
   id: z.string().min(1).max(64), name: guestSchema.shape.name,
   slot: z.number().int().min(0).max(networkConfig.maxPlayers - 1), connected: z.boolean(),
@@ -59,7 +74,7 @@ export type MapState = z.infer<typeof mapStateSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema,
+  mapId: z.enum(mapIds), mapState: mapStateSchema, hunt: huntStateSchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;
@@ -68,5 +83,6 @@ export const pingSchema = z.strictObject({ nonce: z.number().int().nonnegative()
 export const neutralInput = (sequence: number, yaw = 0, pitch = 0): PlayerInput => ({
   version: networkConfig.protocolVersion, type: 'input', sequence, yaw, pitch,
   moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, aim: false,
-  fire: false, reload: false, grenade: false, slot: 1, interact: false, liftFloor: null
+  fire: false, reload: false, grenade: false, slot: 1, interact: false, liftFloor: null,
+  transform: false, revert: false, freeze: false, turn: 0
 });

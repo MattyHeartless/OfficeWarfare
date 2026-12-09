@@ -1,0 +1,119 @@
+import { combatConfig, fpsConfig, networkConfig } from '@office/game-config';
+import type { BoxCollider } from '@office/game-config';
+import { huntConfig as config } from '@office/game-config/prop-hunt';
+import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
+import type { Vec3 } from '@office/shared';
+import { canOccupy } from './collision';
+import { createCombatState } from './combat';
+import { createMovementState } from './movement';
+import { aimedProp, maxHealthOf } from './hunt-rules';
+import { propBody, seededRandom } from './prop-layout';
+
+const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
+
+/** Rondas, disfraces e infección. Sin relojes ni azar externo: todo sale de la semilla inicial. */
+export class PropHunt {
+  readonly state: HuntState;
+  private held = new Map<string, { transform: boolean; revert: boolean; freeze: boolean }>();
+
+  constructor(private readonly baseSeed: number) {
+    this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null };
+  }
+
+  join(player: ArenaPlayer) {
+    // Quien llega con la cacería empezada entra cazando.
+    player.role = this.state.phase === 'hunting' || this.state.phase === 'ended' ? 'hunter' : 'hidden';
+    player.disguise = null; player.changes = 0; player.noiseTick = 0;
+  }
+  remove(id: string) { this.held.delete(id); }
+
+  private startRound(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]) {
+    const s = this.state;
+    s.round++;
+    s.seed = (this.baseSeed + Math.imul(s.round, 0x9e3779b1)) >>> 0;
+    s.phase = 'hiding'; s.endsTick = tick + ticks(config.hideSeconds); s.winner = null; s.lastFound = null;
+    const random = seededRandom(s.seed ^ 0x5bf03635);
+    const order = [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => ({ p, key: random() })).sort((a, b) => a.key - b.key);
+    const hunters = Math.max(1, Math.ceil(players.length / config.playersPerHunter));
+    order.forEach(({ p }, index) => {
+      const { eliminations, deaths, shots, reloads } = p.combat;
+      p.combat = { ...createCombatState(tick), eliminations, deaths, shots, reloads };
+      p.role = index < hunters ? 'hunter' : 'hidden';
+      p.disguise = null; p.changes = 0; p.noiseTick = 0;
+      p.state = createMovementState(spawns[p.slot % spawns.length]!);
+    });
+  }
+
+  update(tick: number, players: ArenaPlayer[], spawns: readonly Vec3[]) {
+    const s = this.state, connected = players.filter(p => p.connected).length;
+    if (s.phase === 'waiting') {
+      if (connected < config.minPlayers) s.endsTick = 0;
+      else if (!s.endsTick) s.endsTick = tick + ticks(config.startSeconds);
+      else if (tick >= s.endsTick) this.startRound(tick, players, spawns);
+      return;
+    }
+    if (s.phase === 'ended') {
+      if (tick < s.endsTick) return;
+      if (connected >= config.minPlayers) this.startRound(tick, players, spawns);
+      else { s.phase = 'waiting'; s.endsTick = 0; for (const p of players) this.join(p); }
+      return;
+    }
+    const hidden = players.filter(p => p.role === 'hidden'), hunters = players.filter(p => p.role === 'hunter');
+    const end = (winner: 'hunters' | 'hidden') => { s.phase = 'ended'; s.winner = winner; s.endsTick = tick + ticks(config.endSeconds); };
+    if (!hunters.length) return end('hidden');
+    if (!hidden.length) return end('hunters');
+    if (s.phase === 'hiding') {
+      if (tick >= s.endsTick) { s.phase = 'hunting'; s.endsTick = tick + ticks(config.huntSeconds); }
+      return;
+    }
+    if (tick >= s.endsTick) return end('hidden');
+    const elapsed = tick - (s.endsTick - ticks(config.huntSeconds));
+    if (elapsed > 0 && elapsed % ticks(config.noiseSeconds) === 0) for (const p of hidden) p.noiseTick = tick;
+  }
+
+  /** Transformarse, volver a ser godín, quedarse quieto y girar. */
+  use(player: ArenaPlayer, input: PlayerInput, solids: readonly BoxCollider[]) {
+    const before = this.held.get(player.id) ?? { transform: false, revert: false, freeze: false };
+    this.held.set(player.id, { transform: input.transform, revert: input.revert, freeze: input.freeze });
+    if (player.role !== 'hidden' || !player.combat.alive || this.state.phase === 'ended') return;
+    const fraction = player.combat.health / maxHealthOf(player);
+    const heal = () => { player.combat.health = Math.max(1, Math.round(maxHealthOf(player) * fraction)); };
+    const limited = this.state.phase === 'hunting';
+    if (input.transform && !before.transform) {
+      const target = aimedProp(player, input.yaw, input.pitch, this.state.seed, solids);
+      if (!target || (limited && (player.changes ?? 0) >= config.maxChanges)) return;
+      const { radius, height } = propBody(target.prop);
+      const lifted = { ...player.state.position, y: player.state.position.y + fpsConfig.groundTolerance * 2 };
+      if (!canOccupy(lifted, height, solids, radius)) return;
+      player.disguise = { prop: target.prop, yaw: target.yaw, frozen: false };
+      player.state = { ...player.state, position: lifted, crouched: false };
+      if (limited) player.changes = (player.changes ?? 0) + 1;
+      heal(); return;
+    }
+    if (!player.disguise) return;
+    if (input.revert && !before.revert) {
+      if (!canOccupy(player.state.position, 1.8, solids)) return;
+      player.disguise = null; heal(); return;
+    }
+    if (input.freeze && !before.freeze) player.disguise.frozen = !player.disguise.frozen;
+    if (input.turn) {
+      const yaw = player.disguise.yaw + input.turn * config.turnRadiansPerSecond * fpsConfig.stepSeconds;
+      player.disguise.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    }
+  }
+
+  /** Un escondido hallado se vuelve cazador tras unos segundos. */
+  found(target: ArenaPlayer, tick: number) {
+    target.role = 'hunter'; target.disguise = null;
+    target.combat.respawnTick = tick + ticks(config.foundSeconds);
+    this.state.lastFound = target.name;
+  }
+
+  /** Disparar a un objeto de verdad cuesta vida. */
+  wrongShot(hunter: ArenaPlayer, tick: number) {
+    const c = hunter.combat;
+    c.health = Math.max(0, Math.min(c.health, combatConfig.maxHealth) - config.wrongShotDamage);
+    if (c.health > 0) return;
+    c.alive = false; c.deaths++; c.state = 'Empty'; c.respawnTick = tick + ticks(config.hunterRespawnSeconds);
+  }
+}

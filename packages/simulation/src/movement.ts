@@ -11,13 +11,16 @@ export function createMovementState(position: Vec3): MovementState {
   return { position: { ...position }, velocity: { x: 0, y: 0, z: 0 }, grounded: false, crouched: false, jumpHeld: false };
 }
 /** Paso puro. El tiempo siempre lo determina el loop, nunca un mensaje de cliente. */
-export function stepMovement(state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight = 0): MovementState {
+export interface MovementBody { readonly radius: number; readonly height: number; readonly speed: number }
+export function stepMovement(state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight = 0, body?: MovementBody): MovementState {
   const dt = fpsConfig.stepSeconds;
-  const crouched = input.crouch || !canOccupy(state.position, config.standingHeight, solids);
-  const height = crouched ? config.crouchingHeight : config.standingHeight;
+  // Un disfraz usa su propio tamaño y no se agacha ni corre.
+  const crouched = !body && (input.crouch || !canOccupy(state.position, config.standingHeight, solids));
+  const height = body ? body.height : crouched ? config.crouchingHeight : config.standingHeight;
+  const radius = body?.radius;
   const length = Math.max(1, Math.hypot(input.moveX, input.moveZ));
   const x = input.moveX / length, z = input.moveZ / length;
-  const speed = (crouched ? config.crouchSpeed : input.sprint && !input.aim ? config.sprintSpeed : config.walkSpeed) * (input.aim ? fpsConfig.aimSpeedMultiplier : 1);
+  const speed = body ? body.speed : (crouched ? config.crouchSpeed : input.sprint && !input.aim ? config.sprintSpeed : config.walkSpeed) * (input.aim ? fpsConfig.aimSpeedMultiplier : 1);
   const targetX = (x * Math.cos(input.yaw) + z * Math.sin(input.yaw)) * speed;
   const targetZ = (z * Math.cos(input.yaw) - x * Math.sin(input.yaw)) * speed;
   const dx = targetX - state.velocity.x, dz = targetZ - state.velocity.z;
@@ -28,19 +31,19 @@ export function stepMovement(state: MovementState, input: MovementInput, solids:
   let vy = state.velocity.y + config.gravity * dt;
   if (input.jump && !state.jumpHeld && state.grounded) vy = config.jumpSpeed;
   let position = state.position;
-  const vertical = sweepAxis(position, height, 'y', vy * dt, solids);
+  const vertical = sweepAxis(position, height, 'y', vy * dt, solids, radius);
   position = vertical.position;
   const grounded = vertical.hit && vy < 0;
   if (vertical.hit) vy = 0;
   const horizontal = (point: Vec3, axis: 'x' | 'z', delta: number) => {
-    const direct = sweepAxis(point, height, axis, delta, solids);
+    const direct = sweepAxis(point, height, axis, delta, solids, radius);
     if (!direct.hit || !grounded || input.jump || stepHeight <= 0) return direct;
-    const up = sweepAxis(point, height, 'y', stepHeight, solids);
-    if (up.hit || !canOccupy(up.position, height, solids)) return direct;
-    const across = sweepAxis(up.position, height, axis, delta, solids);
+    const up = sweepAxis(point, height, 'y', stepHeight, solids, radius);
+    if (up.hit || !canOccupy(up.position, height, solids, radius)) return direct;
+    const across = sweepAxis(up.position, height, axis, delta, solids, radius);
     if (across.hit) return direct;
-    const down = sweepAxis(across.position, height, 'y', -stepHeight - 0.02, solids);
-    return down.hit && canOccupy(down.position, height, solids) ? { position: down.position, hit: false } : direct;
+    const down = sweepAxis(across.position, height, 'y', -stepHeight - 0.02, solids, radius);
+    return down.hit && canOccupy(down.position, height, solids, radius) ? { position: down.position, hit: false } : direct;
   };
   const horizontalX = horizontal(position, 'x', vx * dt);
   position = horizontalX.position;

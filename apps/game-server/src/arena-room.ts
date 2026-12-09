@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Room, ServerError } from '@colyseus/core';
 import type { Client, AuthContext } from '@colyseus/core';
 import { ArenaSimulation } from '@office/simulation';
@@ -16,7 +17,7 @@ export class ArenaRoom extends Room {
   private rateStart = performance.now();
   private rateTicks = 0;
   onCreate(options: unknown) {
-    this.simulation = new ArenaSimulation(guestSchema.parse(options).mapId);
+    this.simulation = new ArenaSimulation(guestSchema.parse(options).mapId, randomInt(2 ** 31));
     this.maxClients = networkConfig.maxPlayers;
     this.maxMessagesPerSecond = networkConfig.maxMessagesPerSecond;
     this.onMessage('input', (client, payload: unknown) => {
@@ -61,7 +62,7 @@ export class ArenaRoom extends Room {
   onLeave(client: Client) { this.simulation.removePlayer(client.sessionId); this.gates.delete(client.sessionId); }
   onDispose() { this.gates.clear(); this.simulation.players.clear(); }
   snapshot(): ArenaSnapshot {
-    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), players: this.simulation.snapshot(),
+    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), ...(this.simulation.hunt ? { hunt: { ...this.simulation.hunt.state } } : {}), players: this.simulation.snapshot(),
       metrics: { simulationMs: this.simulationMs, tickRate: this.tickRate, rejectedInputs: [...this.gates.values()].reduce((sum, gate) => sum + gate.rejected, 0) } };
   }
 }
