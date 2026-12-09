@@ -7,3 +7,6 @@ export const weaponResourceUrls = { 'ow-2000': ow2000Url, 'ow-m4': owM4Url } sat
 import fireUrl from '../../../../assets/optimized/weapons/ow-2000/fire.wav?url';
 import m4FireUrl from '../../../../assets/optimized/weapons/ow-m4/fire.wav?url';
 export const weaponAudioUrls = { 'ow-2000': fireUrl, 'ow-m4': m4FireUrl } satisfies Record<WeaponAssetId, string>;
+
+import bulletUrl from '../../../../assets/optimized/effects/bullet.glb?url';
+export const bulletModelUrl = bulletUrl;

@@ -317,3 +317,7 @@ La portada solo ofrece "Explorar solo" y "Oficina en grupo". El modo de juego (S
 
 Teclas 1 y 2 (y rueda) cambian entre pistola y rifle; el rifle es automático. Pruebas: 107 unitarias/integración; build. Verificado en navegador en práctica solo: sacar el arma, ráfaga, apuntar, recarga y cambio. No probado en sala ni con dos personas. `test:e2e` y `test:multiplayer` sin ejecutar.
 
+### Balas visibles y huecos de bala
+
+Modelo de bala y casquillo en Blender (`tools/asset-pipeline/bala_build.py`), bala en vuelo con estela y hueco al impactar. Verificado en navegador en práctica solo (vuelo en cámara lenta y huecos en el piso); no probado en pared ni en sala con varias personas.
+

@@ -9,3 +9,10 @@ Estado: aceptada.
 - Cliente: `weapon-arsenal.ts` carga ambos modelos y solo anima y dibuja el de la mano. Teclas 1 y 2 y rueda del mouse. El M4 reproduce su clip `Charge` al sacarlo.
 - Protocolo v8. Cliente y servidor se actualizan juntos.
 - Pendiente: sonidos de recarga reales y dispersión del rifle. Las armas de otros jugadores no se ven en sus avatares.
+
+## Balas visibles y huecos de impacto
+
+- `assets/optimized/effects/bullet.glb` (y `casing.glb`, aún sin usar) se modelaron en Blender con `tools/asset-pipeline/bala_build.py`: bala de 5.56 mm con camisa de cobre y punta de plomo.
+- `bullet-effects.ts` solo presenta: por cada disparo que llega en el snapshot (`lastShot`), vuela una bala del cañón al punto de impacto con una estela, y al llegar deja un hueco (plano con textura generada, hasta 48 a la vez; el más viejo se recicla). No hay huecos si la bala pegó en una persona.
+- La normal del hueco sale de la caja de colisión más cercana al punto (`impact.ts`). Es visual: no cambia el daño ni la autoridad del servidor.
+- Los huecos se borran al reiniciar la presentación de combate (por ejemplo, al volver a la sala de espera). Entre rondas de Prop Hunt no se borran.

@@ -21,6 +21,8 @@ import { NetworkManager } from '../network/network-manager';
 import type { NetworkStatus } from '../network/network-status';
 import { RemoteAvatars } from './remote-avatars';
 import { createWeaponArsenal } from './weapon-arsenal';
+import { createBulletEffects } from './bullet-effects';
+import type { BulletEffects } from './bullet-effects';
 import { neutralInput } from '@office/protocol';
 import type { CombatState } from '@office/protocol';
 import { CombatAudio } from './combat-audio';
@@ -28,7 +30,7 @@ import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
 export interface SessionCallbacks { onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
-export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean; slot: 1 | 2 }; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
+export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean; slot: 1 | 2 }; effects: ReturnType<BulletEffects['stats']>; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
 export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower') {
   const map = maps[mapId];
@@ -43,7 +45,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const local = new ArenaSimulation(mapId, Math.floor(Math.random() * 2 ** 31));
     let localPlayer = local.addPlayer('local', 'Invitado');
     const combatAudio = await CombatAudio.load();
-    const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio);
+    const bulletEffects = await createBulletEffects(world.scene);
+    const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio, bulletEffects);
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
     input.yaw = map.spawnYaw;
     let lastArea = -1;
@@ -85,7 +88,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       world.setShadows(next.shadows); resize();
     };
     applySettings(settings);
-    const snapshot = (): DebugSnapshot => structuredClone({ state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
+    const snapshot = (): DebugSnapshot => structuredClone({ effects: bulletEffects.stats(), state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
     if (import.meta.env.DEV) window.__officeDebug = { snapshot };
     engine.runRenderLoop(() => {
@@ -108,8 +111,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const area = Math.max(0, Math.min(5, Math.floor((current.position.y+0.4)/3.6)));
       if (area !== lastArea) { lastArea = area; callbacks.onArea(area); }
       const own = network.localPlayer ?? localPlayer;
-      combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw);
       const solids = () => network.active ? network.solids() : local.environment.solids(local.tick);
+      combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
       camera.update(previous, current, alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, solids(),
