@@ -5,11 +5,12 @@ import type { BoxCollider } from '@office/game-config';
 import type { ArenaPlayer, MapState, PlayerInput } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { canOccupy } from './collision';
+import { doorPlane } from '@office/game-config/door-swing';
 import { rayBox } from './geometry';
 import { layoutProps } from './prop-layout';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createMapState(id: MapId): MapState {
-  return { doors: isTower(id) ? towerData.puertas.map(() => ({ open: false, changedTick: 0 })) : [],
+  return { doors: isTower(id) ? towerData.puertas.map(() => ({ open: false, changedTick: 0, side: 1 as const })) : [],
     lift: { floor: 0, y: 0, target: null, fromY: 0, startedTick: 0, arriveTick: 0, queue: [], riders: [] } };
 }
 export function mapSolids(id: MapId, state: MapState, tick: number, seed?: number): BoxCollider[] {
@@ -39,13 +40,29 @@ export class MapRuntime {
   constructor(readonly id: MapId) { this.state = createMapState(id); }
   remove(id: string) { this.nextUse.delete(id); this.state.lift.riders = this.state.lift.riders.filter(r => r !== id); }
   solids(tick: number) { return mapSolids(this.id, this.state, tick, this.seed); }
-  private toggle(index: number, tick: number, players: readonly ArenaPlayer[]) {
+  /** Lado hacia el que gira la puerta: se aleja de quien la empuja; si ahí hay alguien parado, prueba el otro; si no cabe en ninguno, no abre. */
+  private swingSide(index: number, players: readonly ArenaPlayer[], opener?: ArenaPlayer): 1 | -1 | null {
+    const plane = doorPlane(towerData.puertas[index]!); if (!plane) return 1;
+    const at = opener ? opener.state.position[plane.axis] - plane.plane : 0;
+    const away = Math.abs(at) < 1e-3 ? plane.swing : (at > 0 ? -1 : 1);
+    for (const toward of [away, -away] as const) {
+      const near = plane.plane, far = plane.plane + toward * plane.width;
+      const zone = plane.axis === 'x'
+        ? { id: 'door-swing', min: { x: Math.min(near, far), y: plane.minY, z: plane.span[0] }, max: { x: Math.max(near, far), y: plane.maxY, z: plane.span[1] } }
+        : { id: 'door-swing', min: { x: plane.span[0], y: plane.minY, z: Math.min(near, far) }, max: { x: plane.span[1], y: plane.maxY, z: Math.max(near, far) } };
+      const blocked = players.some(p => p.id !== opener?.id && p.combat.alive && !canOccupy(p.state.position, p.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight, [zone]));
+      if (!blocked) return toward === plane.swing ? 1 : -1;
+    }
+    return null;
+  }
+  private toggle(index: number, tick: number, players: readonly ArenaPlayer[], opener?: ArenaPlayer) {
     const d = this.state.doors[index]!;
     if (tick - d.changedTick < ticks(config.doorSeconds) && d.changedTick !== 0) return false;
     if (d.open) {
       const box = sourceBox(towerData.puertas[index]!.caja, 'door');
       if (players.some(p => p.combat.alive && !canOccupy(p.state.position, p.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight, [box]))) return false;
     }
+    if (!d.open) { const side = this.swingSide(index, players, opener); if (side === null) return false; d.side = side; }
     d.open = !d.open; d.changedTick = tick; return true;
   }
   private request(floor: number, tick: number, players: readonly ArenaPlayer[]) {
@@ -87,7 +104,7 @@ export class MapRuntime {
     if (nearest < 0) return;
     const door = towerData.puertas[nearest]!;
     if (door.tipo === 'corrediza') this.request(door.piso, tick, players);
-    else this.toggle(nearest, tick, players);
+    else this.toggle(nearest, tick, players, player);
   }
   update(tick: number, players: readonly ArenaPlayer[]) {
     if (!isTower(this.id)) return;

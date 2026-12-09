@@ -121,7 +121,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     applySettings(settings);
     const snapshot = (): DebugSnapshot => structuredClone({ mug: grenadeEffects.stats(), effects: bulletEffects.stats(), state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
-    if (import.meta.env.DEV) window.__officeDebug = { snapshot, local } as unknown as { snapshot(): DebugSnapshot };
+    if (import.meta.env.DEV) window.__officeDebug = { snapshot, local, world } as unknown as { snapshot(): DebugSnapshot };
     engine.runRenderLoop(() => {
       const now = performance.now();
       const elapsedMs = now - lastFrame; lastFrame = now;

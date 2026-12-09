@@ -90,7 +90,8 @@ export const arenaPlayerSchema = z.strictObject({
   lastProcessedSequence: z.number().int().min(-1), state: movementStateSchema, combat: combatStateSchema
 });
 export const mapStateSchema = z.strictObject({
-  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative() })).max(24),
+  // side: -1 = la puerta se abrió hacia el lado contrario al de su animación original (quien la empujó estaba del otro lado).
+  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(24),
   lift: z.strictObject({ floor: z.number().int().min(0).max(5), y: z.number().finite(),
     target: z.number().int().min(0).max(5).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
     arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(5)).max(6), riders: z.array(z.string()).max(8) })

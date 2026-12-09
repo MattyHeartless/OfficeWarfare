@@ -17,6 +17,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { towerData, mapInteractionConfig, sourcePoint } from '@office/game-config/maps';
+import { doorPlane } from '@office/game-config/door-swing';
 import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
 import furnishedUrl from '../../../../assets/optimized/environments/office-tower/office-tower.glb?url';
@@ -50,7 +51,23 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
     const doorClips = towerData.puertas.map(door => {
       const open = groups.get(`${door.nombre}_Abrir`), close = groups.get(`${door.nombre}_Cerrar`);
       if (!open || !close) throw new Error(`Faltan clips de ${door.nombre}.`);
-      return { open, close, active: close, lastChange: -1, wasOpen: false };
+      // La hoja se envuelve en un nodo "espejo": si quien abrió estaba del otro lado, se refleja la animación en el plano de la puerta
+      // y la puerta gira alejándose de él, sin necesitar otra animación.
+      const plane = doorPlane(door), mirrors: { node: TransformNode; local: 'x' | 'z'; center: number }[] = [];
+      if (plane) {
+        const leaves = [...new Set(open.targetedAnimations.map(t => t.target as TransformNode))];
+        for (const leaf of leaves.filter(l => !leaves.some(o => o !== l && l.isDescendantOf(o)))) {
+          const parent = leaf.parent as TransformNode | null; if (!parent) continue;
+          parent.computeWorldMatrix(true);
+          const inverse = parent.getWorldMatrix().clone().invert();
+          const normal = Vector3.TransformNormal(plane.axis === 'x' ? Vector3.Right() : Vector3.Forward(), inverse).normalize();
+          const local = Math.abs(normal.x) > 0.9 ? 'x' : Math.abs(normal.z) > 0.9 ? 'z' : null; if (!local) continue;
+          const origin = Vector3.TransformCoordinates(plane.axis === 'x' ? new Vector3(plane.plane, 0, 0) : new Vector3(0, 0, plane.plane), inverse);
+          const node = new TransformNode(`door-mirror-${door.nombre}`, scene); node.parent = parent; leaf.parent = node;
+          mirrors.push({ node, local, center: origin[local] });
+        }
+      }
+      return { open, close, active: close, lastChange: -1, wasOpen: false, mirrors, side: 1 as 1 | -1 };
     });
     const shadows = new ShadowGenerator(fpsConfig.shadowMapSize, sun); shadows.bias = 0.001; shadows.normalBias = 0.04;
     const shadowMap = shadows.getShadowMap(); if (shadowMap) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
@@ -85,7 +102,8 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
         const floor = Math.max(0,Math.min(5,Math.floor((y+0.4)/mapInteractionConfig.floorHeight)));
         activeFloors=[]; floors.forEach((root,i)=>{ const enabled=Math.abs(i-floor)<=1; root.setEnabled(enabled); if(enabled)activeFloors.push(i+1); }); roof.setEnabled(floor>=4);
         for (const [i, d] of state.doors.entries()) {
-          const clips=doorClips[i]!, clip=d.open?clips.open:clips.close;
+          const clips=doorClips[i]!, clip=d.open?clips.open:clips.close, side=d.side??1;
+          if(clips.side!==side) { clips.side=side; for(const m of clips.mirrors) { m.node.scaling.set(1,1,1); m.node.position.set(0,0,0); if(side===-1) { m.node.scaling[m.local]=-1; m.node.position[m.local]=2*m.center; } } }
           if(clips.lastChange!==d.changedTick || clips.wasOpen!==d.open) {
             if(clips.lastChange>=0) { const p=towerData.puertas[i]!.centro; sink?.play(towerData.puertas[i]!.tipo==='corrediza'?'ascensor':d.open?'puerta_abrir':'puerta_cerrar',{ x:p[0]!, y:p[1]!, z:-p[2]! }); }
             clips.active.stop(); clip.start(false); clip.pause(); clips.active=clip; clips.lastChange=d.changedTick; clips.wasOpen=d.open;

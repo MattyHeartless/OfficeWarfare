@@ -31,3 +31,8 @@ Puertas (abrir 0.78 s, cerrar 0.55 s), puertas del ascensor (un solo sonido para
 - Botón: suena `boton.wav` al pulsar uno (el más cercano a quien escucha) y se enciende la luz del botón, en la cabina y en el de llamar de ese piso, hasta que llega.
 - Motor: el bucle no arrancaba porque se descartaba por volumen casi cero; ahora entra a los 1.2 s del arranque y se repite hasta llegar.
 - `window.__officeDebug.local` (solo en desarrollo) da acceso a la simulación local para pruebas en el navegador.
+
+## Puertas que se alejan de quien las empuja
+- El servidor decide el lado al abrir (`swingSide` en `map-runtime.ts`): la puerta gira alejándose de quien la empuja. Si hay alguien parado donde giraría, prueba el lado contrario; si hay alguien en los dos, no abre. Se guarda en el estado de cada puerta (`side`: 1 = como su animación original, -1 = al revés).
+- La animación original solo gira hacia un lado. El cliente envuelve cada hoja en un nodo espejo y, con `side = -1`, refleja la animación en el plano de la puerta (`door-swing.ts` da ese plano y el lado original de cada puerta), sin necesitar otra animación.
+- La colisión no cambia: la puerta solo bloquea cerrada o mientras se mueve; abierta deja el paso libre.
