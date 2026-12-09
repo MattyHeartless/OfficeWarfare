@@ -67,7 +67,12 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const worldSolids = () => network.active ? network.solids() : local.environment.solids(local.tick);
     const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
     const grenadeEffects = await createGrenadeEffects(world.scene, emitSound);
-    world.setAudioSink?.({ play: emitSound, motor: {
+    const emitNearest = (name: string, sources: { x: number; y: number; z: number }[]) => {
+      const ear = earPosition(); let best = sources[0]; let bestD = Infinity;
+      for (const s of sources) { const d = Math.hypot(s.x - ear.x, s.y - ear.y, s.z - ear.z); if (d < bestD) { bestD = d; best = s; } }
+      if (best) emitSound(name, best);
+    };
+    world.setAudioSink?.({ play: emitSound, playNearest: emitNearest, motor: {
       start: () => combatAudio.loopStart('ascensor_motor'),
       move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); },
       stop: () => combatAudio.loopStop() } });
@@ -116,7 +121,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     applySettings(settings);
     const snapshot = (): DebugSnapshot => structuredClone({ mug: grenadeEffects.stats(), effects: bulletEffects.stats(), state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
-    if (import.meta.env.DEV) window.__officeDebug = { snapshot };
+    if (import.meta.env.DEV) window.__officeDebug = { snapshot, local } as unknown as { snapshot(): DebugSnapshot };
     engine.runRenderLoop(() => {
       const now = performance.now();
       const elapsedMs = now - lastFrame; lastFrame = now;
@@ -149,7 +154,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
-      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, solids(),
+      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? [] : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
       if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
         network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);

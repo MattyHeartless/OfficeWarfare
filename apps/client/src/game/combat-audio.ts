@@ -8,6 +8,7 @@ import { weaponAudioUrls, weaponReloadUrls, mugSoundUrls, mapSoundUrls } from '.
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
   puerta_abrir: { base: 0.8, reference: 2, maximum: 18 }, puerta_cerrar: { base: 0.8, reference: 2, maximum: 18 },
+  boton: { base: 0.7, reference: 1.5, maximum: 12 },
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
 };
 /** Un muro en medio baja el volumen y apaga los agudos. */
@@ -103,7 +104,7 @@ export class CombatAudio {
   }
   /** Reproduce un buffer con volumen por distancia, paneo y, si hay un muro en medio, apagado de agudos. */
   private emit(buffer: AudioBuffer, volume: number, mix: { gain: number; pan: number }, blocked: boolean, loop = false) {
-    const context=this.context;if(!context||mix.gain<=0.005)return null;
+    const context=this.context;if(!context||(!loop&&mix.gain<=0.005))return null;
     const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();
     source.buffer=buffer;source.loop=loop;filter.type='lowpass';filter.frequency.value=blocked?blockedCutoff:20000;
     gain.gain.value=mix.gain*volume*(blocked?blockedGain:1);pan.pan.value=mix.pan;

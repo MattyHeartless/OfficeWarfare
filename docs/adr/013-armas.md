@@ -25,3 +25,9 @@ Puertas (abrir 0.78 s, cerrar 0.55 s), puertas del ascensor (un solo sonido para
 - Todo sonido que viene de un punto (puertas, ascensor, taza, disparos y recargas de otros) pasa por `CombatAudio.spatial`: volumen por distancia, paneo izquierda/derecha y, si hay un muro en medio (`soundBlocked`), menos volumen y sin agudos. El motor del ascensor es un bucle que sigue a la cabina.
 - La cabina se dibuja con `liftHeight(lift, tick)` y un tiempo fraccionario, la misma fórmula del servidor, en vez del valor del último snapshot (15 por segundo). Quien va dentro usa esa misma altura para la cámara, así los ojos y el piso suben juntos.
 - El rebote de la taza solo cuenta si el golpe es fuerte (>1.2 m/s), para que no suene sin parar cuando descansa en el piso.
+
+## Ascensor: cámara, botones y motor
+- Brinco en cada piso: el hueco del ascensor tiene losas de piso (cada 3.6 m) y la cámara las tomaba como un techo, empujando los ojos hacia abajo al cruzarlas. Mientras se va dentro de la cabina la cámara ya no usa esos sólidos.
+- Botón: suena `boton.wav` al pulsar uno (el más cercano a quien escucha) y se enciende la luz del botón, en la cabina y en el de llamar de ese piso, hasta que llega.
+- Motor: el bucle no arrancaba porque se descartaba por volumen casi cero; ahora entra a los 1.2 s del arranque y se repite hasta llegar.
+- `window.__officeDebug.local` (solo en desarrollo) da acceso a la simulación local para pruebas en el navegador.

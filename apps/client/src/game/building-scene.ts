@@ -16,14 +16,14 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
-import { towerData, mapInteractionConfig } from '@office/game-config/maps';
+import { towerData, mapInteractionConfig, sourcePoint } from '@office/game-config/maps';
 import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
 import furnishedUrl from '../../../../assets/optimized/environments/office-tower/office-tower.glb?url';
 import emptyUrl from '../../../../assets/optimized/environments/prop-hunt/office-tower-props.glb?url';
 /** Salida de sonido del edificio: la sesión decide volumen, paneo y muros según dónde está quien escucha. */
 type Point = { x: number; y: number; z: number };
-export interface BuildingAudioSink { play(name: string, source: Point): void; motor: { start(): void; move(source: Point): void; stop(): void } }
+export interface BuildingAudioSink { play(name: string, source: Point): void; playNearest(name: string, sources: Point[]): void; motor: { start(): void; move(source: Point): void; stop(): void } }
 export async function createBuildingScene(engine: AbstractEngine, propHunt = false) {
   // Prop Hunt usa el mismo edificio sin muebles sueltos: los objetos se reparten en cada ronda.
   const modelUrl = propHunt ? emptyUrl : furnishedUrl;
@@ -65,6 +65,15 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
     const cabinDisplay = MeshBuilder.CreatePlane('lift-cabin-display', {width:0.48,height:0.2}, scene);
     cabinDisplay.parent=cabin; const displayPos=towerData.ascensor.indicadorCabina;
     cabinDisplay.position.set(displayPos[0]!+0.004,displayPos[1]!,displayPos[2]!); cabinDisplay.rotation.y=Math.PI/2; cabinDisplay.material=displayMaterial;
+    // Luz de cada botón: se enciende al elegir un piso y se apaga al llegar. Botones de la cabina (suben con ella) y de llamar (fijos en cada piso).
+    const lampMaterial = new StandardMaterial('lift-button-lamp', scene);
+    lampMaterial.emissiveColor = new Color3(1, 0.55, 0.12); lampMaterial.disableLighting = true; lampMaterial.alpha = 0.6; lampMaterial.backFaceCulling = false; lampMaterial.zOffset = -3;
+    const lamps = towerData.ascensor.botones.map((b) => {
+      const mesh = MeshBuilder.CreatePlane('lift-button-lamp', { width: 0.3, height: 0.17 }, scene);
+      const p = sourcePoint(b.pos); mesh.rotation.y = Math.PI / 2; mesh.material = lampMaterial; mesh.isPickable = false; mesh.setEnabled(false);
+      return { mesh, piso: b.piso, cabin: b.tipo === 'cabina', x: p.x + b.normal[0]! * 0.015, y: p.y, z: p.z };
+    });
+    let pendingKey = '', pendingFloors = new Set<number>();
     let text = '', liftMoving = false, previousFloor = 0, sink: BuildingAudioSink | null = null;
     // El motor entra cuando termina el arranque y se corta al llegar.
     let motorTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,6 +94,18 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
           clip.goToFrame(clip.from+(clip.to-clip.from)*progress);
         }
         cabin.position.y=liftY;
+        // Pisos elegidos: los que esperan en la cola y el destino al que va la cabina.
+        const pending = new Set<number>([...state.lift.queue, ...(state.lift.target !== null ? [state.lift.target] : [])]);
+        const key = [...pending].sort().join(',');
+        if (key !== pendingKey) {
+          // Piso nuevo en la lista = alguien pulsó un botón: suena el botón más cercano a quien escucha.
+          for (const f of pending) if (!pendingFloors.has(f)) {
+            const sources = lamps.filter(l => l.piso === f).map(l => ({ x: l.x, y: l.y + (l.cabin ? liftY : 0), z: l.z }));
+            sink?.playNearest('boton', sources);
+          }
+          pendingKey = key; pendingFloors = pending;
+        }
+        for (const l of lamps) { l.mesh.setEnabled(pending.has(l.piso)); if (l.cabin) l.mesh.position.set(l.x, l.y + liftY, l.z); else l.mesh.position.set(l.x, l.y, l.z); }
         for(const suffix of ['A','B']) node(`Cabina_Puerta_${suffix}`).position.z=node(`Ascensor_P${state.lift.floor+1}_${suffix}`).position.z;
         const moving=state.lift.target!==null;
         const liftSource = { x: 12, y: liftY + 1, z: 0 };
