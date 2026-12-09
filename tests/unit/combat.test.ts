@@ -93,4 +93,34 @@ describe('Combate autoritativo', () => {
     world.step(new Map([['a',{...neutralInput(0,Math.PI/2),fire:true}],['c',{...neutralInput(0,-Math.PI/2),fire:true}]]));
     expect(b.combat.deaths).toBe(1); expect(a.combat.eliminations+c.combat.eliminations).toBe(1);
   });
+  it('cambia de arma con la ranura, conserva la munición de cada una y no cambia recargando', () => {
+    const { world, a } = duel();
+    world.step(new Map([['a', { ...neutralInput(1, Math.PI/2), fire: true }]]));
+    expect(a.combat.ammo).toBe(11);
+    for (let i = 0; i < 12; i++) world.step(new Map([['a', { ...neutralInput(2 + i, Math.PI/2), slot: 2 }]]));
+    expect(a.combat).toMatchObject({ weapon: 'ow-m4', ammo: 30, reserve: 120 });
+    for (let i = 0; i < 40; i++) world.step(new Map([['a', { ...neutralInput(20 + i, Math.PI/2), slot: 2 }]]));
+    world.step(new Map([['a', { ...neutralInput(70, Math.PI/2), slot: 2, fire: true }]]));
+    expect(a.combat.ammo).toBe(29);
+    for (let i = 0; i < 40; i++) world.step(new Map([['a', { ...neutralInput(80 + i, Math.PI/2), slot: 1 }]]));
+    expect(a.combat).toMatchObject({ weapon: 'ow-2000', ammo: 11 });
+    // Sin entrada no se cambia sola de arma.
+    for (let i = 0; i < 5; i++) world.step(new Map());
+    expect(a.combat.weapon).toBe('ow-2000');
+    world.step(new Map([['a', { ...neutralInput(200, Math.PI/2), reload: true }]]));
+    expect(a.combat.state).toBe('Reloading');
+    world.step(new Map([['a', { ...neutralInput(201, Math.PI/2), slot: 2 }]]));
+    expect(a.combat.weapon).toBe('ow-2000');
+  });
+  it('el rifle dispara en ráfaga mientras se mantiene, con su cadencia, y la pistola no', () => {
+    const { world, a } = duel();
+    for (let i = 0; i < 12; i++) world.step(new Map([['a', { ...neutralInput(i, Math.PI/2), slot: 2 }]]));
+    for (let i = 0; i < 40; i++) world.step(new Map([['a', { ...neutralInput(20 + i, Math.PI/2), slot: 2 }]]));
+    const before = a.combat.shots;
+    for (let i = 0; i < 30; i++) world.step(new Map([['a', { ...neutralInput(100 + i, Math.PI/2), slot: 2, fire: true }]]));
+    expect(a.combat.shots - before).toBe(10);
+    expect(a.combat.ammo).toBe(30 - 10);
+    expect(world.players.get('b')!.combat.health).toBe(100 - 10 * 20 > 0 ? 100 - 10 * 20 : 0);
+  });
 });
+

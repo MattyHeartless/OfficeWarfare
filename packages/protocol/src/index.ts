@@ -3,7 +3,7 @@ import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
-import { networkConfig } from '@office/game-config';
+import { networkConfig, weaponSlots } from '@office/game-config';
 export const inputSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), type: z.literal('input'),
   sequence: z.number().int().min(0).max(2 ** 31 - 1),
@@ -36,6 +36,9 @@ export const movementStateSchema = z.strictObject({ position: vectorSchema, velo
 export const combatStateSchema = z.strictObject({
   health: z.number().int().min(0).max(160), alive: z.boolean(),
   ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative(),
+  weapon: z.enum(weaponSlots),
+  // Munición guardada de cada arma; ammo y reserve son las de la arma en mano.
+  stash: z.strictObject({ 'ow-2000': z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() }), 'ow-m4': z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() }) }),
   state: z.enum(['Idle', 'Equipping', 'Firing', 'Reloading', 'Aiming', 'Sprinting', 'Empty']),
   readyTick: z.number().int().nonnegative(), respawnTick: z.number().int().nonnegative(),
   protectedUntilTick: z.number().int().nonnegative(), fireHeld: z.boolean(),

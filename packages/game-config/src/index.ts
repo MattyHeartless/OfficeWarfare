@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 7, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 8, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
@@ -44,7 +44,20 @@ export interface MapDefinition {
 }
 
 /** Balance ficticio del primer ciclo de combate; ticks derivados de simulationHz. */
-export const combatConfig = Object.freeze({ maxHealth: 100, respawnSeconds: 3, spawnProtectionSeconds: 1,
-  weapon: { id: 'ow-2000', name: 'OW-2000', magazineSize: 12, reserveAmmo: 60, damage: 25,
-    shotsPerSecond: 5, reloadSeconds: 1.667, equipSeconds: 0.3, range: 60, fireType: 'semi' as const,
-    shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 } });
+export interface WeaponStats {
+  readonly id: string; readonly name: string; readonly magazineSize: number; readonly reserveAmmo: number; readonly damage: number;
+  readonly shotsPerSecond: number; readonly reloadSeconds: number; readonly reloadEmptySeconds: number; readonly equipSeconds: number;
+  readonly range: number; readonly fireType: 'semi' | 'auto'; readonly shotVisualSeconds: number; readonly hitMarkerSeconds: number;
+}
+/** Armas jugables. La ranura 1 es la pistola y la 2 el rifle; el orden fija qué tecla elige cada una. */
+export const weaponStats = {
+  'ow-2000': { id: 'ow-2000', name: 'OW-2000', magazineSize: 12, reserveAmmo: 60, damage: 25, shotsPerSecond: 5,
+    reloadSeconds: 1.667, reloadEmptySeconds: 1.667, equipSeconds: 0.3, range: 60, fireType: 'semi', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 },
+  // Rifle automático: más disparos por segundo y menos daño por bala. Los tiempos siguen las animaciones del modelo.
+  'ow-m4': { id: 'ow-m4', name: 'OW-M4', magazineSize: 30, reserveAmmo: 120, damage: 20, shotsPerSecond: 10,
+    reloadSeconds: 2.2, reloadEmptySeconds: 2.5, equipSeconds: 0.9, range: 80, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 }
+} as const satisfies Record<string, WeaponStats>;
+export type WeaponId = keyof typeof weaponStats;
+export const weaponSlots = ['ow-2000', 'ow-m4'] as const satisfies readonly WeaponId[];
+export const initialWeaponId: WeaponId = 'ow-2000';
+export const combatConfig = Object.freeze({ maxHealth: 100, respawnSeconds: 3, spawnProtectionSeconds: 1, weapon: weaponStats['ow-2000'], weapons: weaponStats });

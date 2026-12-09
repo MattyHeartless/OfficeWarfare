@@ -1,4 +1,4 @@
-import { combatConfig, fpsConfig, movementConfig, networkConfig } from '@office/game-config';
+import { combatConfig, fpsConfig, movementConfig, networkConfig, weaponSlots, weaponStats } from '@office/game-config';
 import { rayBox, lookDirection } from './geometry';
 import { hitBox } from './hunt-rules';
 import type { PropHunt } from './prop-hunt';
@@ -7,17 +7,29 @@ import type { BoxCollider } from '@office/game-config';
 import type { ArenaPlayer, CombatState, PlayerInput } from '@office/protocol';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createCombatState(tick = 0): CombatState {
-  return { health: combatConfig.maxHealth, alive: true, ammo: combatConfig.weapon.magazineSize,
-    reserve: combatConfig.weapon.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(combatConfig.weapon.equipSeconds),
+  const first = weaponStats[weaponSlots[0]];
+  return { health: combatConfig.maxHealth, alive: true, ammo: first.magazineSize, weapon: first.id,
+    stash: { 'ow-2000': { ammo: weaponStats['ow-2000'].magazineSize, reserve: weaponStats['ow-2000'].reserveAmmo }, 'ow-m4': { ammo: weaponStats['ow-m4'].magazineSize, reserve: weaponStats['ow-m4'].reserveAmmo } },
+    reserve: first.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(first.equipSeconds),
     respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false,
     shots: 0, reloads: 0, eliminations: 0, deaths: 0, lastShot: null };
 }
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
 export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
-  const c = player.combat, w = combatConfig.weapon;
+  const c = player.combat;
   if (!c.alive) return;
   // En Prop Hunt solo disparan los cazadores, y solo durante la cacería.
   if (hunt && (player.role !== 'hunter' || hunt.state.phase !== 'hunting')) { if (input) c.fireHeld = input.fire; return; }
+  // Cambio de arma (teclas 1 y 2): no se puede en plena recarga. Cada arma conserva su munición.
+  const wanted = input ? weaponSlots[input.slot - 1] : undefined;
+  if (input && wanted && wanted !== c.weapon && c.state !== 'Reloading') {
+    c.stash[c.weapon] = { ammo: c.ammo, reserve: c.reserve };
+    const next = c.stash[wanted];
+    c.weapon = wanted; c.ammo = next.ammo; c.reserve = next.reserve;
+    c.state = 'Equipping'; c.readyTick = tick + ticks(weaponStats[wanted].equipSeconds); c.fireHeld = input.fire;
+    return;
+  }
+  const w = weaponStats[c.weapon];
   if (c.state === 'Reloading') {
     if (tick < c.readyTick) { if (input) c.fireHeld = input.fire; return; }
     const amount = Math.min(w.magazineSize - c.ammo, c.reserve); c.ammo += amount; if (!hunt) c.reserve -= amount;
@@ -26,9 +38,10 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   if (tick < c.readyTick) { if (input) c.fireHeld = input.fire; return; }
   c.state = c.ammo === 0 ? 'Empty' : input?.sprint && !input.aim ? 'Sprinting' : input?.aim ? 'Aiming' : 'Idle';
   if (!input || !player.connected) return;
-  const pressed = input.fire && !c.fireHeld; c.fireHeld = input.fire;
+  // La pistola dispara una vez por clic; el rifle sigue mientras se mantenga.
+  const pressed = w.fireType === 'auto' ? input.fire : input.fire && !c.fireHeld; c.fireHeld = input.fire;
   if (input.reload && c.ammo < w.magazineSize && c.reserve > 0) {
-    c.state = 'Reloading'; c.readyTick = tick + ticks(w.reloadSeconds); c.reloads++; return;
+    c.state = 'Reloading'; c.readyTick = tick + ticks(c.ammo === 0 ? w.reloadEmptySeconds : w.reloadSeconds); c.reloads++; return;
   }
   if (!pressed || !c.ammo || c.state === 'Sprinting') return;
   c.protectedUntilTick = 0; c.ammo--; c.shots++; c.state = 'Firing'; c.readyTick = tick + ticks(1 / w.shotsPerSecond);

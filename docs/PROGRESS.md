@@ -313,3 +313,7 @@ Esc dentro de una partida abre Pausa (seguir, opciones, salir de la partida). Lo
 
 La portada solo ofrece "Explorar solo" y "Oficina en grupo". El modo de juego (Shooter, Prop Hunt o Práctica) se elige en el paso siguiente, no en la portada. `?map=` o `?entrada=solo|grupo` saltan la portada. Revisado en navegador; las pruebas e2e se actualizaron pero no se ejecutaron.
 
+### Rifle OW-M4 y cambio de arma (rama `arma-m4`)
+
+Teclas 1 y 2 (y rueda) cambian entre pistola y rifle; el rifle es automático. Pruebas: 107 unitarias/integración; build. Verificado en navegador en práctica solo: sacar el arma, ráfaga, apuntar, recarga y cambio. No probado en sala ni con dos personas. `test:e2e` y `test:multiplayer` sin ejecutar.
+

@@ -71,7 +71,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     };
     const snapshot = (): WeaponModelSnapshot => ({ id, meshes: container.meshes.filter((mesh) => mesh.getTotalVertices() > 0).length,
       triangles: container.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0), texturesReady: container.textures.every((texture) => texture.isReady()), clips: [...clips.keys()], activeClip: active?.name ?? null, playing, elapsedSeconds: elapsed, durationSeconds: duration, sockets: Object.values(definition.sockets),
-      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer')!; muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
+      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver')!; muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
       pose: Object.fromEntries(nodes.filter((node) => ['Slide', 'Magazine'].includes(node.name)).map((node) => [node.name, node.position.asArray()])) });
     return { play, reset: restore, snapshot, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
       render: (dt: number, speed: number, aiming: boolean, sprinting: boolean) => {

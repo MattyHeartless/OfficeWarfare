@@ -20,7 +20,7 @@ import type { Diagnostics } from './performance-monitor';
 import { NetworkManager } from '../network/network-manager';
 import type { NetworkStatus } from '../network/network-status';
 import { RemoteAvatars } from './remote-avatars';
-import { createWeaponModel } from './weapon-model';
+import { createWeaponArsenal } from './weapon-arsenal';
 import { neutralInput } from '@office/protocol';
 import type { CombatState } from '@office/protocol';
 import { CombatAudio } from './combat-audio';
@@ -28,7 +28,7 @@ import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
 export interface SessionCallbacks { onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
-export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean }; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
+export interface DebugSnapshot { state: MovementState; intent: MovementInput & { fire: boolean; reload: boolean; slot: 1 | 2 }; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
 export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower') {
   const map = maps[mapId];
@@ -37,7 +37,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   try {
     const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
-    const weapon = await createWeaponModel(engine);
+    const weapon = await createWeaponArsenal(engine);
     const props = mapId === 'office-tower-props' ? await createPropView(world.scene) : null;
     const huntView = new HuntPresentation(callbacks.onHunt);
     const local = new ArenaSimulation(mapId, Math.floor(Math.random() * 2 ** 31));

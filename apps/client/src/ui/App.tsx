@@ -178,9 +178,9 @@ export function App() {
 
       {combat && <>
 
-        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong></span><span>OW-2000 <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
+        {!(propHunt && hunt?.role === 'hidden') && <div className="combat-hud" aria-label="Estado de combate"><span>VIDA <strong data-testid="health">{combat.health}</strong></span><span>{combat.weapon} <strong data-testid="ammo">{combat.ammo} / {combat.reserve}</strong></span><span>{combat.eliminations} eliminaciones · {combat.deaths} caídas</span>
 
-          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? 'Pulsa R para recargar' : combat.protected ? 'Protección de aparición' : 'Click: disparar · R: recargar'}</small></div>}
+          <small>{combat.state === 'Reloading' ? 'Recargando…' : combat.ammo === 0 ? 'Pulsa R para recargar' : combat.protected ? 'Protección de aparición' : 'Click: disparar · R: recargar · 1/2: arma'}</small></div>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
