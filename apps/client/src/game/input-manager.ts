@@ -1,0 +1,71 @@
+import { fpsConfig } from '@office/game-config';
+import type { MovementInput } from '@office/simulation';
+const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
+export class InputManager {
+  private keys = new Set<string>();
+  private aiming = false;
+  private firing = false;
+  private fireQueued = false;
+  private reloadQueued = false;
+  private jumpQueued = false;
+  private interactQueued = false;
+  private liftQueued: number | null = null;
+  yaw = 0;
+  pitch = 0;
+  sensitivity = 1;
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly onLock: (locked: boolean) => void, private readonly onError: (message: string) => void) {
+    document.addEventListener('keydown', this.keyDown);
+    document.addEventListener('keyup', this.keyUp);
+    document.addEventListener('mousemove', this.mouseMove);
+    document.addEventListener('pointerlockchange', this.lockChange);
+    document.addEventListener('pointerlockerror', this.lockError);
+    window.addEventListener('blur', this.blur);
+    document.addEventListener('visibilitychange', this.visibility);
+    canvas.addEventListener('mousedown', this.mouseDown);
+    window.addEventListener('mouseup', this.mouseUp);
+    canvas.addEventListener('contextmenu', this.contextMenu);
+  }
+  get locked() { return document.pointerLockElement === this.canvas; }
+  async lock() {
+    try { await this.canvas.requestPointerLock(); }
+    catch (error) { console.error('Pointer Lock rechazado.', error); this.onError('No se pudo activar el mouse. Vuelve a pulsar Entrar a la oficina.'); }
+  }
+  private keyDown = (event: KeyboardEvent) => {
+    if (this.locked && event.code === 'Escape') { this.clear(); document.exitPointerLock(); return; }
+    if (this.locked && handled.has(event.code)) {
+      event.preventDefault();
+      if (event.code === 'KeyE' && !event.repeat) this.interactQueued = true;
+      if (/^Digit[1-6]$/.test(event.code) && !event.repeat) this.liftQueued = Number(event.code.slice(-1))-1;
+      if (event.code === 'KeyR' && !event.repeat) this.reloadQueued = true;
+      if (event.code === 'Space' && !this.keys.has(event.code)) this.jumpQueued = true;
+      this.keys.add(event.code);
+    }
+  };
+  private keyUp = (event: KeyboardEvent) => { this.keys.delete(event.code); if (this.locked && handled.has(event.code)) event.preventDefault(); };
+  private mouseMove = (event: MouseEvent) => {
+    if (!this.locked) return;
+    this.yaw = Math.atan2(Math.sin(this.yaw + event.movementX * fpsConfig.mouseRadians * this.sensitivity), Math.cos(this.yaw + event.movementX * fpsConfig.mouseRadians * this.sensitivity));
+    this.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.pitch + event.movementY * fpsConfig.mouseRadians * this.sensitivity));
+  };
+  private mouseDown = (event: MouseEvent) => { if (!this.locked) return; if (event.button === 2) this.aiming = true; if (event.button === 0) { this.firing = true; this.fireQueued = true; } };
+  private mouseUp = (event: MouseEvent) => { if (event.button === 2) this.aiming = false; if (event.button === 0) this.firing = false; };
+  private contextMenu = (event: Event) => event.preventDefault();
+  private lockError = () => this.onError('El navegador no pudo capturar el mouse. Vuelve a pulsar Entrar a la oficina.');
+  private lockChange = () => { if (!this.locked) this.clear(); this.onLock(this.locked); };
+  private blur = () => { this.clear(); if (this.locked) document.exitPointerLock(); };
+  private visibility = () => { if (document.hidden) this.blur(); };
+  clear() { this.keys.clear(); this.aiming = false; this.jumpQueued = false; this.firing = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; }
+  consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.interactQueued = false; this.liftQueued = null; return input; }
+  read(): MovementInput & { fire: boolean; reload: boolean; interact: boolean; liftFloor: number | null } {
+    const pressed = (code: string) => this.locked && this.keys.has(code);
+    return { interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('ControlLeft') || pressed('ControlRight'), aim: this.locked && this.aiming };
+  }
+  dispose() {
+    if (this.locked) document.exitPointerLock();
+    document.removeEventListener('keydown', this.keyDown); document.removeEventListener('keyup', this.keyUp);
+    document.removeEventListener('mousemove', this.mouseMove); document.removeEventListener('pointerlockchange', this.lockChange);
+    document.removeEventListener('pointerlockerror', this.lockError); window.removeEventListener('blur', this.blur);
+    document.removeEventListener('visibilitychange', this.visibility); this.canvas.removeEventListener('mousedown', this.mouseDown);
+    window.removeEventListener('mouseup', this.mouseUp); this.canvas.removeEventListener('contextmenu', this.contextMenu); this.clear();
+  }
+}

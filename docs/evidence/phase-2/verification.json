@@ -1,0 +1,3671 @@
+{
+  "recordedAt": "2026-12-08T19:44:22.071Z",
+  "source": "Árbol de trabajo, sin commit inicial",
+  "unit": {
+    "passed": 61,
+    "total": 61,
+    "suites": 14,
+    "startTime": 1796758899891
+  },
+  "development": {
+    "stats": {
+      "startTime": "2026-12-08T19:41:46.908Z",
+      "duration": 39625.534,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "dibuja la oficina en WebGL2 y aplica los ajustes reales",
+        "status": "passed",
+        "durationMs": 1748
+      },
+      {
+        "title": "WASD, mouse, salto, postura, zoom y pausa usan entradas reales",
+        "status": "passed",
+        "durationMs": 13199
+      },
+      {
+        "title": "cierra entradas al perder foco",
+        "status": "passed",
+        "durationMs": 3260
+      },
+      {
+        "title": "el paso bajo bloquea de pie y deja pasar agachado sin atravesar el techo",
+        "status": "passed",
+        "durationMs": 13209
+      },
+      {
+        "title": "muestra un error útil si no hay motor gráfico disponible",
+        "status": "passed",
+        "durationMs": 735
+      },
+      {
+        "title": "selecciona automáticamente un motor disponible y publica medidas",
+        "status": "passed",
+        "durationMs": 5625
+      }
+    ],
+    "measurements": {
+      "entrance.json": {
+        "state": {
+          "position": {
+            "x": 11.820000000000016,
+            "y": 0,
+            "z": -11
+          },
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "grounded": true,
+          "crouched": false,
+          "jumpHeld": false
+        },
+        "intent": {
+          "moveX": 0,
+          "moveZ": 0,
+          "yaw": 0,
+          "jump": false,
+          "sprint": false,
+          "crouch": false,
+          "aim": false
+        },
+        "yaw": 0,
+        "pitch": 0,
+        "locked": true,
+        "tick": 186,
+        "backend": "WebGL2",
+        "fov": 1.5707963267948966,
+        "cameraY": 1.6376484367140745,
+        "renderScale": 1,
+        "diagnostics": {
+          "fps": 22.053381266719896,
+          "frameMs": 45.344520547924795,
+          "frameP95Ms": 51.20000000298023,
+          "drawCalls": 29,
+          "triangles": 4202,
+          "meshes": 29,
+          "simulationMs": 0.10000000894069672,
+          "tick": 186,
+          "backend": "WebGL2",
+          "resolution": "1440 × 900"
+        },
+        "network": {
+          "phase": "local",
+          "roomId": "",
+          "sessionId": "",
+          "players": [],
+          "latencyMs": null,
+          "receivedBytesPerSecond": 0,
+          "sentBytesPerSecond": 0,
+          "corrections": 0,
+          "serverTick": 0,
+          "serverTickRate": 0,
+          "serverSimulationMs": 0,
+          "pendingInputs": 0,
+          "authoritative": null,
+          "correctionDistance": 0
+        },
+        "remoteAvatars": 0
+      },
+      "renderer.json": {
+        "state": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -11
+          },
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "grounded": true,
+          "crouched": false,
+          "jumpHeld": false
+        },
+        "intent": {
+          "moveX": 0,
+          "moveZ": 0,
+          "yaw": 0,
+          "jump": false,
+          "sprint": false,
+          "crouch": false,
+          "aim": false
+        },
+        "yaw": 0,
+        "pitch": 0,
+        "locked": false,
+        "tick": 125,
+        "backend": "WebGL2",
+        "fov": 1.5707963267948966,
+        "cameraY": 1.6400000000000001,
+        "renderScale": 1,
+        "diagnostics": {
+          "fps": 21.257830344393426,
+          "frameMs": 47.041489361765535,
+          "frameP95Ms": 52,
+          "drawCalls": 28,
+          "triangles": 4224,
+          "meshes": 28,
+          "simulationMs": 0,
+          "tick": 121,
+          "backend": "WebGL2",
+          "resolution": "1440 × 900"
+        },
+        "network": {
+          "phase": "local",
+          "roomId": "",
+          "sessionId": "",
+          "players": [],
+          "latencyMs": null,
+          "receivedBytesPerSecond": 0,
+          "sentBytesPerSecond": 0,
+          "corrections": 0,
+          "serverTick": 0,
+          "serverTickRate": 0,
+          "serverSimulationMs": 0,
+          "pendingInputs": 0,
+          "authoritative": null,
+          "correctionDistance": 0
+        },
+        "remoteAvatars": 0
+      },
+      "browser.json": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "logicalCpus": 16,
+        "pixelRatio": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      }
+    }
+  },
+  "production": {
+    "stats": {
+      "startTime": "2026-12-08T19:42:27.188Z",
+      "duration": 4969.835,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "el build dibuja la arena y no expone herramientas internas",
+        "status": "passed",
+        "durationMs": 1087
+      },
+      {
+        "title": "el cliente de producción entra a una sala del servidor compilado",
+        "status": "passed",
+        "durationMs": 2305
+      }
+    ],
+    "measurements": {}
+  },
+  "multiplayer": {
+    "stats": {
+      "startTime": "2026-12-08T19:42:33.208Z",
+      "duration": 52341.07,
+      "expected": 3,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "dos navegadores ven avatares y confirman movimiento, pausa y reconexión real",
+        "status": "passed",
+        "durationMs": 13507
+      },
+      {
+        "title": "ocho clientes gráficos independientes comparten sala en dos procesos de navegador",
+        "status": "passed",
+        "durationMs": 9683
+      },
+      {
+        "title": "mantiene confirmaciones con latencia y jitter medidos",
+        "status": "passed",
+        "durationMs": 27456
+      }
+    ],
+    "measurements": {
+      "two-players.json": [
+        {
+          "state": {
+            "position": {
+              "x": 1.3,
+              "y": 0,
+              "z": -7.144444444444436
+            },
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grounded": true,
+            "crouched": false,
+            "jumpHeld": false
+          },
+          "intent": {
+            "moveX": 0,
+            "moveZ": 0,
+            "yaw": 0,
+            "jump": false,
+            "sprint": false,
+            "crouch": false,
+            "aim": false
+          },
+          "yaw": 0,
+          "pitch": 0,
+          "locked": false,
+          "tick": 4,
+          "backend": "WebGL2",
+          "fov": 1.5707963267948966,
+          "cameraY": 1.6400000000000001,
+          "renderScale": 1,
+          "diagnostics": {
+            "fps": 13.831258645106782,
+            "frameMs": 72.29999999701977,
+            "frameP95Ms": 66.79999999701977,
+            "drawCalls": 51,
+            "triangles": 8324,
+            "meshes": 28,
+            "simulationMs": 0,
+            "tick": 0,
+            "backend": "WebGL2",
+            "resolution": "1000 × 760"
+          },
+          "network": {
+            "phase": "connected",
+            "roomId": "fhrJEh4om",
+            "sessionId": "RpnG00Ygw",
+            "players": [
+              {
+                "id": "RpnG00Ygw",
+                "name": "Ana",
+                "connected": true
+              },
+              {
+                "id": "jylcpIcot",
+                "name": "Bruno",
+                "connected": true
+              }
+            ],
+            "latencyMs": null,
+            "receivedBytesPerSecond": 0,
+            "sentBytesPerSecond": 0,
+            "corrections": 0,
+            "serverTick": 336,
+            "serverTickRate": 29.45042849882623,
+            "serverSimulationMs": 0.05889999999999418,
+            "pendingInputs": 3,
+            "authoritative": {
+              "version": 1,
+              "tick": 336,
+              "players": [
+                {
+                  "id": "RpnG00Ygw",
+                  "name": "Ana",
+                  "slot": 0,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 144,
+                  "state": {
+                    "position": {
+                      "x": 1.3,
+                      "y": 0,
+                      "z": -7.144444444444436
+                    },
+                    "velocity": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                },
+                {
+                  "id": "jylcpIcot",
+                  "name": "Bruno",
+                  "slot": 1,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 124,
+                  "state": {
+                    "position": {
+                      "x": 2,
+                      "y": 0,
+                      "z": -11
+                    },
+                    "velocity": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                }
+              ],
+              "metrics": {
+                "simulationMs": 0.05889999999999418,
+                "tickRate": 29.45042849882623,
+                "rejectedInputs": 0
+              }
+            },
+            "correctionDistance": 0
+          },
+          "remoteAvatars": 1
+        },
+        {
+          "state": {
+            "position": {
+              "x": 2,
+              "y": 0,
+              "z": -11
+            },
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grounded": true,
+            "crouched": false,
+            "jumpHeld": false
+          },
+          "intent": {
+            "moveX": 0,
+            "moveZ": 0,
+            "yaw": 0,
+            "jump": false,
+            "sprint": false,
+            "crouch": false,
+            "aim": false
+          },
+          "yaw": 0,
+          "pitch": 0,
+          "locked": false,
+          "tick": 127,
+          "backend": "WebGL2",
+          "fov": 1.5707963267948966,
+          "cameraY": 1.6400000000000001,
+          "renderScale": 0.5,
+          "diagnostics": {
+            "fps": 13.525016551593684,
+            "frameMs": 73.93706293706293,
+            "frameP95Ms": 83.90000000596046,
+            "drawCalls": 38,
+            "triangles": 4456,
+            "meshes": 38,
+            "simulationMs": 0.09999999403953552,
+            "tick": 124,
+            "backend": "WebGL2",
+            "resolution": "400 × 360"
+          },
+          "network": {
+            "phase": "connected",
+            "roomId": "fhrJEh4om",
+            "sessionId": "jylcpIcot",
+            "players": [
+              {
+                "id": "RpnG00Ygw",
+                "name": "Ana",
+                "connected": true
+              },
+              {
+                "id": "jylcpIcot",
+                "name": "Bruno",
+                "connected": true
+              }
+            ],
+            "latencyMs": 9.200000002980232,
+            "receivedBytesPerSecond": 8345.465276338171,
+            "sentBytesPerSecond": 4632.107023370633,
+            "corrections": 0,
+            "serverTick": 336,
+            "serverTickRate": 29.45042849882623,
+            "serverSimulationMs": 0.05889999999999418,
+            "pendingInputs": 2,
+            "authoritative": {
+              "version": 1,
+              "tick": 336,
+              "players": [
+                {
+                  "id": "RpnG00Ygw",
+                  "name": "Ana",
+                  "slot": 0,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 144,
+                  "state": {
+                    "position": {
+                      "x": 1.3,
+                      "y": 0,
+                      "z": -7.144444444444436
+                    },
+                    "velocity": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                },
+                {
+                  "id": "jylcpIcot",
+                  "name": "Bruno",
+                  "slot": 1,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 124,
+                  "state": {
+                    "position": {
+                      "x": 2,
+                      "y": 0,
+                      "z": -11
+                    },
+                    "velocity": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                }
+              ],
+              "metrics": {
+                "simulationMs": 0.05889999999999418,
+                "tickRate": 29.45042849882623,
+                "rejectedInputs": 0
+              }
+            },
+            "correctionDistance": 0
+          },
+          "remoteAvatars": 1
+        }
+      ],
+      "last-two-players-state.json": [
+        {
+          "state": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": -11
+            },
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grounded": false,
+            "crouched": false,
+            "jumpHeld": false
+          },
+          "intent": {
+            "moveX": 0,
+            "moveZ": 0,
+            "yaw": 0,
+            "jump": false,
+            "sprint": false,
+            "crouch": false,
+            "aim": false
+          },
+          "yaw": 0,
+          "pitch": 0,
+          "locked": false,
+          "tick": 6,
+          "backend": "WebGL2",
+          "fov": 1.5707963267948966,
+          "cameraY": 1.6400000000000001,
+          "renderScale": 1,
+          "diagnostics": {
+            "fps": 12.14476560593589,
+            "frameMs": 82.34000000059605,
+            "frameP95Ms": 83.40000000596046,
+            "drawCalls": 51,
+            "triangles": 8324,
+            "meshes": 28,
+            "simulationMs": 0.10000000894069672,
+            "tick": 6,
+            "backend": "WebGL2",
+            "resolution": "1000 × 760"
+          },
+          "network": {
+            "phase": "local",
+            "roomId": "",
+            "sessionId": "",
+            "players": [],
+            "latencyMs": null,
+            "receivedBytesPerSecond": 0,
+            "sentBytesPerSecond": 0,
+            "corrections": 0,
+            "serverTick": 0,
+            "serverTickRate": 0,
+            "serverSimulationMs": 0,
+            "pendingInputs": 3,
+            "authoritative": null,
+            "correctionDistance": 0
+          },
+          "remoteAvatars": 0
+        },
+        {
+          "state": {
+            "position": {
+              "x": 2,
+              "y": 0,
+              "z": -11
+            },
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "grounded": true,
+            "crouched": false,
+            "jumpHeld": false
+          },
+          "intent": {
+            "moveX": 0,
+            "moveZ": 0,
+            "yaw": 0,
+            "jump": false,
+            "sprint": false,
+            "crouch": false,
+            "aim": false
+          },
+          "yaw": 0,
+          "pitch": 0,
+          "locked": false,
+          "tick": 133,
+          "backend": "WebGL2",
+          "fov": 1.5707963267948966,
+          "cameraY": 1.6400000000000001,
+          "renderScale": 0.5,
+          "diagnostics": {
+            "fps": 13.48879321493738,
+            "frameMs": 74.13561643843781,
+            "frameP95Ms": 83.90000000596046,
+            "drawCalls": 38,
+            "triangles": 4456,
+            "meshes": 38,
+            "simulationMs": 0.19999998807907104,
+            "tick": 132,
+            "backend": "WebGL2",
+            "resolution": "400 × 360"
+          },
+          "network": {
+            "phase": "connected",
+            "roomId": "fhrJEh4om",
+            "sessionId": "jylcpIcot",
+            "players": [
+              {
+                "id": "jylcpIcot",
+                "name": "Bruno",
+                "connected": true
+              }
+            ],
+            "latencyMs": 9.200000002980232,
+            "receivedBytesPerSecond": 8345.465276338171,
+            "sentBytesPerSecond": 4632.107023370633,
+            "corrections": 0,
+            "serverTick": 342,
+            "serverTickRate": 30.982439153487842,
+            "serverSimulationMs": 0.04370000000017171,
+            "pendingInputs": 2,
+            "authoritative": {
+              "version": 1,
+              "tick": 342,
+              "players": [
+                {
+                  "id": "jylcpIcot",
+                  "name": "Bruno",
+                  "slot": 1,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 130,
+                  "state": {
+                    "position": {
+                      "x": 2,
+                      "y": 0,
+                      "z": -11
+                    },
+                    "velocity": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                }
+              ],
+              "metrics": {
+                "simulationMs": 0.04370000000017171,
+                "tickRate": 30.982439153487842,
+                "rejectedInputs": 0
+              }
+            },
+            "correctionDistance": 0
+          },
+          "remoteAvatars": 1
+        }
+      ],
+      "eight-players.json": {
+        "snapshots": [
+          {
+            "state": {
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 221,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 13.086778427759544,
+              "frameMs": 76.4129999999702,
+              "frameP95Ms": 83.8999999910593,
+              "drawCalls": 55,
+              "triangles": 4914,
+              "meshes": 55,
+              "simulationMs": 0.20000000298023224,
+              "tick": 219,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "K4XL1QEJp",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 9.5,
+              "receivedBytesPerSecond": 25688.36606535053,
+              "sentBytesPerSecond": 5464.061409662614,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 3,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": 2,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 194,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 12.888485310061572,
+              "frameMs": 77.5886363636025,
+              "frameP95Ms": 84.20000000298023,
+              "drawCalls": 48,
+              "triangles": 4688,
+              "meshes": 48,
+              "simulationMs": 0,
+              "tick": 191,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "fPdvBAYlD",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 2.6000000089406967,
+              "receivedBytesPerSecond": 24813.112132868177,
+              "sentBytesPerSecond": 5666.600040009769,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 4,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": -2,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 163,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 13.077223552602357,
+              "frameMs": 76.46883116875377,
+              "frameP95Ms": 83.79999999701977,
+              "drawCalls": 47,
+              "triangles": 4686,
+              "meshes": 47,
+              "simulationMs": 0.09999999403953552,
+              "tick": 160,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "8tNcqUEky",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 1.7000000029802322,
+              "receivedBytesPerSecond": 24583.166733160208,
+              "sentBytesPerSecond": 5667.732906803496,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 2,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": -8
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 132,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 12.967803375689147,
+              "frameMs": 77.11406249995343,
+              "frameP95Ms": 84.20000000298023,
+              "drawCalls": 28,
+              "triangles": 4224,
+              "meshes": 28,
+              "simulationMs": 0.20000000298023224,
+              "tick": 131,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "G1AVuF4xW",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 18,
+              "receivedBytesPerSecond": 24583.16673352638,
+              "sentBytesPerSecond": 5640.743702569404,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 2,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": 2,
+                "y": 0,
+                "z": -8
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 102,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 13.041065482796892,
+              "frameMs": 76.68085106382979,
+              "frameP95Ms": 83.79999999701977,
+              "drawCalls": 28,
+              "triangles": 4224,
+              "meshes": 28,
+              "simulationMs": 0.09999999403953552,
+              "tick": 93,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "QNY6YcnAS",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 16.30000001192093,
+              "receivedBytesPerSecond": 24810.632557136065,
+              "sentBytesPerSecond": 5636.054761650048,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 3,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": -2,
+                "y": 0,
+                "z": -8
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 73,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 12.921751615218952,
+              "frameMs": 77.38888888888889,
+              "frameP95Ms": 84.40000000596046,
+              "drawCalls": 28,
+              "triangles": 4224,
+              "meshes": 28,
+              "simulationMs": 0.20000000298023224,
+              "tick": 68,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "gFUlGLbKq",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 8.400000005960464,
+              "receivedBytesPerSecond": 24813.112132868177,
+              "sentBytesPerSecond": 5636.618029216067,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 3,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": -14
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 42,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 13.026939711363475,
+              "frameMs": 76.76399999976158,
+              "frameP95Ms": 83.59999999403954,
+              "drawCalls": 84,
+              "triangles": 5618,
+              "meshes": 84,
+              "simulationMs": 0.20000000298023224,
+              "tick": 42,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "FJ3eK0l0t",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 17.399999991059303,
+              "receivedBytesPerSecond": 14071.193538863105,
+              "sentBytesPerSecond": 2614.418187280262,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 2,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          },
+          {
+            "state": {
+              "position": {
+                "x": 2,
+                "y": 0,
+                "z": -14
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 6,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 12.92615931510029,
+              "frameMs": 77.36249999888241,
+              "frameP95Ms": 84.5,
+              "drawCalls": 28,
+              "triangles": 4224,
+              "meshes": 28,
+              "simulationMs": 0,
+              "tick": 0,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "TS6XHPK7t",
+              "sessionId": "YIV30Zs3R",
+              "players": [
+                {
+                  "id": "K4XL1QEJp",
+                  "name": "Persona 1",
+                  "connected": true
+                },
+                {
+                  "id": "fPdvBAYlD",
+                  "name": "Persona 2",
+                  "connected": true
+                },
+                {
+                  "id": "8tNcqUEky",
+                  "name": "Persona 3",
+                  "connected": true
+                },
+                {
+                  "id": "G1AVuF4xW",
+                  "name": "Persona 4",
+                  "connected": true
+                },
+                {
+                  "id": "QNY6YcnAS",
+                  "name": "Persona 5",
+                  "connected": true
+                },
+                {
+                  "id": "gFUlGLbKq",
+                  "name": "Persona 6",
+                  "connected": true
+                },
+                {
+                  "id": "FJ3eK0l0t",
+                  "name": "Persona 7",
+                  "connected": true
+                },
+                {
+                  "id": "YIV30Zs3R",
+                  "name": "Persona 8",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 3.7999999970197678,
+              "receivedBytesPerSecond": 0,
+              "sentBytesPerSecond": 0,
+              "corrections": 0,
+              "serverTick": 224,
+              "serverTickRate": 29.036608872522997,
+              "serverSimulationMs": 0.31860000000051514,
+              "pendingInputs": 2,
+              "authoritative": {
+                "version": 1,
+                "tick": 224,
+                "players": [
+                  {
+                    "id": "K4XL1QEJp",
+                    "name": "Persona 1",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 217,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "fPdvBAYlD",
+                    "name": "Persona 2",
+                    "slot": 1,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 189,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "8tNcqUEky",
+                    "name": "Persona 3",
+                    "slot": 2,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 160,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "G1AVuF4xW",
+                    "name": "Persona 4",
+                    "slot": 3,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 129,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "QNY6YcnAS",
+                    "name": "Persona 5",
+                    "slot": 4,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 98,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "gFUlGLbKq",
+                    "name": "Persona 6",
+                    "slot": 5,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 69,
+                    "state": {
+                      "position": {
+                        "x": -2,
+                        "y": 0,
+                        "z": -8
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "FJ3eK0l0t",
+                    "name": "Persona 7",
+                    "slot": 6,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 39,
+                    "state": {
+                      "position": {
+                        "x": 0,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  },
+                  {
+                    "id": "YIV30Zs3R",
+                    "name": "Persona 8",
+                    "slot": 7,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 3,
+                    "state": {
+                      "position": {
+                        "x": 2,
+                        "y": 0,
+                        "z": -14
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.31860000000051514,
+                  "tickRate": 29.036608872522997,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 7
+          }
+        ],
+        "upstreamBytes": 139836,
+        "downstreamBytes": 497863
+      },
+      "latency.json": [
+        {
+          "configuredRoundTripMs": 0,
+          "jitterMs": 0,
+          "snapshot": {
+            "state": {
+              "position": {
+                "x": 13.155555555555575,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 102,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 54.84126500512966,
+              "frameMs": 18.234444444461,
+              "frameP95Ms": 18,
+              "drawCalls": 29,
+              "triangles": 4202,
+              "meshes": 29,
+              "simulationMs": 0.20000000298023224,
+              "tick": 95,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "Ykm75Z3jV",
+              "sessionId": "CfKObRMtk",
+              "players": [
+                {
+                  "id": "CfKObRMtk",
+                  "name": "Latencia",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 1.8999999910593033,
+              "receivedBytesPerSecond": 5626.475216381557,
+              "sentBytesPerSecond": 5546.813532667713,
+              "corrections": 0,
+              "serverTick": 104,
+              "serverTickRate": 29.925318375462204,
+              "serverSimulationMs": 0.06109999999989668,
+              "pendingInputs": 2,
+              "authoritative": {
+                "version": 1,
+                "tick": 104,
+                "players": [
+                  {
+                    "id": "CfKObRMtk",
+                    "name": "Latencia",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 99,
+                    "state": {
+                      "position": {
+                        "x": 13.155555555555575,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.06109999999989668,
+                  "tickRate": 29.925318375462204,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 0
+          }
+        },
+        {
+          "configuredRoundTripMs": 80,
+          "jitterMs": 30,
+          "snapshot": {
+            "state": {
+              "position": {
+                "x": 13.38222222222224,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 292,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 54.56364242616471,
+              "frameMs": 18.327222222255337,
+              "frameP95Ms": 18.100000008940697,
+              "drawCalls": 29,
+              "triangles": 4202,
+              "meshes": 29,
+              "simulationMs": 0.09999999403953552,
+              "tick": 292,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "Ykm75Z3jV",
+              "sessionId": "CfKObRMtk",
+              "players": [
+                {
+                  "id": "CfKObRMtk",
+                  "name": "Latencia",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 129.40000000596046,
+              "receivedBytesPerSecond": 5680.81126315159,
+              "sentBytesPerSecond": 5768.435561664673,
+              "corrections": 2,
+              "serverTick": 292,
+              "serverTickRate": 29.11215496516536,
+              "serverSimulationMs": 0.10909999999967113,
+              "pendingInputs": 6,
+              "authoritative": {
+                "version": 1,
+                "tick": 292,
+                "players": [
+                  {
+                    "id": "CfKObRMtk",
+                    "name": "Latencia",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 285,
+                    "state": {
+                      "position": {
+                        "x": 13.38222222222224,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.10909999999967113,
+                  "tickRate": 29.11215496516536,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 0
+          }
+        },
+        {
+          "configuredRoundTripMs": 150,
+          "jitterMs": 30,
+          "snapshot": {
+            "state": {
+              "position": {
+                "x": 13.251111111111125,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 498,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 50.476724621424566,
+              "frameMs": 19.81111111111111,
+              "frameP95Ms": 19,
+              "drawCalls": 29,
+              "triangles": 4202,
+              "meshes": 29,
+              "simulationMs": 0.09999999403953552,
+              "tick": 493,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "Ykm75Z3jV",
+              "sessionId": "CfKObRMtk",
+              "players": [
+                {
+                  "id": "CfKObRMtk",
+                  "name": "Latencia",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 153.19999998807907,
+              "receivedBytesPerSecond": 6143.771245732543,
+              "sentBytesPerSecond": 5668.866226737758,
+              "corrections": 3,
+              "serverTick": 498,
+              "serverTickRate": 30.525863136012546,
+              "serverSimulationMs": 0.006699999998090789,
+              "pendingInputs": 7,
+              "authoritative": {
+                "version": 1,
+                "tick": 498,
+                "players": [
+                  {
+                    "id": "CfKObRMtk",
+                    "name": "Latencia",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 490,
+                    "state": {
+                      "position": {
+                        "x": 13.251111111111125,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.006699999998090789,
+                  "tickRate": 30.525863136012546,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 0
+          }
+        },
+        {
+          "configuredRoundTripMs": 250,
+          "jitterMs": 30,
+          "snapshot": {
+            "state": {
+              "position": {
+                "x": 13.041111111111123,
+                "y": 0,
+                "z": -11
+              },
+              "velocity": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "grounded": true,
+              "crouched": false,
+              "jumpHeld": false
+            },
+            "intent": {
+              "moveX": 0,
+              "moveZ": 0,
+              "yaw": 0,
+              "jump": false,
+              "sprint": false,
+              "crouch": false,
+              "aim": false
+            },
+            "yaw": 0,
+            "pitch": 0,
+            "locked": false,
+            "tick": 702,
+            "backend": "WebGL2",
+            "fov": 1.5707963267948966,
+            "cameraY": 1.6400000000000001,
+            "renderScale": 0.5,
+            "diagnostics": {
+              "fps": 50.2302218501465,
+              "frameMs": 19.908333333333335,
+              "frameP95Ms": 66.79999999701977,
+              "drawCalls": 29,
+              "triangles": 4202,
+              "meshes": 29,
+              "simulationMs": 0.09999999403953552,
+              "tick": 698,
+              "backend": "WebGL2",
+              "resolution": "400 × 360"
+            },
+            "network": {
+              "phase": "connected",
+              "roomId": "Ykm75Z3jV",
+              "sessionId": "CfKObRMtk",
+              "players": [
+                {
+                  "id": "CfKObRMtk",
+                  "name": "Latencia",
+                  "connected": true
+                }
+              ],
+              "latencyMs": 271.40000000596046,
+              "receivedBytesPerSecond": 5656.366856901341,
+              "sentBytesPerSecond": 5765.597323344634,
+              "corrections": 4,
+              "serverTick": 700,
+              "serverTickRate": 29.595783745186665,
+              "serverSimulationMs": 0.04219999999986612,
+              "pendingInputs": 10,
+              "authoritative": {
+                "version": 1,
+                "tick": 700,
+                "players": [
+                  {
+                    "id": "CfKObRMtk",
+                    "name": "Latencia",
+                    "slot": 0,
+                    "connected": true,
+                    "yaw": 0,
+                    "pitch": 0,
+                    "lastProcessedSequence": 691,
+                    "state": {
+                      "position": {
+                        "x": 13.041111111111123,
+                        "y": 0,
+                        "z": -11
+                      },
+                      "velocity": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "grounded": true,
+                      "crouched": false,
+                      "jumpHeld": false
+                    }
+                  }
+                ],
+                "metrics": {
+                  "simulationMs": 0.04219999999986612,
+                  "tickRate": 29.595783745186665,
+                  "rejectedInputs": 0
+                }
+              },
+              "correctionDistance": 0
+            },
+            "remoteAvatars": 0
+          }
+        }
+      ],
+      "last-latency-state.json": {
+        "snapshot": {
+          "state": {
+            "position": {
+              "x": 0.27999999999999214,
+              "y": 0,
+              "z": -11
+            },
+            "velocity": {
+              "x": -4.5,
+              "y": 0,
+              "z": 0
+            },
+            "grounded": true,
+            "crouched": false,
+            "jumpHeld": false
+          },
+          "intent": {
+            "moveX": 0,
+            "moveZ": 0,
+            "yaw": 0,
+            "jump": false,
+            "sprint": false,
+            "crouch": false,
+            "aim": false
+          },
+          "yaw": 0,
+          "pitch": 0,
+          "locked": false,
+          "tick": 790,
+          "backend": "WebGL2",
+          "fov": 1.5707963267948966,
+          "cameraY": 1.6400000000000001,
+          "renderScale": 0.5,
+          "diagnostics": {
+            "fps": 53.18991755572147,
+            "frameMs": 18.800555555522443,
+            "frameP95Ms": 17.80000001192093,
+            "drawCalls": 28,
+            "triangles": 4224,
+            "meshes": 28,
+            "simulationMs": 0,
+            "tick": 790,
+            "backend": "WebGL2",
+            "resolution": "400 × 360"
+          },
+          "network": {
+            "phase": "connected",
+            "roomId": "Ykm75Z3jV",
+            "sessionId": "CfKObRMtk",
+            "players": [
+              {
+                "id": "CfKObRMtk",
+                "name": "Latencia",
+                "connected": true
+              }
+            ],
+            "latencyMs": 257.90000000596046,
+            "receivedBytesPerSecond": 6032.105574122559,
+            "sentBytesPerSecond": 5613.551309795687,
+            "corrections": 4,
+            "serverTick": 788,
+            "serverTickRate": 29.983099204016455,
+            "serverSimulationMs": 0.044200000000273576,
+            "pendingInputs": 10,
+            "authoritative": {
+              "version": 1,
+              "tick": 788,
+              "players": [
+                {
+                  "id": "CfKObRMtk",
+                  "name": "Latencia",
+                  "slot": 0,
+                  "connected": true,
+                  "yaw": 0,
+                  "pitch": 0,
+                  "lastProcessedSequence": 779,
+                  "state": {
+                    "position": {
+                      "x": 1.7799999999999918,
+                      "y": 0,
+                      "z": -11
+                    },
+                    "velocity": {
+                      "x": -4.5,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "grounded": true,
+                    "crouched": false,
+                    "jumpHeld": false
+                  }
+                }
+              ],
+              "metrics": {
+                "simulationMs": 0.044200000000273576,
+                "tickRate": 29.983099204016455,
+                "rejectedInputs": 0
+              }
+            },
+            "correctionDistance": 0
+          },
+          "remoteAvatars": 0
+        },
+        "errors": [],
+        "serverExitCode": null,
+        "proxy": {
+          "upstream": 105558,
+          "downstream": 115980
+        }
+      }
+    }
+  }
+}

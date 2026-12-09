@@ -1,0 +1,63 @@
+{
+  "url": "http://10.10.30.28:5173",
+  "recordedAt": "2026-12-08T20:51:43.734Z",
+  "scope": "Dos contextos del mismo PC acceden por su IP de red; acceso desde otro equipo pendiente de prueba humana.",
+  "clients": [
+    {
+      "phase": "connected",
+      "room": "1DXnZsWaB",
+      "players": 4,
+      "backend": "WebGL2",
+      "combat": {
+        "health": 100,
+        "alive": true,
+        "ammo": 12,
+        "reserve": 60,
+        "state": "Idle",
+        "readyTick": 2248,
+        "respawnTick": 0,
+        "protectedUntilTick": 2269,
+        "fireHeld": false,
+        "shots": 0,
+        "reloads": 0,
+        "eliminations": 0,
+        "deaths": 0,
+        "lastShot": null
+      },
+      "muzzleForward": true,
+      "sockets": [
+        "ws://10.10.30.28:5173",
+        "ws://10.10.30.28:2567"
+      ],
+      "errors": []
+    },
+    {
+      "phase": "connected",
+      "room": "1DXnZsWaB",
+      "players": 4,
+      "backend": "WebGL2",
+      "combat": {
+        "health": 100,
+        "alive": true,
+        "ammo": 12,
+        "reserve": 60,
+        "state": "Equipping",
+        "readyTick": 2295,
+        "respawnTick": 0,
+        "protectedUntilTick": 2316,
+        "fireHeld": false,
+        "shots": 0,
+        "reloads": 0,
+        "eliminations": 0,
+        "deaths": 0,
+        "lastShot": null
+      },
+      "muzzleForward": true,
+      "sockets": [
+        "ws://10.10.30.28:5173",
+        "ws://10.10.30.28:2567"
+      ],
+      "errors": []
+    }
+  ]
+}

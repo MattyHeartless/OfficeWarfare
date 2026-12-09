@@ -1,0 +1,177 @@
+import { Client } from '@colyseus/sdk';
+import type { Room } from '@colyseus/sdk';
+import { arenaSnapshotSchema, guestSchema, neutralInput, pingSchema } from '@office/protocol';
+import type { ArenaSnapshot, PlayerInput } from '@office/protocol';
+import { createMovementState, playerCollider, mapSolids, createMapState } from '@office/simulation';
+import type { MovementInput, MovementState } from '@office/simulation';
+import { networkConfig, roomConfig } from '@office/game-config';
+import { maps } from '@office/game-config/maps';
+import type { MapId } from '@office/game-config/maps';
+import { MovementPredictor } from './predictor';
+import { SnapshotBuffer } from './snapshot-buffer';
+import type { ConnectionPhase, NetworkStatus } from './network-status';
+const storageKey = 'office-warfare.reconnection';
+export class NetworkManager {
+  readonly predictor: MovementPredictor;
+  private readonly storageKey: string;
+  readonly buffer = new SnapshotBuffer();
+  private room: Room | null = null;
+  private snapshot: ArenaSnapshot | null = null;
+  private phase: ConnectionPhase = 'local';
+  private needsReset = true;
+  private previousAlive = true;
+  private lastReceived = 0;
+  private latencyMs: number | null = null;
+  private lastPing = 0;
+  private nonce = 0;
+  private pings = new Map<number, number>();
+  private sent = 0;
+  private received = 0;
+  private rateStart = performance.now();
+  private sentRate = 0;
+  private receivedRate = 0;
+  private generation = 0;
+  private lastRoster = '';
+  private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
+  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, readonly mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.storageKey = `${storageKey}.${mapId}`; }
+  private publish() { this.onStatus(this.status()); }
+  private saveToken(token: string | null) {
+    try { if (token) sessionStorage.setItem(this.storageKey, JSON.stringify({ endpoint: this.endpoint, token })); else sessionStorage.removeItem(this.storageKey); }
+    catch (error) { console.warn('No se pudo guardar la reserva de reconexión en esta pestaña.', error); }
+  }
+  async restore() {
+    let saved: unknown;
+    try { const text = sessionStorage.getItem(this.storageKey); if (!text) return; saved = JSON.parse(text) as unknown; }
+    catch (error) { console.warn('No se pudo recuperar la reserva de esta pestaña.', error instanceof Error ? error.name : typeof error); this.saveToken(null); return; }
+    if (typeof saved !== 'object' || !saved || !('endpoint' in saved) || saved.endpoint !== this.endpoint || !('token' in saved) || typeof saved.token !== 'string') { this.saveToken(null); return; }
+    const token = saved.token;
+    await this.open(() => new Client(this.endpoint).reconnect(token));
+  }
+  async join(name: string) {
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, mapId: this.mapId });
+    if (!parsed.success) throw new Error('Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
+    await this.open(() => new Client(this.endpoint).joinOrCreate(roomConfig.name, parsed.data));
+  }
+  private async open(connect: () => Promise<Room>) {
+    if (this.room || this.phase === 'connecting') throw new Error('Ya hay una conexión en curso.');
+    const generation = ++this.generation;
+    this.phase = 'connecting'; this.needsReset = true; this.publish();
+    let joined: Room | null = null;
+    let expired = false;
+    let connectTimeout: ReturnType<typeof setTimeout> | undefined;
+    let snapshotTimeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const pending = connect();
+      void pending.then(async (room) => {
+        if (expired || generation !== this.generation) await room.leave();
+      }).catch((error: unknown) => { if (expired) console.warn('Se cerró un intento de conexión tardío.', error instanceof Error ? error.name : typeof error); });
+      joined = await Promise.race([pending, new Promise<never>((_, reject) => { connectTimeout = setTimeout(() => { expired = true; reject(new Error('La conexión tardó demasiado.')); }, roomConfig.joinTimeoutMs); })]);
+      clearTimeout(connectTimeout);
+      const room = joined;
+      if (generation !== this.generation) { await room.leave(); return; }
+      this.room = room;
+      room.reconnection.minUptime = 0; room.reconnection.minDelay = roomConfig.reconnectMinDelayMs;
+      room.reconnection.delay = roomConfig.reconnectMinDelayMs; room.reconnection.maxDelay = roomConfig.reconnectMaxDelayMs;
+      room.reconnection.maxRetries = roomConfig.reconnectRetries; room.reconnection.maxEnqueuedMessages = 0;
+      await new Promise<void>((resolve, reject) => {
+        snapshotTimeout = setTimeout(() => reject(new Error('La sala no respondió a tiempo. Vuelve a conectar.')), roomConfig.joinTimeoutMs);
+        room.onMessage<unknown>('snapshot', (payload) => {
+          const parsed = arenaSnapshotSchema.safeParse(payload);
+          if (!parsed.success) { console.error('Snapshot incompatible.', parsed.error); this.onError('La sala envió un estado incompatible.'); return; }
+          const data = parsed.data;
+          if (data.mapId !== this.mapId) { this.onError('La sala usa otro mapa. Vuelve a conectar.'); return; }
+          if (!this.needsReset && data.tick <= (this.snapshot?.tick ?? -1)) return;
+          const own = data.players.find((player) => player.id === room.sessionId);
+          if (!own) return;
+          const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+          this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
+          const solids = this.solids();
+          if (this.needsReset) {
+            this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
+            this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
+          } else if (data.mapState.lift.riders.includes(own.id) || !own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids);
+          this.previousAlive = own.combat.alive;
+          const roster = JSON.stringify(data.players.map((player) => [player.id, player.name, player.connected]));
+          if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
+          clearTimeout(snapshotTimeout); resolve();
+        });
+        room.onMessage<unknown>('pong', (payload) => {
+          const pong = pingSchema.safeParse(payload);
+          if (!pong.success) return;
+          const start = this.pings.get(pong.data.nonce);
+          if (start !== undefined) { this.latencyMs = performance.now() - start; this.pings.delete(pong.data.nonce); }
+        });
+        room.onMessage('notice', () => this.onError('La sala rechazó una entrada. Si ocurre de nuevo, vuelve a conectar.'));
+        room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
+        room.onReconnect(() => { this.needsReset = true; this.buffer.clear(); });
+        room.onError((code) => {
+          if (this.phase === 'reconnecting') console.warn('Se reintentará la conexión con la sala.');
+          else console.error('Conexión de sala rechazada. Código:', typeof code === 'number' ? code : 'transporte');
+          reject(new Error('No se pudo completar la conexión con la sala.'));
+        });
+        room.onLeave(() => {
+          if (this.room !== room) return;
+          this.room = null; this.phase = 'disconnected'; this.needsReset = true;
+          this.saveToken(null); this.buffer.clear(); this.publish(); clearTimeout(snapshotTimeout);
+          reject(new Error('Se cerró la conexión. Puedes volver a conectar.'));
+        });
+      });
+    } catch (error) {
+      if (joined && this.room === joined) { this.room = null; await joined.leave(); }
+      if (generation === this.generation) { this.phase = 'disconnected'; this.saveToken(null); this.publish(); }
+      // Un error del SDK puede contener una URL con token: conservar categoría, nunca el token.
+      console.error('No se pudo conectar a una sala.', error instanceof Error ? error.name : typeof error);
+      throw new Error('No se pudo conectar. Comprueba que el servidor esté disponible y vuelve a intentar.');
+    } finally { clearTimeout(connectTimeout); clearTimeout(snapshotTimeout); }
+  }
+  get connected() { return this.phase === 'connected' && !this.needsReset && !!this.room?.connection.isOpen; }
+  get active() { return this.phase !== 'local'; }
+  get players() { return this.snapshot?.players ?? []; }
+  get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
+  step(intent: MovementInput & { fire?: boolean; reload?: boolean; interact?: boolean; liftFloor?: number | null }): MovementState {
+    if (!this.connected || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
+    const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
+    this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
+    this.room?.send('input', frame);
+    if (this.localPlayer?.combat.alive === false || this.snapshot?.mapState.lift.riders.includes(this.room?.sessionId ?? '')) { this.predictor.nextSequence++; return this.predictor.state; }
+    return this.predictor.predict(frame, this.solids());
+  }
+  get mapState() { return this.snapshot?.mapState ?? createMapState(this.mapId); }
+  presentationTick(now: number) { return (this.snapshot?.tick ?? 0) + Math.max(0, Math.min(2, (now-this.lastReceived)*networkConfig.simulationHz/1000)); }
+  orientationPitch = 0;
+  solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider)]; }
+  update(now: number) {
+    if (this.connected && now - this.lastReceived > roomConfig.snapshotTimeoutMs) {
+      this.phase = 'reconnecting'; this.needsReset = true; this.publish(); this.room?.connection.close(1000, 'Sin actualizaciones.');
+    }
+    if (this.connected && now - this.lastPing >= roomConfig.pingIntervalMs) {
+      this.lastPing = now; const nonce = ++this.nonce; this.pings.set(nonce, now);
+      for (const [key, value] of this.pings) if (now - value > roomConfig.joinTimeoutMs) this.pings.delete(key);
+      this.room?.send('ping', { nonce });
+    }
+    if (now - this.rateStart >= 1000) {
+      const elapsed = (now - this.rateStart) / 1000; this.sentRate = this.sent / elapsed; this.receivedRate = this.received / elapsed;
+      this.sent = 0; this.received = 0; this.rateStart = now;
+    }
+  }
+  status(): NetworkStatus {
+    return { phase: this.phase, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected }) => ({ id, name, connected })),
+      latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
+      corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
+      serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };
+  }
+  debug() { return structuredClone({ ...this.status(), pendingInputs: this.predictor.pendingCount, authoritative: this.snapshot, correctionDistance: this.predictor.correctionDistance }); }
+  async leave() {
+    ++this.generation; const room = this.room; this.room = null;
+    this.phase = 'local'; this.snapshot = null; this.buffer.clear(); this.needsReset = true; this.lastRoster = '';
+    this.saveToken(null); this.pings.clear(); this.latencyMs = null; this.publish();
+    if (room) await room.leave();
+  }
+  dispose() {
+    ++this.generation; const room = this.room; this.room = null;
+    // Conservar el token al recargar; la salida voluntaria sí lo elimina.
+    if (room) { room.reconnection.enabled = false; room.connection.close(1000, 'Se cerró la vista.'); }
+    this.buffer.clear(); this.pings.clear();
+  }
+}

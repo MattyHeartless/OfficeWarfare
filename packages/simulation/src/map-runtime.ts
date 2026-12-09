@@ -1,0 +1,113 @@
+import { maps, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
+import type { MapId } from '@office/game-config/maps';
+import { fpsConfig, movementConfig, networkConfig } from '@office/game-config';
+import type { BoxCollider } from '@office/game-config';
+import type { ArenaPlayer, MapState, PlayerInput } from '@office/protocol';
+import type { Vec3 } from '@office/shared';
+import { canOccupy } from './collision';
+import { rayBox } from './combat';
+const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
+export function createMapState(id: MapId): MapState {
+  return { doors: id === 'office-tower' ? towerData.puertas.map(() => ({ open: false, changedTick: 0 })) : [],
+    lift: { floor: 0, y: 0, target: null, fromY: 0, startedTick: 0, arriveTick: 0, queue: [], riders: [] } };
+}
+export function mapSolids(id: MapId, state: MapState, tick: number): BoxCollider[] {
+  return [...maps[id].solids, ...(id === 'office-tower' ? towerData.puertas.flatMap((door, i) => {
+    const d = state.doors[i]!;
+    return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];
+  }) : [])];
+}
+export function insideLift(position: Vec3, y: number) {
+  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number];
+  return position.x > x0 && position.x < x1 && position.z > -z1 && position.z < -z0 && Math.abs(position.y - y) < 0.8;
+}
+/** Interacciones calculadas desde la pose oficial. Nunca acepta ID de puerta o posicion del cliente. */
+export class MapRuntime {
+  readonly state: MapState;
+  private nextUse = new Map<string, number>();
+  private pauseUntil = 0;
+  constructor(readonly id: MapId) { this.state = createMapState(id); }
+  remove(id: string) { this.nextUse.delete(id); this.state.lift.riders = this.state.lift.riders.filter(r => r !== id); }
+  solids(tick: number) { return mapSolids(this.id, this.state, tick); }
+  private toggle(index: number, tick: number, players: readonly ArenaPlayer[]) {
+    const d = this.state.doors[index]!;
+    if (tick - d.changedTick < ticks(config.doorSeconds) && d.changedTick !== 0) return false;
+    if (d.open) {
+      const box = sourceBox(towerData.puertas[index]!.caja, 'door');
+      if (players.some(p => p.combat.alive && !canOccupy(p.state.position, p.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight, [box]))) return false;
+    }
+    d.open = !d.open; d.changedTick = tick; return true;
+  }
+  private request(floor: number, tick: number, players: readonly ArenaPlayer[]) {
+    const lift = this.state.lift;
+    if (lift.target === null && lift.floor === floor) {
+      const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${floor + 1}`);
+      if (!this.state.doors[index]!.open) this.toggle(index, tick, players);
+      return;
+    }
+    if (lift.target !== floor && !lift.queue.includes(floor)) lift.queue.push(floor);
+  }
+  use(player: ArenaPlayer, input: PlayerInput, tick: number, players: readonly ArenaPlayer[]) {
+    if (this.id !== 'office-tower' || !player.connected || !player.combat.alive || (!input.interact && input.liftFloor === null) || tick < (this.nextUse.get(player.id) ?? 0)) return;
+    this.nextUse.set(player.id, tick + ticks(0.25));
+    const lift = this.state.lift, p = player.state.position;
+    if (input.liftFloor !== null && insideLift(p, lift.y)) { this.request(input.liftFloor, tick, players); return; }
+    if (!input.interact) return;
+    const eye = { ...p, y: p.y + (player.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
+    const dir = { x: Math.sin(input.yaw) * Math.cos(input.pitch), y: -Math.sin(input.pitch), z: Math.cos(input.yaw) * Math.cos(input.pitch) };
+    // Botones reales, con linea de vision; los de cabina se trasladan con ella.
+    for (const button of towerData.ascensor.botones) {
+      const pos = sourcePoint(button.pos), y = pos.y + (button.tipo === 'cabina' ? lift.y : 0);
+      if (button.tipo === 'cabina' && !insideLift(p, lift.y)) continue;
+      if (dir.x * button.normal[0]! >= 0) continue;
+      const box = { id: 'button', min: { x: pos.x-0.025, y: y-0.13, z: pos.z-0.18 }, max: { x: pos.x+0.025, y: y+0.13, z: pos.z+0.18 } };
+      const distance = rayBox(eye, dir, box, config.buttonReach);
+      if (distance !== null && !this.solids(tick).some(s => { const hit = rayBox(eye, dir, s, distance); return hit !== null && hit < distance - 0.06; })) { this.request(button.piso, tick, players); return; }
+    }
+    let nearest = -1, distance: number = config.reach;
+    for (const [i, door] of towerData.puertas.entries()) {
+      const pos = sourcePoint(door.centro), d = Math.hypot(pos.x-p.x, pos.z-p.z);
+      if (Math.abs(pos.y-eye.y) > 1.2 || d >= distance) continue;
+      // No activar puertas a traves de un muro intermedio.
+      const delta = { x: pos.x-eye.x, y: pos.y-eye.y, z: pos.z-eye.z }, length = Math.hypot(delta.x, delta.y, delta.z);
+      const direction = { x: delta.x/length, y: delta.y/length, z: delta.z/length };
+      if (maps[this.id].solids.some(s => { const hit = rayBox(eye, direction, s, length); return hit !== null && hit < length - 0.1; })) continue;
+      distance = d; nearest = i;
+    }
+    if (nearest < 0) return;
+    const door = towerData.puertas[nearest]!;
+    if (door.tipo === 'corrediza') this.request(door.piso, tick, players);
+    else this.toggle(nearest, tick, players);
+  }
+  update(tick: number, players: readonly ArenaPlayer[]) {
+    if (this.id !== 'office-tower') return;
+    const lift = this.state.lift;
+    lift.riders = lift.riders.filter(id => players.some(p => p.id === id && p.combat.alive));
+    if (lift.target !== null) {
+      const t = Math.min(1, (tick-lift.startedTick) / Math.max(1, lift.arriveTick-lift.startedTick)), smooth = t*t*(3-2*t);
+      lift.y = lift.fromY + (lift.target*config.floorHeight-lift.fromY)*smooth;
+      if (t === 1) {
+        lift.floor = lift.target; lift.target = null;
+        const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${lift.floor+1}`);
+        this.toggle(index, tick, players); this.pauseUntil = tick + ticks(config.doorSeconds + config.elevatorPauseSeconds);
+      }
+    } else if (lift.queue.length && tick >= this.pauseUntil) {
+      const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${lift.floor+1}`), door = this.state.doors[index]!;
+      if (lift.queue[0] === lift.floor) { lift.queue.shift(); this.request(lift.floor, tick, players); }
+      else if (door.open) { if (this.toggle(index, tick, players)) this.pauseUntil = tick + ticks(config.doorSeconds); }
+      else if (tick-door.changedTick >= ticks(config.doorSeconds)) {
+        lift.target = lift.queue.shift()!; lift.fromY = lift.y; lift.startedTick = tick;
+        lift.arriveTick = tick + ticks(Math.abs(lift.target-lift.floor)*config.elevatorSecondsPerFloor + config.elevatorBaseSeconds);
+        lift.riders = players.filter(p => p.combat.alive && insideLift(p.state.position, lift.y)).map(p => p.id);
+      }
+    }
+  }
+  carry(player: ArenaPlayer, input: PlayerInput): boolean {
+    const lift = this.state.lift;
+    if (!lift.riders.includes(player.id)) return false;
+    const p = player.state.position;
+    player.state = { ...player.state, position: { x: p.x, y: lift.y, z: p.z }, velocity: { x: 0, y: 0, z: 0 }, grounded: true, jumpHeld: input.jump };
+    if (lift.target === null) lift.riders = lift.riders.filter(id => id !== player.id);
+    return true;
+  }
+}

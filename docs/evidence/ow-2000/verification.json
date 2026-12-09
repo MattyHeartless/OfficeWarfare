@@ -1,0 +1,273 @@
+{
+  "recordedAt": "2026-12-08T20:32:24.040Z",
+  "source": "Árbol de trabajo; incorporación visual, sin combate",
+  "inspection": {
+    "id": "ow-2000",
+    "bytes": 1989580,
+    "sha256": "dfdc87c85e0fab644e17b5a01257c4f73efbc3c8e7da07c0a718ff50514bb65d",
+    "sourceArchive": "assets/weapons/Heckler & Koch P2000-officewarfareAsssets.zip",
+    "generator": "Khronos glTF Blender I/O v5.3.43",
+    "nodes": [
+      "Barrel",
+      "EjectPort",
+      "Frame",
+      "Hammer",
+      "Magazine",
+      "MagRelease",
+      "Muzzle",
+      "Slide",
+      "SlideRelease",
+      "Trigger",
+      "OW2000"
+    ],
+    "meshCount": 8,
+    "triangles": 11770,
+    "materials": [
+      "OW2000_Mat"
+    ],
+    "images": [
+      {
+        "mimeType": "image/webp",
+        "bufferView": 5
+      },
+      {
+        "mimeType": "image/webp",
+        "bufferView": 6
+      },
+      {
+        "mimeType": "image/webp",
+        "bufferView": 7
+      }
+    ],
+    "extensionsUsed": [
+      "EXT_texture_webp"
+    ],
+    "extensionsRequired": [
+      "EXT_texture_webp"
+    ],
+    "animations": [
+      {
+        "name": "Fire",
+        "durationSeconds": 0.18333333333333332,
+        "channels": 18
+      },
+      {
+        "name": "FireLast",
+        "durationSeconds": 0.18333333333333332,
+        "channels": 18
+      },
+      {
+        "name": "Reload",
+        "durationSeconds": 1.6666666666666667,
+        "channels": 18
+      },
+      {
+        "name": "ReloadEmpty",
+        "durationSeconds": 1.6666666666666667,
+        "channels": 18
+      }
+    ]
+  },
+  "regression": {
+    "unit": 62,
+    "unitFiles": 8,
+    "browser": 7,
+    "production": 2,
+    "multiplayer": 3
+  },
+  "importedModel": {
+    "weapon-model.json": {
+      "id": "ow-2000",
+      "meshes": 8,
+      "triangles": 11770,
+      "texturesReady": true,
+      "clips": [
+        "Fire",
+        "FireLast",
+        "Reload",
+        "ReloadEmpty"
+      ],
+      "activeClip": null,
+      "playing": false,
+      "elapsedSeconds": 0,
+      "durationSeconds": 0,
+      "sockets": [
+        "Muzzle",
+        "EjectPort"
+      ],
+      "pose": {
+        "Magazine": [
+          -1.8610232244142821e-9,
+          -0.06310400366783142,
+          0.024650000035762787
+        ],
+        "Slide": [
+          0,
+          0.035002999007701874,
+          0
+        ]
+      }
+    },
+    "weapon-animations.json": [
+      {
+        "id": "ow-2000",
+        "meshes": 8,
+        "triangles": 11770,
+        "texturesReady": true,
+        "clips": [
+          "Fire",
+          "FireLast",
+          "Reload",
+          "ReloadEmpty"
+        ],
+        "activeClip": "Fire",
+        "playing": false,
+        "elapsedSeconds": 0.18333333730697632,
+        "durationSeconds": 0.18333333730697632,
+        "sockets": [
+          "Muzzle",
+          "EjectPort"
+        ],
+        "pose": {
+          "Magazine": [
+            -1.8610232244142821e-9,
+            -0.06310400366783142,
+            0.024650000035762787
+          ],
+          "Slide": [
+            0,
+            0.035002999007701874,
+            0
+          ]
+        }
+      },
+      {
+        "id": "ow-2000",
+        "meshes": 8,
+        "triangles": 11770,
+        "texturesReady": true,
+        "clips": [
+          "Fire",
+          "FireLast",
+          "Reload",
+          "ReloadEmpty"
+        ],
+        "activeClip": "FireLast",
+        "playing": false,
+        "elapsedSeconds": 0.18333333730697632,
+        "durationSeconds": 0.18333333730697632,
+        "sockets": [
+          "Muzzle",
+          "EjectPort"
+        ],
+        "pose": {
+          "Magazine": [
+            -1.8610232244142821e-9,
+            -0.06310400366783142,
+            0.024650000035762787
+          ],
+          "Slide": [
+            0,
+            0.035002999007701874,
+            0.029999999329447746
+          ]
+        }
+      },
+      {
+        "id": "ow-2000",
+        "meshes": 8,
+        "triangles": 11770,
+        "texturesReady": true,
+        "clips": [
+          "Fire",
+          "FireLast",
+          "Reload",
+          "ReloadEmpty"
+        ],
+        "activeClip": "Reload",
+        "playing": false,
+        "elapsedSeconds": 1.6666666269302368,
+        "durationSeconds": 1.6666666269302368,
+        "sockets": [
+          "Muzzle",
+          "EjectPort"
+        ],
+        "pose": {
+          "Magazine": [
+            -1.8610232244142821e-9,
+            -0.06310400366783142,
+            0.024650000035762787
+          ],
+          "Slide": [
+            0,
+            0.035002999007701874,
+            0
+          ]
+        }
+      },
+      {
+        "id": "ow-2000",
+        "meshes": 8,
+        "triangles": 11770,
+        "texturesReady": true,
+        "clips": [
+          "Fire",
+          "FireLast",
+          "Reload",
+          "ReloadEmpty"
+        ],
+        "activeClip": "ReloadEmpty",
+        "playing": false,
+        "elapsedSeconds": 1.6666666269302368,
+        "durationSeconds": 1.6666666269302368,
+        "sockets": [
+          "Muzzle",
+          "EjectPort"
+        ],
+        "pose": {
+          "Magazine": [
+            -1.8610232244142821e-9,
+            -0.06310400366783142,
+            0.024650000035762787
+          ],
+          "Slide": [
+            0,
+            0.035002999007701874,
+            0
+          ]
+        }
+      }
+    ]
+  },
+  "browserTests": [
+    {
+      "name": "dibuja la oficina en WebGL2 y aplica los ajustes reales",
+      "durationMs": 2966
+    },
+    {
+      "name": "WASD, mouse, salto, postura, zoom y pausa usan entradas reales",
+      "durationMs": 19039
+    },
+    {
+      "name": "cierra entradas al perder foco",
+      "durationMs": 4762
+    },
+    {
+      "name": "el paso bajo bloquea de pie y deja pasar agachado sin atravesar el techo",
+      "durationMs": 17793
+    },
+    {
+      "name": "muestra un error útil si no hay motor gráfico disponible",
+      "durationMs": 715
+    },
+    {
+      "name": "selecciona automáticamente un motor disponible y publica medidas",
+      "durationMs": 5953
+    },
+    {
+      "name": "carga OW-2000 con texturas locales y reproduce las cuatro animaciones",
+      "durationMs": 19314
+    }
+  ],
+  "allReportsPassed": true
+}

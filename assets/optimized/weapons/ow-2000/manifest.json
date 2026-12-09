@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "ow-2000",
+  "name": "OW-2000",
+  "category": "sidearm",
+  "version": 1,
+  "model": "ow-2000.glb",
+  "source": "assets/source/weapons/ow-2000/OW2000.glb",
+  "editableBlend": null,
+  "units": "meters",
+  "authoredOrientation": {
+    "up": "+Y",
+    "forward": "-Z"
+  },
+  "babylonConversion": "Conversi\u00f3n glTF predeterminada de Babylon a su escena izquierda; sin rotaci\u00f3n adicional.",
+  "pivot": "Punto de apoyo de la mano, declarado en LEEME.md",
+  "triangles": 11770,
+  "meshes": 8,
+  "materials": [
+    "OW2000_Mat"
+  ],
+  "textures": "3 im\u00e1genes WebP integradas, EXT_texture_webp",
+  "sockets": {
+    "muzzle": "Muzzle",
+    "eject": "EjectPort"
+  },
+  "animations": {
+    "fire": "Fire",
+    "fireLast": "FireLast",
+    "reload": "Reload",
+    "reloadEmpty": "ReloadEmpty"
+  },
+  "lods": [],
+  "colliders": "No se utiliza la geometr\u00eda del recurso para colisi\u00f3n f\u00edsica o resultados de combate.",
+  "importProcessing": "Copia byte a byte del GLB suministrado, sin diezmar ni recomprimir.",
+  "sha256": "dfdc87c85e0fab644e17b5a01257c4f73efbc3c8e7da07c0a718ff50514bb65d",
+  "provenance": "assets/LICENSES.json#ow-2000",
+  "audio": {
+    "fire": "assets/optimized/weapons/ow-2000/fire.wav",
+    "metadata": "assets/source/weapons/ow-2000/audio.json",
+    "source": "tools/asset-pipeline/generate_weapon_audio.py"
+  }
+}

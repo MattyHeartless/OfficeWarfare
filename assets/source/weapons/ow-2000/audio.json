@@ -1,0 +1,13 @@
+{
+  "id": "ow-2000-fire",
+  "source": "tools/asset-pipeline/generate_weapon_audio.py",
+  "provenance": "Original procedural game sound; no external recordings",
+  "sampleRate": 44100,
+  "channels": 1,
+  "bits": 16,
+  "durationSeconds": 0.32,
+  "seed": 2000,
+  "peak": 0.9,
+  "rms": 0.06674738599061016,
+  "sha256": "ad5f41e6bd558868665f52762c151a7746983ed11e8a0263ac0cef39cd081cc1"
+}

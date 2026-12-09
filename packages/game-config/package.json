@@ -1,0 +1,1 @@
+{"name": "@office/game-config", "version": "0.0.0", "private": true, "type": "module", "exports": {".": "./src/index.ts", "./practice-map": "./src/practice-map.ts", "./weapon-assets": "./src/weapon-assets.ts", "./maps": "./src/maps.ts"}, "dependencies": {"@office/shared": "workspace:*"}}

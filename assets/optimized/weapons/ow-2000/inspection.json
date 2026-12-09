@@ -1,0 +1,67 @@
+{
+  "id": "ow-2000",
+  "bytes": 1989580,
+  "sha256": "dfdc87c85e0fab644e17b5a01257c4f73efbc3c8e7da07c0a718ff50514bb65d",
+  "sourceArchive": "assets/weapons/Heckler & Koch P2000-officewarfareAsssets.zip",
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "nodes": [
+    "Barrel",
+    "EjectPort",
+    "Frame",
+    "Hammer",
+    "Magazine",
+    "MagRelease",
+    "Muzzle",
+    "Slide",
+    "SlideRelease",
+    "Trigger",
+    "OW2000"
+  ],
+  "meshCount": 8,
+  "triangles": 11770,
+  "materials": [
+    "OW2000_Mat"
+  ],
+  "images": [
+    {
+      "mimeType": "image/webp",
+      "bufferView": 5
+    },
+    {
+      "mimeType": "image/webp",
+      "bufferView": 6
+    },
+    {
+      "mimeType": "image/webp",
+      "bufferView": 7
+    }
+  ],
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ],
+  "extensionsRequired": [
+    "EXT_texture_webp"
+  ],
+  "animations": [
+    {
+      "name": "Fire",
+      "durationSeconds": 0.18333333333333332,
+      "channels": 18
+    },
+    {
+      "name": "FireLast",
+      "durationSeconds": 0.18333333333333332,
+      "channels": 18
+    },
+    {
+      "name": "Reload",
+      "durationSeconds": 1.6666666666666667,
+      "channels": 18
+    },
+    {
+      "name": "ReloadEmpty",
+      "durationSeconds": 1.6666666666666667,
+      "channels": 18
+    }
+  ]
+}

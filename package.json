@@ -1,0 +1,36 @@
+{
+  "name": "office-warfare",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.18.2",
+  "engines": {
+    "node": ">=24.13.0 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm -r build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --reporter=default --reporter=json --outputFile=test-results-unit/report.json",
+    "test:e2e": "playwright test",
+    "test:production": "playwright test --config playwright.production.config.ts",
+    "test:multiplayer": "pnpm --filter @office/game-server build && playwright test --config playwright.multiplayer.config.ts",
+    "check:all": "pnpm check && pnpm test:e2e && pnpm test:production && pnpm test:multiplayer",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "inspect": "node tools/inspect.mjs",
+    "dev:lan": "pnpm --filter @office/game-server build && node tools/dev-lan.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "@colyseus/sdk": "0.18.10",
+    "typescript": "7.0.2",
+    "@types/node": "24.19.4",
+    "vitest": "5.1.2",
+    "vite": "8.4.2",
+    "@playwright/test": "1.65.2",
+    "tsx": "4.23.15",
+    "@office/protocol": "workspace:*",
+    "@office/game-config": "workspace:*",
+    "@babylonjs/core": "9.39.0",
+    "@babylonjs/loaders": "9.39.0"
+  }
+}

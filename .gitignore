@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.cache/
+.env
+.env.*
+!.env.example
+test-results/
+test-results-production/
+test-results-multiplayer/
+test-results-unit/
+playwright-report/
+*.tsbuildinfo
+.elasticAssist/
+*.blend1

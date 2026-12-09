@@ -1,0 +1,24 @@
+import type { Vec3 } from '@office/shared';
+import type { BoxCollider } from './index';
+import { practiceMap } from './practice-map';
+import { towerData } from './office-tower-data';
+export { towerData };
+export const mapIds = ['corporate-floor-practice', 'office-tower'] as const;
+export type MapId = typeof mapIds[number];
+export interface ArenaMap {
+  id: MapId; name: string; spawn: Vec3; spawnYaw: number; spawns: readonly Vec3[];
+  solids: readonly BoxCollider[]; stepHeight: number;
+}
+export function sourcePoint(v: readonly number[]): Vec3 { return { x: v[0]!, y: v[1]!, z: -v[2]! }; }
+export function sourceBox(v: readonly number[], id: string): BoxCollider {
+  return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };
+}
+export const maps: Record<MapId, ArenaMap> = {
+  'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
+  'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
+    spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
+    spawns: towerData.apariciones.map(s => sourcePoint(s.pos)),
+    solids: towerData.colisiones.map((box, i) => sourceBox(box, `tower-solid-${i}`)), stepHeight: 0.22 }
+};
+export const mapInteractionConfig = { reach: 2.2, buttonReach: 3, doorSeconds: 0.7,
+  elevatorPauseSeconds: 0.8, elevatorSecondsPerFloor: 1.5, elevatorBaseSeconds: 0.8, floorHeight: 3.6 } as const;

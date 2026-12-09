@@ -1,0 +1,22 @@
+import { test,expect } from '@playwright/test';
+test('carga edificio real, mueve con colisiones y conserva el mapa de practica',async({page},info)=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/?renderer=webgl2');
+  await expect(page.getByRole('button',{name:/Entrar a la oficina/})).toBeEnabled({timeout:30000});
+  const snap=()=>page.evaluate(()=>window.__officeDebug!.snapshot());
+  expect((await snap()).map.id).toBe('office-tower');
+  const visual=(await snap()).map.visual as {meshes:number;triangles:number;animations:number;texturesReady:boolean};
+  expect(visual.meshes).toBe(309);expect(visual.triangles).toBe(150684);expect(visual.animations).toBe(48);
+  await expect.poll(async()=>((await snap()).map.visual as typeof visual).texturesReady).toBe(true);
+  await page.getByRole('button',{name:/Entrar a la oficina/}).click();
+  await expect.poll(async()=>(await snap()).locked).toBe(true);
+  await page.screenshot({path:info.outputPath('office-tower-first-person.png')});
+  await page.keyboard.down('w');await expect.poll(async()=>(await snap()).state.position.x).toBeLessThan(7.5);await page.keyboard.up('w');
+  expect((await snap()).state.position.y).toBeGreaterThanOrEqual(-0.001);
+  await page.keyboard.press('Escape');
+  await info.attach('building-local.json',{body:JSON.stringify(await snap(),null,2),contentType:'application/json'});
+  await page.getByLabel('Escenario',{exact:true}).selectOption('corporate-floor-practice');
+  await expect(page).toHaveURL(/map=corporate-floor-practice/);
+  await expect(page.getByRole('button',{name:/Entrar a la oficina/})).toBeEnabled({timeout:30000});
+  expect((await snap()).map.id).toBe('corporate-floor-practice');expect(errors).toEqual([]);
+});

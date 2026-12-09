@@ -1,0 +1,50 @@
+import type { GameModeId, Vec3 } from '@office/shared';
+export const networkConfig = Object.freeze({ protocolVersion: 3, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const roomConfig = Object.freeze({
+  name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
+  pingIntervalMs: 1000, joinTimeoutMs: 10000,
+  snapshotBufferSize: 32, snapshotTimeoutMs: 3000,
+  reconnectMinDelayMs: 300, reconnectMaxDelayMs: 2000,
+  reconnectRetries: 20, maxInvalidMessages: 5
+});
+export const movementConfig = Object.freeze({ walkSpeed: 4.5, sprintSpeed: 7, crouchSpeed: 2.5, acceleration: 28, deceleration: 32, gravity: -24, jumpSpeed: 8, standingHeight: 1.8, crouchingHeight: 1.1, radius: 0.35 });
+export const fpsConfig = Object.freeze({
+  stepSeconds: 1 / networkConfig.simulationHz, maxFrameSeconds: 0.1, clockToleranceSeconds: 1e-9, groundTolerance: 0.00001,
+  eyeInset: 0.16, airControl: 0.35, aimSpeedMultiplier: 0.65,
+  aimFovMultiplier: 0.8, cameraResponse: 16, mouseRadians: 0.002,
+  minFov: 70, maxFov: 110, minSensitivity: 0.3, maxSensitivity: 3,
+  minRenderScale: 0.5, maxRenderScale: 1, bobAmplitude: 0.025, bobFrequency: 9,
+  diagnosticsIntervalMs: 250, shadowMapSize: 1024, menuRenderHz: 15
+});
+export interface ViewSettings { fov: number; sensitivity: number; renderScale: number; headBob: boolean; shadows: boolean }
+export const defaultViewSettings: Readonly<ViewSettings> = Object.freeze({ fov: 90, sensitivity: 1, renderScale: 1, headBob: false, shadows: true });
+export interface BoxCollider { readonly id: string; readonly min: Vec3; readonly max: Vec3 }
+export interface ModeDefinition { readonly id: GameModeId; readonly minPlayers: number; readonly maxPlayers: number; readonly teams: number; readonly durationSeconds: number; readonly scoreLimit: number; readonly roundsToWin: number; readonly respawn: boolean }
+export const modes = {
+  ffa: { id: 'ffa', minPlayers: 2, maxPlayers: 8, teams: 0, durationSeconds: 300, scoreLimit: 25, roundsToWin: 0, respawn: true },
+  'rounds-3v3': { id: 'rounds-3v3', minPlayers: 6, maxPlayers: 6, teams: 2, durationSeconds: 120, scoreLimit: 0, roundsToWin: 5, respawn: false },
+  tdm: { id: 'tdm', minPlayers: 2, maxPlayers: 8, teams: 2, durationSeconds: 480, scoreLimit: 60, roundsToWin: 0, respawn: true }
+} as const satisfies Record<GameModeId, ModeDefinition>;
+export interface WeaponDefinition {
+  readonly id: string; readonly name: string;
+  readonly category: 'rifle' | 'smg' | 'shotgun' | 'precision' | 'sidearm' | 'grenade';
+  readonly model: string; readonly magazineSize: number; readonly reserveAmmo: number;
+  readonly damage: number; readonly shotsPerSecond: number; readonly spreadRadians: number;
+  readonly accuracy: number; readonly recoil: number; readonly reloadSeconds: number;
+  readonly equipSeconds: number; readonly fireType: 'semi' | 'auto' | 'pellets' | 'throw';
+  readonly pellets: number; readonly moveSpeedMultiplier: number;
+  readonly animations: Readonly<Record<string, string>>; readonly effects: readonly string[];
+  readonly sounds: Readonly<Record<string, string>>; readonly icon: string;
+}
+export interface MapDefinition {
+  readonly id: string; readonly name: string; readonly model: string;
+  readonly colliders: readonly { readonly min: Vec3; readonly max: Vec3 }[];
+  readonly spawns: readonly Vec3[]; readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
+  readonly modes: readonly GameModeId[]; readonly maxPlayers: number;
+}
+
+/** Balance ficticio del primer ciclo de combate; ticks derivados de simulationHz. */
+export const combatConfig = Object.freeze({ maxHealth: 100, respawnSeconds: 3, spawnProtectionSeconds: 1,
+  weapon: { id: 'ow-2000', name: 'OW-2000', magazineSize: 12, reserveAmmo: 60, damage: 25,
+    shotsPerSecond: 5, reloadSeconds: 1.667, equipSeconds: 0.3, range: 60, fireType: 'semi' as const,
+    shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 } });

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "ow-2000",
+      "type": "weapon-model",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Paquete suministrado en el repositorio; la persona usuaria indica generaci\u00f3n con Blender.",
+      "sourceArchive": "assets/weapons/Heckler & Koch P2000-officewarfareAsssets.zip",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversaci\u00f3n.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjunt\u00f3 un documento de licencia o condiciones de redistribuci\u00f3n.",
+      "sha256": "dfdc87c85e0fab644e17b5a01257c4f73efbc3c8e7da07c0a718ff50514bb65d"
+    },
+    {
+      "id": "office-tower",
+      "type": "environment-model-and-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "sourceArchive": "assets\\scenario\\officewarfareScene.zip",
+      "projectPermission": "Uso solicitado expresamente para Office Warfare",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjunto un documento de licencia separado.",
+      "sha256": "ca72d316d4986bfbb2ccacf4f125eac356a75a7efdf9688003e711211a7c89da"
+    },
+    {
+      "id": "ow-2000-fire",
+      "type": "procedural-game-audio",
+      "providedBy": "Generado para este proyecto",
+      "provenance": "Sintesis original reproducible, sin grabaciones externas ni reproduccion de un arma comercial.",
+      "source": "tools/asset-pipeline/generate_weapon_audio.py",
+      "licenseDocument": null,
+      "projectPermission": "Creado para el uso solicitado en Office Warfare.",
+      "sha256": "ad5f41e6bd558868665f52762c151a7746983ed11e8a0263ac0cef39cd081cc1"
+    }
+  ]
+}

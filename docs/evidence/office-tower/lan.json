@@ -1,0 +1,65 @@
+{
+  "url": "http://10.10.30.28:5173",
+  "recordedAt": "2026-12-08T23:40:53.926Z",
+  "scope": "Dos contextos del mismo PC acceden por su IP de red; acceso desde otro equipo pendiente de prueba humana.",
+  "clients": [
+    {
+      "mapId": "office-tower",
+      "phase": "connected",
+      "room": "ifxLmrI41",
+      "players": 2,
+      "backend": "WebGL2",
+      "combat": {
+        "health": 100,
+        "alive": true,
+        "ammo": 12,
+        "reserve": 60,
+        "state": "Idle",
+        "readyTick": 9,
+        "respawnTick": 0,
+        "protectedUntilTick": 30,
+        "fireHeld": false,
+        "shots": 0,
+        "reloads": 0,
+        "eliminations": 0,
+        "deaths": 0,
+        "lastShot": null
+      },
+      "muzzleForward": true,
+      "sockets": [
+        "ws://10.10.30.28:5173",
+        "ws://10.10.30.28:2567"
+      ],
+      "errors": []
+    },
+    {
+      "mapId": "office-tower",
+      "phase": "connected",
+      "room": "ifxLmrI41",
+      "players": 2,
+      "backend": "WebGL2",
+      "combat": {
+        "health": 100,
+        "alive": true,
+        "ammo": 12,
+        "reserve": 60,
+        "state": "Idle",
+        "readyTick": 202,
+        "respawnTick": 0,
+        "protectedUntilTick": 223,
+        "fireHeld": false,
+        "shots": 0,
+        "reloads": 0,
+        "eliminations": 0,
+        "deaths": 0,
+        "lastShot": null
+      },
+      "muzzleForward": true,
+      "sockets": [
+        "ws://10.10.30.28:5173",
+        "ws://10.10.30.28:2567"
+      ],
+      "errors": []
+    }
+  ]
+}

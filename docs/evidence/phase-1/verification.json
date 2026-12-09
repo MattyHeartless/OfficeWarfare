@@ -1,0 +1,150 @@
+{
+  "recordedAt": "2026-12-08T18:46:35.236Z",
+  "source": "Árbol de trabajo, sin commit inicial",
+  "development": {
+    "stats": {
+      "startTime": "2026-12-08T18:45:22.123Z",
+      "duration": 48198.15,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "dibuja la oficina en WebGL2 y aplica los ajustes reales",
+        "status": "passed",
+        "durationMs": 3401
+      },
+      {
+        "title": "WASD, mouse, salto, postura, zoom y pausa usan entradas reales",
+        "status": "passed",
+        "durationMs": 15747
+      },
+      {
+        "title": "cierra entradas al perder foco",
+        "status": "passed",
+        "durationMs": 4631
+      },
+      {
+        "title": "el paso bajo bloquea de pie y deja pasar agachado sin atravesar el techo",
+        "status": "passed",
+        "durationMs": 13793
+      },
+      {
+        "title": "muestra un error útil si no hay motor gráfico disponible",
+        "status": "passed",
+        "durationMs": 506
+      },
+      {
+        "title": "selecciona automáticamente un motor disponible y publica medidas",
+        "status": "passed",
+        "durationMs": 8226
+      }
+    ],
+    "measurements": {
+      "entrance.json": {
+        "state": {
+          "position": {
+            "x": 11.653333333333348,
+            "y": 0,
+            "z": -11
+          },
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "grounded": true,
+          "crouched": false,
+          "jumpHeld": false
+        },
+        "yaw": 0,
+        "pitch": 0,
+        "locked": true,
+        "tick": 185,
+        "backend": "WebGL2",
+        "fov": 1.5707963267948966,
+        "cameraY": 1.6386263377682775,
+        "renderScale": 1,
+        "diagnostics": {
+          "fps": 21.39513511960257,
+          "frameMs": 46.739597315456244,
+          "frameP95Ms": 52.29999999701977,
+          "drawCalls": 29,
+          "triangles": 4202,
+          "meshes": 29,
+          "simulationMs": 0.10000000894069672,
+          "tick": 184,
+          "backend": "WebGL2",
+          "resolution": "1440 × 900"
+        }
+      },
+      "renderer.json": {
+        "state": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -11
+          },
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "grounded": true,
+          "crouched": false,
+          "jumpHeld": false
+        },
+        "yaw": 0,
+        "pitch": 0,
+        "locked": false,
+        "tick": 127,
+        "backend": "WebGL2",
+        "fov": 1.5707963267948966,
+        "cameraY": 1.6400000000000001,
+        "renderScale": 1,
+        "diagnostics": {
+          "fps": 20.077011821473388,
+          "frameMs": 49.80820895520164,
+          "frameP95Ms": 61,
+          "drawCalls": 28,
+          "triangles": 4224,
+          "meshes": 28,
+          "simulationMs": 0.09999999403953552,
+          "tick": 127,
+          "backend": "WebGL2",
+          "resolution": "1440 × 900"
+        }
+      },
+      "browser.json": {
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "logicalCpus": 16,
+        "pixelRatio": 1,
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      }
+    }
+  },
+  "production": {
+    "stats": {
+      "startTime": "2026-12-08T18:46:11.050Z",
+      "duration": 3299.1730000000002,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "tests": [
+      {
+        "title": "el build dibuja la arena y no expone herramientas internas",
+        "status": "passed",
+        "durationMs": 1683
+      }
+    ],
+    "measurements": {}
+  }
+}
