@@ -10,7 +10,7 @@ type Vec = { x: number; y: number; z: number };
  */
 export function pickupSpots(kind: PickupKind, spawns: readonly Vec[], tower: boolean): Vec[] {
   const classes: Record<PickupKind, readonly number[]> = tower
-    ? { vest: [0, 2], mug: [1], medkit: [3] } : { vest: [3, 6], mug: [4, 7], medkit: [5, 2] };
+    ? { vest: [0], mug: [1], medkit: [3], jug: [2] } : { vest: [3, 6], mug: [4, 7], medkit: [5, 2], jug: [1, 0] };
   const modulo = tower ? 4 : spawns.length;
   return spawns.filter((_, index) => classes[kind].includes(index % modulo)).map((p) => ({ x: p.x, y: p.y, z: p.z }));
 }
@@ -43,6 +43,7 @@ export class PickupSystem {
     const c = player.combat, cfg = pickupConfig[this.kind];
     if (this.kind === 'vest') { if (c.armor >= cfg.amount) return false; c.armor = cfg.amount; }
     else if (this.kind === 'medkit') { if (c.health >= 100) return false; c.health = Math.min(100, c.health + cfg.amount); }
+    else if (this.kind === 'jug') { if (c.jugs >= pickupConfig.jug.cap) return false; c.jugs++; }
     else { if (c.mugs >= pickupConfig.mug.cap) return false; c.mugs++; c.grenadeReadyTick = c.mugs >= pickupConfig.mug.cap ? 0 : c.grenadeReadyTick || tick + Math.ceil(pickupConfig.mug.rechargeSeconds * networkConfig.simulationHz); }
     return true;
   }

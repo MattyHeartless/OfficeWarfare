@@ -13,6 +13,8 @@ import { SnapshotBuffer } from './snapshot-buffer';
 import type { ConnectionPhase, NetworkStatus } from './network-status';
 const storageKey = 'office-warfare.reconnection';
 export class NetworkManager {
+  /** Clips que el servidor acaba de pagar al terminar una partida. */
+  onReward?: (reward: { total: number; balance: number; lines: { label: string; coins: number }[] }) => void;
   readonly predictor: MovementPredictor;
   private readonly storageKey: string;
   private listener: ((status: NetworkStatus) => void) | undefined;
@@ -111,6 +113,7 @@ export class NetworkManager {
           const start = this.pings.get(pong.data.nonce);
           if (start !== undefined) { this.latencyMs = performance.now() - start; this.pings.delete(pong.data.nonce); }
         });
+        room.onMessage<{ total: number; balance: number; lines: { label: string; coins: number }[] }>('reward', (reward) => this.onReward?.(reward));
         room.onMessage('notice', () => this.onError('La sala rechazó una entrada. Si ocurre de nuevo, vuelve a conectar.'));
         room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
         room.onReconnect(() => { this.needsReset = true; this.buffer.clear(); });
@@ -143,6 +146,7 @@ export class NetworkManager {
   get vests() { return this.snapshot?.vests ?? []; }
   get mugs() { return this.snapshot?.mugs ?? []; }
   get medkits() { return this.snapshot?.medkits ?? []; }
+  get jugs() { return this.snapshot?.jugs ?? []; }
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
   step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
@@ -175,7 +179,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat }) => ({ id, name, connected, appearance, points, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby,
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby,
       latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

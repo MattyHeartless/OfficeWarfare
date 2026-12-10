@@ -11,7 +11,11 @@ function duel(distance: number) {
   a.combat.protectedUntilTick = 0; b.combat.protectedUntilTick = 0;
   return { world, a, b };
 }
-const throwMug = (world: ArenaSimulation, id = 'a', yaw = Math.PI / 2) => world.step(new Map([[id, { ...neutralInput(world.tick, yaw), grenade: true }]]));
+// Sacar la taza (G) y lanzarla con clic.
+const throwMug = (world: ArenaSimulation, id = 'a', yaw = Math.PI / 2) => {
+  world.step(new Map([[id, { ...neutralInput(world.tick, yaw), grenade: true }]]));
+  world.step(new Map([[id, { ...neutralInput(world.tick, yaw), fire: true }]]));
+};
 const run = (world: ArenaSimulation, seconds: number) => { for (let i = 0; i < seconds * hz; i++) world.step(new Map()); };
 
 describe('Taza granada', () => {
@@ -26,6 +30,17 @@ describe('Taza granada', () => {
     expect(world.grenades.list[0]?.exploded).toBe(true);
     run(world, grenadeConfig.lingerSeconds + 0.5);
     expect(world.grenades.list).toHaveLength(0);
+  });
+  it('G solo la pone en la mano; se lanza con clic sin disparar el arma, y un número de arma la guarda', () => {
+    const { world, a } = duel(30);
+    world.step(new Map([['a', { ...neutralInput(world.tick, Math.PI / 2), grenade: true }]]));
+    run(world, 1);
+    expect(a.combat.held).toBe('mug'); expect(a.combat.mugs).toBe(1); expect(world.grenades.list).toHaveLength(0);
+    world.step(new Map([['a', { ...neutralInput(world.tick, Math.PI / 2), draw: true }]]));
+    expect(a.combat.held).toBeNull();
+    const shots = a.combat.shots;
+    throwMug(world); run(world, 0.5);
+    expect(a.combat.held).toBeNull(); expect(a.combat.shots).toBe(shots); expect(world.grenades.list).toHaveLength(1);
   });
   it('no hay otra hasta que pasa el tiempo de recarga', () => {
     const { world } = duel(30);

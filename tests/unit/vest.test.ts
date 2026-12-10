@@ -33,7 +33,7 @@ it('al pasar sobre un chaleco se recoge, desaparece y reaparece a los 30 s', () 
 it('en Prop Hunt no hay chalecos', () => {
   expect(new ArenaSimulation('office-tower-props', 1).vests.positions).toHaveLength(0);
   const tower = new ArenaSimulation('office-tower', 1);
-  expect(tower.vests.positions).toHaveLength(12); expect(tower.vests.list().filter(Boolean)).toHaveLength(4);
+  expect(tower.vests.positions).toHaveLength(6); expect(tower.jugs.list().filter(Boolean)).toHaveLength(3); expect(tower.vests.list().filter(Boolean)).toHaveLength(4);
   expect(tower.mugs.list().filter(Boolean)).toHaveLength(3); expect(tower.medkits.list().filter(Boolean)).toHaveLength(3);
 });
 
@@ -75,4 +75,32 @@ it('el botiquín cura 50 y no se gasta si ya tienes la vida llena', () => {
   p.combat.health = 30; sim.step(new Map());
   expect(sim.medkits.list().filter(Boolean)).toHaveLength(1);
   expect(p.combat.health).toBe(80);
+});
+
+it('el garrafón se recoge del piso, se lanza con H y moja sin hacer daño', () => {
+  const { sim, p } = player();
+  const spot = sim.jugs.positions[0]!;
+  p.state.position = { ...p.state.position, x: spot.x, y: spot.y, z: spot.z }; sim.step(new Map());
+  expect(p.combat.jugs).toBe(1);
+  sim.step(new Map([['a', { ...neutralInput(1, 0, 1.55), jug: true }]]));
+  expect(p.combat.held).toBe('jug');
+  sim.step(new Map([['a', { ...neutralInput(2, 0, 1.55), fire: true }]]));
+  expect(p.combat.jugs).toBe(0);
+  for (let i = 0; i < 4 * 30; i++) sim.step(new Map([['a', neutralInput(i + 2, 0, 1.55)]]));
+  expect(p.combat.wet?.strength ?? 0).toBeGreaterThan(0);
+  expect(p.combat.health).toBe(100);
+});
+
+it('el teclado pega de cerca un instante después, gasta teclas y sin teclas pega a la mitad', () => {
+  const sim = new ArenaSimulation('corporate-floor-practice', 1);
+  const a = sim.addPlayer('a', 'A'), b = sim.addPlayer('b', 'B');
+  a.state.position = { x: 0, y: 0, z: 0 }; b.state.position = { x: 0, y: 0, z: 1.2 }; a.yaw = 0; b.combat.protectedUntilTick = 0;
+  let seq = 0;
+  const run = (ticks: number, fire: boolean) => { for (let i = 0; i < ticks; i++) sim.step(new Map([['a', { ...neutralInput(seq++, 0, 0), slot: 6, fire }]])); };
+  run(20, false); expect(a.combat.weapon).toBe('ow-teclado');
+  b.combat.protectedUntilTick = 0;
+  run(1, true); expect(b.combat.health).toBe(100);
+  run(10, false); expect(b.combat.health).toBe(55); expect(a.combat.ammo).toBe(104 - 18);
+  a.combat.ammo = 0; run(20, false); run(1, true); run(10, false);
+  expect(b.combat.health).toBe(55 - 22);
 });

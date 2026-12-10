@@ -1,3 +1,4 @@
+import { weaponCategory } from '@office/game-config';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -19,6 +20,8 @@ import { AvatarAnimationLayer } from './avatar-animation-layer';
 import { weaponResourceUrls } from '../assets/weapon-resources';
 import { weaponSlots } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
+import type { Ejections } from './ejections';
+import { teclasVolando } from './teclasVolando.js';
 import type { WeaponAssetId } from '@office/game-config/weapon-assets';
 import modelUrl from '../../../../assets/optimized/characters/office-worker/office-worker.glb?url';
 
@@ -41,6 +44,10 @@ interface Avatar {
   deathUntil: number;
   weaponId: WeaponAssetId;
   grip: TransformNode;
+  grips: { gun: TransformNode; keyboard: TransformNode };
+  swingName: string;
+  swingUntil: number;
+  hitTick: number;
   weaponPose: { node: TransformNode; position: Vector3; quaternion: Quaternion | null }[];
   spine: { node: TransformNode; rest: Quaternion }[];
   flash: ReturnType<typeof MeshBuilder.CreateSphere>;
@@ -111,6 +118,32 @@ export class RemoteAvatars {
     }
   }
 
+  /** Casquillos de los demás jugadores; los pone la sesión (viven en la escena del mundo). */
+  ejections: Ejections | null = null;
+
+  private flying: ReturnType<typeof teclasVolando>[] = [];
+
+  /** Arrojable en la mano de otro jugador: sigue la posición de la mano y siempre va derecho. */
+  throwables: Partial<Record<'mug' | 'jug', AssetContainer>> = {};
+  private heldItems = new Map<string, { kind: 'mug' | 'jug'; pivot: TransformNode }>();
+  private showHeld(grip: TransformNode, id: string, kind: 'mug' | 'jug' | null, yaw: number) {
+    let item = this.heldItems.get(id);
+    if (item && item.kind !== kind) { item.pivot.dispose(); this.heldItems.delete(id); item = undefined; }
+    const library = kind && this.throwables[kind];
+    if (!kind || !library) return;
+    if (!item) {
+      const pivot = new TransformNode(`held-${kind}-${id}`, this.scene);
+      for (const node of library.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true }).rootNodes) node.parent = pivot;
+      for (const mesh of pivot.getChildMeshes()) mesh.isPickable = false;
+      pivot.scaling.setAll(kind === 'mug' ? 2.2 : 0.7);
+      item = { kind, pivot }; this.heldItems.set(id, item);
+    }
+    grip.computeWorldMatrix(true);
+    item.pivot.position.copyFrom(grip.getAbsolutePosition());
+    if (kind === 'jug') item.pivot.position.y -= 0.08;
+    item.pivot.rotation.y = yaw;
+  }
+
   private buildWeapon(grip: TransformNode, id: WeaponAssetId) {
     const weapon = this.weaponLibraries[id].instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
     for (const node of weapon.rootNodes) {
@@ -122,7 +155,8 @@ export class RemoteAvatars {
     }
     const weaponNodes = weapon.rootNodes.flatMap((node) => [node, ...node.getDescendants()])
       .filter((node): node is TransformNode => node instanceof TransformNode);
-    const muzzle = weaponNodes.find((node) => node.name === weaponAssets[id].sockets.muzzle);
+    const socket = (weaponAssets[id].sockets as { muzzle?: string }).muzzle;
+    const muzzle = weaponNodes.find((node) => node.name === socket) ?? (socket ? undefined : weaponNodes[0]);
     const hammer = weaponNodes.find((node) => node.name === 'Hammer') ?? null;
     if (!muzzle) throw new Error(`Falta la boca del arma remota ${id}.`);
     const flash = MeshBuilder.CreateSphere('remote-muzzle-flash', { diameter: 0.04, segments: 4 }, this.scene);
@@ -164,7 +198,10 @@ export class RemoteAvatars {
     }
     const grip = descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Arma').at(-1);
     if (!grip) throw new Error('Falta el punto de agarre de la pistola.');
-    const held = this.buildWeapon(grip, player.combat.weapon);
+    const keyboardGrip = descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'GripTeclado').at(-1);
+    if (!keyboardGrip) throw new Error('Falta el punto de agarre del teclado.');
+    const grips = { gun: grip, keyboard: keyboardGrip };
+    const held = this.buildWeapon(weaponCategory(player.combat.weapon) === 'melee' ? keyboardGrip : grip, player.combat.weapon);
     const spine = ['Spine', 'Chest'].map((name) => {
       const node = model.skeletons[0]?.bones.find((bone) => bone.name === name)?.getTransformNode();
       if (!node?.rotationQuaternion) throw new Error(`Falta el hueso ${name}.`);
@@ -178,12 +215,17 @@ export class RemoteAvatars {
     labelMaterial.backFaceCulling = false; label.material = labelMaterial;
     return { root, label, model, labelMaterial, texture, materials, text: '',
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
-      ...held, weaponClip: null,
+      ...held, grips, swingName: 'Golpe_Teclado_A', swingUntil: 0, hitTick: player.combat.lastShot?.tick ?? -1, weaponClip: null,
       spine, shots: player.combat.shots, reloads: player.combat.reloads,
       vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
 
   update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number) {
+    for (const [id, item] of this.heldItems) {
+      const owner = players.find((p) => p.id === id);
+      if (!owner || !owner.combat.alive || owner.combat.held !== item.kind) { item.pivot.dispose(); this.heldItems.delete(id); }
+    }
+    this.flying = this.flying.filter((fx) => { fx.update(0.016); if (fx.terminado) fx.dispose(); return !fx.terminado; });
     const elapsed = this.previousTime === null ? 0 : Math.max(0, Math.min(0.1, nowSeconds - this.previousTime));
     this.previousTime = nowSeconds;
     const ids = new Set(players.filter((p) => p.id !== ownId).map((p) => p.id));
@@ -203,9 +245,11 @@ export class RemoteAvatars {
       avatar.label.setEnabled(!hiding);
       if (player.combat.weapon !== avatar.weaponId) {
         avatar.weapon.dispose(); avatar.flash.dispose(); avatar.flashMaterial.dispose();
-        Object.assign(avatar, this.buildWeapon(avatar.grip, player.combat.weapon)); avatar.weaponClip = null;
+        Object.assign(avatar, this.buildWeapon(weaponCategory(player.combat.weapon) === 'melee' ? avatar.grips.keyboard : avatar.grips.gun, player.combat.weapon)); avatar.weaponClip = null; avatar.swingUntil = 0;
       }
-      for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding);
+      const holding = hiding ? null : player.combat.held;
+      for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding && !holding);
+      this.showHeld(avatar.grips.gun, player.id, holding, player.yaw);
       const p = player.state.position;
       avatar.root.position.set(p.x, p.y, p.z);
       avatar.root.rotation.y = player.yaw;
@@ -229,12 +273,28 @@ export class RemoteAvatars {
       avatar.yaw = player.yaw;
       avatar.pitch = player.pitch;
       // La pistola se sostiene al frente también al caminar y recargar.
-      avatar.upper.update(hiding ? name : 'Apuntar_Pistola', hiding ? speedRatio : 1, elapsed);
+      const melee = weaponCategory(avatar.weaponId) === 'melee';
+      if (melee && player.combat.shots > avatar.shots) { avatar.swingName = player.combat.shots % 2 ? 'Golpe_Teclado_A' : 'Golpe_Teclado_B'; avatar.swingUntil = nowSeconds + 0.6; }
+      if (melee && player.combat.reloads > avatar.reloads) { avatar.swingName = 'Recargar_Teclado'; avatar.swingUntil = nowSeconds + 1.8; }
+      const swinging = melee && nowSeconds < avatar.swingUntil;
+      const upperName = hiding ? name : swinging ? avatar.swingName : melee ? 'Sostener_Teclado' : 'Apuntar_Pistola';
+      avatar.upper.update(upperName, hiding ? speedRatio : 1, elapsed, !swinging);
+      const strike = player.combat.lastShot;
+      if (melee && strike && strike.tick !== avatar.hitTick) {
+        const keyboard = avatar.weaponPose.find((pose) => pose.node.name === 'Teclado')?.node;
+        if (keyboard) this.flying.push(teclasVolando({ Vector3, Quaternion }, new Vector3(strike.point.x, strike.point.y, strike.point.z), new Vector3(Math.sin(player.yaw), 0.2, Math.cos(player.yaw)), { teclado: keyboard, suelo: p.y, arrancar: false }));
+      }
+      avatar.hitTick = strike?.tick ?? -1;
       let weaponAction: string | null = null;
       if (player.combat.reloads > avatar.reloads) weaponAction = player.combat.ammo === 0 ? 'ReloadEmpty' : 'Reload';
       if (player.combat.shots > avatar.shots) {
         weaponAction = player.combat.ammo === 0 ? 'FireLast' : 'Fire';
-        avatar.flashUntil = nowSeconds + 0.05;
+        if (weaponCategory(player.combat.weapon) !== 'melee') avatar.flashUntil = nowSeconds + 0.05;
+      }
+      if (this.ejections && (weaponAction === 'Fire' || weaponAction === 'FireLast') && !hiding) {
+        const parts = avatar.weaponPose.map((pose) => pose.node);
+        const port = parts.find((node) => node.name === 'EjectPort'), tip = parts.find((node) => node.name === (weaponAssets[avatar.weaponId].sockets as { muzzle?: string }).muzzle);
+        if (port && tip) this.ejections.disparar(avatar.weaponId, { puerto: port, boca: tip });
       }
       avatar.shots = player.combat.shots;
       avatar.reloads = player.combat.reloads;

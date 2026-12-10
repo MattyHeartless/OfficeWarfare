@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   characterCatalog, characterCategories, characterPieceColor, characterStorageKey, fabricColors,
-  cleanPlayerName, parseCharacterLook, playerNameStorageKey, randomCharacterLook, readCharacterLook, readPlayerName, selectCharacterPiece, skinColors,
+  cleanPlayerName, defaultCharacterLook, parseCharacterLook, playerNameStorageKey, randomCharacterLook, readCharacterLook, readPlayerName, selectCharacterPiece, skinColors,
 } from '../assets/character-catalog';
 import type { CharacterCategory, CharacterColor } from '../assets/character-catalog';
 import type { createCharacterPreview } from '../game/character-preview';
 import './character-creator.css';
+import { freePieces, hasPiece, itemPrice, lockedPieces, pieceItem, restrictLook } from '@office/game-config/shop';
 
 const categoryLabels: Record<CharacterCategory, string> = {
   cabeza: 'Cabeza', torso: 'Torso', piernas: 'Pantalón', zapatos: 'Calzado', accesorio: 'Accesorios',
 };
 
-export function CharacterCreator({ onClose }: { onClose(): void }) {
+/** `fresh` = godín nuevo (empieza en blanco); `onSaved` avisa que se guardó, no solo que se cerró. */
+export function CharacterCreator({ onClose, onSaved, fresh = false, owned = null }: { onClose(): void; onSaved?(): void; fresh?: boolean; owned?: readonly string[] | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createCharacterPreview>> | null>(null);
-  const [look, setLook] = useState(readCharacterLook);
+  // `owned` = piezas de la cuenta; null (invitado) = todo abierto.
+  const [look, setLook] = useState(() => { const start = fresh ? defaultCharacterLook : readCharacterLook(); return fresh && owned ? restrictLook(start, owned) : start; });
   const [name, setName] = useState(readPlayerName);
   const [category, setCategory] = useState<CharacterCategory>('cabeza');
   const [ready, setReady] = useState(false);
@@ -64,11 +67,22 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
   }, [ready, category]);
 
   const nameReady = name.trim().length > 0;
+  const locked = owned ? lockedPieces(look, owned) : [];
+  /** "Al azar" solo combina lo que ya es tuyo. */
+  function shuffle() {
+    const random = randomCharacterLook();
+    if (owned) for (const group of characterCategories) {
+      const mine = characterCatalog[group].filter(({ id }) => hasPiece(owned, group, id));
+      random[group] = mine[Math.floor(Math.random() * mine.length)]?.id ?? freePieces[group][0]!;
+    }
+    setLook(random);
+  }
   function save() {
-    if (!nameReady) return;
+    if (!nameReady || locked.length) return;
     try {
       localStorage.setItem(characterStorageKey, JSON.stringify(look));
       localStorage.setItem(playerNameStorageKey, name.trim());
+      onSaved?.();
       onClose();
     } catch (error) {
       console.error('No se pudo guardar el personaje.', error);
@@ -106,7 +120,7 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
       <header className="character-top">
         <button type="button" className="character-close" onClick={onClose} autoFocus>← Volver al menú</button>
         <h1 id="character-title"><span>Crear</span> <span>personaje</span></h1>
-        <button type="button" className="character-random" onClick={() => setLook(randomCharacterLook())}>Al azar <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="8.5" cy="15.5" r="1" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1" fill="currentColor" /></svg></button>
+        <button type="button" className="character-random" onClick={shuffle}>Al azar <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="8.5" cy="15.5" r="1" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1" fill="currentColor" /></svg></button>
       </header>
       <section className="character-stage" aria-label="Vista previa">
         <div className="character-rug" aria-hidden="true" />
@@ -145,9 +159,10 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
             <div className="character-pieces" role="group" aria-label={categoryLabels[category]}>
               {characterCatalog[category].map((piece) => <button key={piece.id} type="button"
                 aria-pressed={look[category] === piece.id}
+                className={owned && !hasPiece(owned, category, piece.id) ? 'is-locked' : undefined}
                 onClick={() => setLook((current) => selectCharacterPiece(current, category, piece.id))}>
                 {images[piece.id] ? <img src={images[piece.id]} alt="" /> : <i className="character-piece-empty" aria-hidden="true" />}
-                <span>{piece.nombre}</span>
+                <span>{piece.nombre}{owned && !hasPiece(owned, category, piece.id) && <small>🔒 📎 {itemPrice(pieceItem(category, piece.id))}</small>}</span>
               </button>)}
             </div>
             <details className="character-import">
@@ -162,8 +177,9 @@ export function CharacterCreator({ onClose }: { onClose(): void }) {
         </div>
         <footer className="character-footer">
           {saveError && <p className="error-message" role="alert">{saveError}</p>}
+          {!!locked.length && <p className="character-required" role="status">Te la estás probando: para guardar, quita lo que tiene 🔒 o consíguelo en la Tesorería.</p>}
           {!nameReady && <p className="character-required" role="status">Escribe tu nombre para poder guardar.</p>}
-          <button type="button" className="primary character-save" disabled={!nameReady} onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
+          <button type="button" className="primary character-save" disabled={!nameReady || !!locked.length} onClick={save}>Guardar personaje <span aria-hidden="true">↗</span></button>
         </footer>
       </section>
     </div>

@@ -1,5 +1,12 @@
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell, pickupSpots } from '@office/simulation';
 import { createPickupEffects } from './pickup-effects';
+import { createEjections } from './ejections';
+import { createJugEffects } from './jug-effects';
+import { releasePoint } from './throwable-view';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { mugModelUrl } from '../assets/weapon-resources';
+import jugModelUrl from '../../../../assets/optimized/effects/garrafon/OWGarrafon.glb?url';
 import type { PickupKind } from '@office/game-config';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
@@ -86,7 +93,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
     let deathStart: number | null = null; const deathRoll = (Math.random() < 0.5 ? -1 : 1) * 1.1;
     const pickupEffects = await createPickupEffects(world.scene);
-    let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [] };
+    let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [], jug: [] };
     const grenadeEffects = await createGrenadeEffects(world.scene, (name, source) => {
       emitSound(name, source);
       // La taza al explotar deja una mancha de café en el piso.
@@ -101,7 +108,20 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       start: () => combatAudio.loopStart('ascensor_motor'),
       move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); },
       stop: () => combatAudio.loopStop() } });
+    // Casquillos de los demás: el piso es el de la planta donde caen.
+    const worldEjections = await createEjections(world.scene, {
+      suelo: (pos) => isTower(mapId) ? Math.max(0, Math.floor((pos.y + 0.05) / 3.6)) * 3.6 : 0,
+      alRebotar: (weaponId, pos) => { const ear = earPosition(), at = { x: pos.x, y: pos.y, z: pos.z }; combatAudio.ejection(weaponId === 'ow-m4' ? 'casing_rifle' : weaponId === 'ow-engrapadora' ? 'casing_staple' : 'casing_pistol', at, ear, input.yaw, soundBlocked(ear, at, worldSolids())); }
+    });
+    const jugEffects = await createJugEffects(world.scene, camera.camera, emitSound);
     const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio, bulletEffects);
+    // Tus propios residuos también caen al piso del mundo: salen a la altura de la cadera, a la derecha.
+    combatView.onOwnShot = (player) => {
+      const p = player.state.position, fx = Math.sin(input.yaw), fz = Math.cos(input.yaw), y = p.y + (player.state.crouched ? 0.55 : 0.9);
+      const node = (at: Vector3) => ({ computeWorldMatrix: () => undefined, getAbsolutePosition: () => at }) as unknown as TransformNode;
+      const port = new Vector3(p.x + fx * 0.25 + fz * 0.28, y, p.z + fz * 0.25 - fx * 0.28);
+      worldEjections.disparar(player.combat.weapon, { puerto: node(port), boca: node(new Vector3(port.x + fx * 0.2, y, port.z + fz * 0.2)) });
+    };
     combatView.muzzleSource = muzzleInWorld;
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
     input.yaw = map.spawnYaw;
@@ -116,6 +136,9 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let weaponPreviewVisible = false;
     let wasAlive = true;
     const avatars = await RemoteAvatars.load(world.scene, world.shadows);
+    avatars.ejections = worldEjections;
+    for (const [kind, url] of [['mug', mugModelUrl], ['jug', jugModelUrl]] as const)
+      avatars.throwables[kind] = await LoadAssetContainerAsync(url, world.scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
     let lastConnection = 'local';
     let lastLobby: string | undefined;
     const network = sharedNetwork ?? new NetworkManager(() => undefined, callbacks.onError, mapId);
@@ -162,6 +185,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         else { local.step(new Map([['local', { ...neutralInput(tick, input.yaw, input.pitch), ...intent }]])); current = localPlayer.state; }
         tick++;
         const own = network.localPlayer ?? localPlayer;
+        input.loadout = own.loadout;
         if (!wasAlive && own.combat.alive) { input.yaw = own.yaw; input.pitch = own.pitch; previous = current; weapon.reset(); }
         wasAlive = own.combat.alive;
         simulationMs = performance.now() - start;
@@ -177,13 +201,20 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const liftY = liftHeight(mapNow.lift, liftTick);
       const riding = mapNow.lift.riders.includes(own.id);
       const rideY = (s: MovementState): MovementState => riding ? { ...s, position: { ...s.position, y: liftY } } : s;
-      grenadeEffects.update(network.active ? network.grenades : local.grenades.list, network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds));
+      const thrown = network.active ? network.grenades : local.grenades.list;
+      // Punto del mundo donde está tu mano al soltar.
+      const handAt = Vector3.TransformCoordinates(new Vector3(releasePoint.x, releasePoint.y, releasePoint.z), camera.camera.getWorldMatrix());
+      const hand = { owner: own.id, point: { x: handAt.x, y: handAt.y, z: handAt.z } };
+      jugEffects.update(thrown.filter((g) => g.kind === 'jug'), Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), hand);
+      jugEffects.wet(own.combat.alive ? own.combat.wet : null);
+      grenadeEffects.update(thrown.filter((g) => g.kind !== 'jug'), network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), hand);
       // Chalecos del piso: los puntos salen del mapa; cuáles están en su lugar, del servidor (o de la simulación local).
       const pickupMap = network.active ? network.mapId : mapId;
-      if (pickupMapKey !== pickupMap) { pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isTower(pickupMap)); }
+      if (pickupMapKey !== pickupMap) { pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit', 'jug'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isTower(pickupMap)); }
       pickupEffects.update('vest', pickupPositions.vest, network.active ? network.vests : local.vests.list(), now);
       pickupEffects.update('mug', pickupPositions.mug, network.active ? network.mugs : local.mugs.list(), now);
       pickupEffects.update('medkit', pickupPositions.medkit, network.active ? network.medkits : local.medkits.list(), now);
+      pickupEffects.update('jug', pickupPositions.jug, network.active ? network.jugs : local.jugs.list(), now);
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
@@ -203,6 +234,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const renderElapsedMs = now - lastRender; lastRender = now;
       const sampled = network.buffer.sample(now), ownId = network.status().sessionId;
       avatars.update(sampled, ownId, now / 1000);
+      worldEjections.update(Math.min(renderElapsedMs / 1000, fpsConfig.maxFrameSeconds));
       if (props && hunt) {
         props.layout(hunt.seed); props.showFloors(menuView ? vista.y : current.position.y);
         const lerp = (a: number, b: number) => a + (b - a) * alpha;

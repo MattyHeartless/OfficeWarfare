@@ -163,9 +163,32 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
       return images;
     };
 
+    /** Retrato (busto) de un godín completo, para su tarjeta. */
+    const portrait = (look: CharacterLook) => {
+      const snapshot = document.createElement('canvas');
+      snapshot.width = snapshot.height = 140;
+      const context = snapshot.getContext('2d');
+      if (!context) throw new Error('No se pudo preparar el retrato.');
+      const width = canvas.width, height = canvas.height;
+      scene.activeCamera = thumbnailCamera;
+      thumbnailCamera.setTarget(new Vector3(0, 1.55, 0));
+      thumbnailCamera.radius = 1.45; thumbnailCamera.alpha = 1.38; thumbnailCamera.beta = 1.43;
+      base.setEnabled(false);
+      try {
+        engine.setSize(140, 140);
+        setLook(look);
+        engine.beginFrame(); scene.render(false, true); engine.endFrame();
+        context.drawImage(canvas, 0, 0, 140, 140);
+        return snapshot.toDataURL('image/webp', 0.85);
+      } finally {
+        setLook(currentLook); base.setEnabled(true); scene.activeCamera = camera; engine.setSize(width, height);
+      }
+    };
+
     return {
       dispose,
       thumbnails,
+      portrait,
       dress(look: CharacterLook) { currentLook = look; setLook(look); },
       rotate(delta: number) { camera.alpha += delta; },
       zoom(multiplier: number) { camera.radius = Math.max(1.1, Math.min(6, camera.radius * multiplier)); },

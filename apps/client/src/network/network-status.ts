@@ -1,10 +1,11 @@
 import type { CharacterLook } from '@office/game-config/characters';
 import type { LobbyState } from '@office/protocol';
+import type { WeaponId } from '@office/game-config';
 import type { MapId } from '@office/game-config/maps';
 export type ConnectionPhase = 'local' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 export interface NetworkStatus {
   phase: ConnectionPhase; roomId: string; sessionId: string; mapId?: MapId;
-  players: { id: string; name: string; connected: boolean; appearance?: CharacterLook | undefined; points?: number | undefined; eliminations?: number; deaths?: number }[];
+  players: { id: string; name: string; connected: boolean; appearance?: CharacterLook | undefined; points?: number | undefined; eliminations?: number; deaths?: number; owned?: WeaponId[] | undefined; loadout?: WeaponId[] | undefined }[];
   lobby?: LobbyState | undefined; latencyMs: number | null;
   receivedBytesPerSecond: number; sentBytesPerSecond: number; corrections: number;
   serverTick: number; serverTickRate: number; serverSimulationMs: number;

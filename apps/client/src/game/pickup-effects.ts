@@ -7,11 +7,12 @@ import { pickupConfig } from '@office/game-config';
 import type { PickupKind } from '@office/game-config';
 import vestUrl from '../../../../assets/optimized/effects/chaleco.glb?url';
 import medkitUrl from '../../../../assets/optimized/effects/botiquin.glb?url';
+import jugUrl from '../../../../assets/optimized/effects/garrafon/OWGarrafon.glb?url';
 import { mugModelUrl as mugUrl } from '../assets/weapon-resources';
 
 type Vec3 = { x: number; y: number; z: number };
 const models: Record<PickupKind, { url: string; scale: number }> = {
-  vest: { url: vestUrl, scale: 1 }, medkit: { url: medkitUrl, scale: 1.1 }, mug: { url: mugUrl, scale: 3 }
+  vest: { url: vestUrl, scale: 1 }, medkit: { url: medkitUrl, scale: 1.1 }, mug: { url: mugUrl, scale: 3 }, jug: { url: jugUrl, scale: 1 }
 };
 
 /** Recogibles flotando y dando vueltas sobre el piso (chalecos, tazas, botiquines). Solo presentación: el servidor decide quién los recoge. */
@@ -19,12 +20,13 @@ export async function createPickupEffects(scene: Scene) {
   registerBuiltInLoaders();
   const containers = {} as Record<PickupKind, AssetContainer>;
   for (const kind of Object.keys(models) as PickupKind[]) containers[kind] = await LoadAssetContainerAsync(models[kind].url, scene, { pluginExtension: '.glb' });
-  const pivots: Record<PickupKind, TransformNode[]> = { vest: [], mug: [], medkit: [] };
+  const pivots: Record<PickupKind, TransformNode[]> = { vest: [], mug: [], medkit: [], jug: [] };
   const make = (kind: PickupKind, index: number) => {
     const instance = containers[kind].instantiateModelsToScene((name) => `${kind}-${index}-${name}`, false);
     for (const group of instance.animationGroups) group.stop();
     const pivot = new TransformNode(`pickup-${kind}-${index}`, scene);
     for (const node of instance.rootNodes) (node as TransformNode).parent = pivot;
+    for (const node of pivot.getDescendants()) if (node.name.endsWith('-Rotura')) (node as TransformNode).setEnabled(false);
     for (const mesh of pivot.getChildMeshes()) mesh.isPickable = false;
     pivot.scaling.setAll(models[kind].scale); pivot.setEnabled(false); pivots[kind].push(pivot);
   };

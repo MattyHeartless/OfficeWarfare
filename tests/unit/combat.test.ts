@@ -113,8 +113,11 @@ describe('Combate autoritativo', () => {
     expect(a.combat.weapon).toBe('ow-2000');
     world.step(new Map([['a', { ...neutralInput(200, Math.PI/2), reload: true }]]));
     expect(a.combat.state).toBe('Reloading');
+    // Cambiar de arma corta la recarga: no entran balas, ni al volver.
     world.step(new Map([['a', { ...neutralInput(201, Math.PI/2), slot: 2 }]]));
-    expect(a.combat.weapon).toBe('ow-2000');
+    expect(a.combat).toMatchObject({ weapon: 'ow-m4', state: 'Equipping' });
+    for (let i = 0; i < 90; i++) world.step(new Map([['a', { ...neutralInput(210 + i, Math.PI/2), slot: 1 }]]));
+    expect(a.combat).toMatchObject({ weapon: 'ow-2000', ammo: 11, reserve: 60 });
   });
   it('el rifle dispara en ráfaga mientras se mantiene, con su cadencia, y la pistola no', () => {
     const { world, a } = duel();

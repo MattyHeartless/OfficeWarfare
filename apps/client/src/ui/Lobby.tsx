@@ -8,11 +8,13 @@ import type { NetworkStatus } from '../network/network-status';
 import { ffaChoices, ffaMaps, ffaConfig } from '@office/game-config/ffa';
 import type { FfaSettings } from '@office/game-config/ffa';
 import { maps } from '@office/game-config/maps';
+import type { WeaponId } from '@office/game-config';
+import { LoadoutPicker } from './LoadoutPicker';
 
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
   onReady(ready: boolean): void; onStart(): void; onLeave(): void; onSettings(settings: HuntSettings): void;
-  onFfaSettings(settings: Partial<FfaSettings>): void;
+  onFfaSettings(settings: Partial<FfaSettings>): void; onLoadout(weapons: WeaponId[]): void;
 }
 const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
   { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
@@ -20,7 +22,7 @@ const fields: { key: keyof HuntSettings; label: string; text(value: number): str
   { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
 ];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onLoadout }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -54,6 +56,8 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
     : missing ? (missing === 1 ? 'Falta 1 persona por estar lista' : `Faltan ${missing} personas por estar listas`)
       : isHost ? 'Todos listos: puedes iniciar' : 'Todos listos: esperando a quien creó la sala';
 
+  const me = members.find((p) => p.id === network.sessionId);
+
   return <section className="lobby" aria-label="Sala de espera">
     <header><div><p className="eyebrow">SALA DE ESPERA</p><h2>{title}</h2></div>
       <p>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</p></header>
@@ -74,6 +78,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
         {ffaChoices.eliminationLimit.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
     </fieldset>}
+    <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />
     <div className="lobby-stage">
       <div ref={host} className="lobby-view" />
       {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}

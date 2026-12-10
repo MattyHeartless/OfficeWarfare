@@ -1,3 +1,6 @@
+import { cleanLoadout, weaponSlots } from '@office/game-config';
+import type { WeaponId } from '@office/game-config';
+import type { MatchSummary } from '@office/game-config';
 import { defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
@@ -31,16 +34,18 @@ export class ArenaSimulation {
   tick = 0;
   map;
   environment: MapRuntime;
+  /** Resumen de la partida que acaba de terminar; la sala lo recoge para dar monedas y lo borra. */
+  matchSummary: MatchSummary | null = null;
   private departed: NonNullable<NonNullable<LobbyState['ffa']>['result']>['ranking'] = [];
   readonly hunt: PropHunt | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
-  readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem;
+  readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem; readonly jugs: PickupSystem;
   private readonly spawnSelector: SpawnSelector;
   private readonly lastSpawns = new Map<string, Vec3>();
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.spawnSelector = new SpawnSelector(seed);
-    this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed);
+    this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed); this.jugs = new PickupSystem('jug', seed);
     this.map = maps[id]; this.environment = new MapRuntime(id); this.resetVests();
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
     if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby, (tick, players) => this.placePlayers(players, tick)); this.environment.seed = this.hunt.state.seed; }
@@ -59,7 +64,7 @@ export class ArenaSimulation {
   /** En Prop Hunt no hay chalecos. */
   private resetVests() {
     const none = !!this.hunt || this.map.id === 'office-tower-props';
-    for (const system of [this.vests, this.mugs, this.medkits]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isTower(this.map.id)));
+    for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isTower(this.map.id)));
   }
   private resetPlayers() {
     this.environment = new MapRuntime(this.map.id); this.grenades.clear(); this.resetVests();
@@ -98,11 +103,26 @@ export class ArenaSimulation {
     const eligible = ranking.filter(p => this.players.has(p.id));
     const winners = reason === 'players' || reason === 'loading' ? [] : eligible.filter(p => p.eliminations === eligible[0]?.eliminations).map(p => p.id);
     ffa.result = { reason, winners, ranking }; lobby.phase = 'results'; this.grenades.clear();
+    if (reason !== 'loading') this.matchSummary = { mode: 'ffa', completed: reason !== 'players', players: [...this.players.values()].map(p => ({
+      id: p.id, eliminations: p.combat.eliminations, finds: 0, survived: 0, winner: p.combat.eliminations > 0 && winners.includes(p.id) })) };
   }
   private ffaLimit() {
     const ffa = this.lobby?.ffa;
     if (ffa && [...this.players.values()].some(p => p.combat.eliminations >= ffa.settings.eliminationLimit)) { this.finishFfa('limit'); return true; }
     return false;
+  }
+  /** Lo que el jugador tiene (sin definir = todo) y, de entrada, un equipo con eso. */
+  setOwned(id: string, owned?: WeaponId[]) {
+    const player = this.players.get(id);
+    if (!player) return;
+    if (owned) player.owned = owned;
+    const available = owned ?? weaponSlots;
+    player.loadout = cleanLoadout(available, available);
+  }
+  setLoadout(id: string, weapons: readonly WeaponId[]) {
+    const player = this.players.get(id);
+    if (!player || this.lobby?.phase !== 'lobby') return;
+    player.loadout = cleanLoadout(weapons, player.owned ?? weaponSlots);
   }
   setReady(id: string, ready: boolean) {
     const lobby = this.lobby;
@@ -204,7 +224,12 @@ export class ArenaSimulation {
         if (this.lobby.round < this.lobby.settings.rounds && players.filter(p => p.connected).length >= huntConfig.minPlayers) {
           this.lobby.round++; this.grenades.clear();
           this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed;
-        } else { this.lobby.phase = 'results'; this.hunt.reset(players); }
+        } else {
+          const best = Math.max(0, ...players.map(p => p.points ?? 0));
+          this.matchSummary = { mode: 'prop-hunt', completed: this.lobby.round >= this.lobby.settings.rounds, players: players.map(p => ({
+            id: p.id, eliminations: 0, ...(this.hunt!.tally.get(p.id) ?? { finds: 0, survived: 0 }), winner: best > 0 && (p.points ?? 0) === best })) };
+          this.lobby.phase = 'results'; this.hunt.reset(players);
+        }
         return;
       }
     }
@@ -235,12 +260,12 @@ export class ArenaSimulation {
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       if (!this.hunt) regenerate(player, this.tick);
+      this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
       if (this.ffaLimit()) return;
     }
-    for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
-    for (const system of [this.vests, this.mugs, this.medkits]) system.step([...this.players.values()], this.tick);
+    for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.step([...this.players.values()], this.tick);
     for (const player of this.players.values()) this.grenades.recharge(player, this.tick);
     this.ffaLimit();
   }

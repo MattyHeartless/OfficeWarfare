@@ -2,7 +2,7 @@ import { maps, mapIds, isTower, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
 
-import { defaultViewSettings, networkConfig } from '@office/game-config';
+import { networkConfig } from '@office/game-config';
 
 import type { ViewSettings } from '@office/game-config';
 
@@ -20,6 +20,11 @@ import { FfaMatch } from './FfaMatch';
 import { DamageOverlay } from './DamageOverlay';
 import { HomeMenu, HomeSettings } from './HomeMenu';
 import { IntroSplash } from './IntroSplash';
+import { AccountChip, LoginScreen } from './LoginScreen';
+import { RewardNote } from './RewardNote';
+import type { Reward } from './RewardNote';
+import { isGuest, loadSession, readViewSettings, setGuest, signOut, storeViewSettings, syncProfile } from '../network/account';
+import type { SessionState } from '../network/account';
 import { PauseBoard, WbIcon } from './PauseBoard';
 import { HudAmmo, HudBadge, HudCrosshair, HudFeedNote, HudHint, HudScoreNote, HudWeaponBar } from './CombatHud';
 import { NetworkManager } from '../network/network-manager';
@@ -27,6 +32,9 @@ import { NetworkManager } from '../network/network-manager';
 import type { Diagnostics } from '../game/performance-monitor';
 
 import { CharacterCreator } from './CharacterCreator';
+import { GodinPicker } from './GodinPicker';
+import { Treasury } from './Treasury';
+import { keepSaved, maxGodines, readRoster } from '../assets/godin-roster';
 
 import { localNetworkStatus } from '../network/network-status';
 
@@ -84,9 +92,18 @@ export function App() {
 
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
 
-  const [settings, setSettings] = useState<ViewSettings>({ ...defaultViewSettings });
+  const [settings, setSettings] = useState<ViewSettings>(readViewSettings);
+  // Cuenta: undefined mientras se pregunta al servidor; null si no responde.
+  const [account, setAccount] = useState<SessionState | null | undefined>(undefined);
+  const [guest, setGuestMode] = useState(isGuest);
+  const [reward, setReward] = useState<Reward | null>(null);
+  // Pedida a mano (gafete o cerrar sesión): la entrada sale aunque se haya llegado por un enlace directo.
+  const [askLogin, setAskLogin] = useState(false);
 
   const [creatingCharacter, setCreatingCharacter] = useState(false);
+  const [freshGodin, setFreshGodin] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [shopping, setShopping] = useState(false);
   // El personaje se guarda en este navegador; sin guardar, todos salen con el predeterminado.
   const [hasCharacter, setHasCharacter] = useState(hasPlayableCharacter);
 
@@ -96,6 +113,9 @@ export function App() {
   useEffect(() => { if (step === 'setup') setMode(selectedMap === 'corporate-floor-practice' ? 'solo' : 'group'); }, [step, selectedMap]);
 
   const [lookRevision, setLookRevision] = useState(0);
+  // La colección tal como estaba al abrir el creador (al guardar, el creador ya pisó las claves del godín activo).
+  const rosterBefore = useRef(readRoster());
+  useEffect(() => { if (creatingCharacter) rosterBefore.current = readRoster(); }, [creatingCharacter]);
   const [guestName, setGuestName] = useState(readPlayerName);
 
   const [network, setNetwork] = useState<NetworkStatus>(localNetworkStatus);
@@ -160,6 +180,28 @@ export function App() {
 
   useEffect(() => { session.current?.setSettings(settings); }, [settings, ready]);
 
+  // Los cambios de configuración se guardan aquí y, con sesión, en la cuenta.
+  useEffect(() => { storeViewSettings(settings); syncProfile(); }, [settings]);
+  /** Lo guardado en la cuenta reemplaza lo local: hay que volver a leerlo en pantalla. */
+  function refreshProfile(state: SessionState) {
+    setAccount(state); setSettings(readViewSettings()); setGuestName(readPlayerName()); setHasCharacter(hasPlayableCharacter()); setLookRevision(n => n + 1);
+  }
+  useEffect(() => { loadSession().then(refreshProfile).catch(() => setAccount(null)); }, []);
+  useEffect(() => {
+    connection.onReward = (paid) => { setReward(paid); setAccount((state) => state?.account ? { ...state, account: { ...state.account, coins: paid.balance } } : state); };
+  }, [connection]);
+  /** Vuelve a leer el godín en uso (menú, gafete) y lo sube a la cuenta. */
+  function godinChanged() { setGuestName(readPlayerName()); setHasCharacter(hasPlayableCharacter()); setLookRevision(n => n + 1); syncProfile(); }
+  function newGodin() {
+    const roster = readRoster();
+    // Sin lugar para otro: se elige cuál editar o borrar.
+    if (roster.list.length >= maxGodines) { setSwitching(true); return; }
+    setSwitching(false); setFreshGodin(roster.list.length > 0); setCreatingCharacter(true);
+  }
+  function toggleAccount() {
+    if (!account?.account) { setGuest(false); setGuestMode(false); setAskLogin(true); return; }
+    signOut().then((state) => { setAccount(state); setGuestMode(false); setAskLogin(true); }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
+  }
   function update<K extends keyof ViewSettings>(key: K, value: ViewSettings[K]) { setSettings((current) => ({ ...current, [key]: value })); }
 
   const pending = network.phase === 'connecting' || network.phase === 'reconnecting';
@@ -193,6 +235,8 @@ export function App() {
   // Esc dentro de una partida abre la pausa; el menú principal es solo para antes de entrar.
   const paused = !locked && !inLobby && !inResults && !preparing && (inRoom || network.phase === 'reconnecting' || (network.phase === 'local' && started));
   const mainMenu = !locked && !inLobby && !inResults && !preparing && !paused;
+  // La entrada (Google o invitado) sale en el menú principal; los enlaces directos y las pruebas la omiten.
+  const loginOpen = mainMenu && account !== undefined && !account?.account && (askLogin || (!startedInSetup && !navigator.webdriver && !guest));
   useEffect(() => { session.current?.setMenuView(mainMenu); }, [mainMenu, ready]);
   useEffect(() => { session.current?.setMenuAside(creatingCharacter); }, [creatingCharacter, ready]);
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
@@ -231,7 +275,7 @@ export function App() {
         {!(propHunt && hunt?.role === 'hidden') && <>
           <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />
           <HudAmmo combat={combat} />
-          <HudWeaponBar active={combat.weaponId} />
+          <HudWeaponBar active={combat.weaponId} loadout={combat.loadout} />
           <HudScoreNote eliminations={combat.eliminations} deaths={combat.deaths} />
           <HudHint inTower={inTower} />
         </>}
@@ -255,7 +299,7 @@ export function App() {
     {inResults && !network.lobby?.ffa && <Podium network={network} onAgain={() => session.current?.playAgain()} onLeave={() => { void leave(); }} />}
 
     {inLobby && <Lobby onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
-      onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
+      onLoadout={(weapons) => connection.sendLobby({ type: 'loadout', weapons })} onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
 
     {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
     {paused && !started && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>Haz clic para jugar</p></div>}
@@ -283,7 +327,7 @@ export function App() {
       <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button>
     </div>}
 
-    {mainMenu && <HomeMenu blocked={showOptions} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : 'Piso corporativo'} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={() => setCreatingCharacter(true)} onOptions={() => setShowOptions(true)}>
+    {mainMenu && <HomeMenu blocked={showOptions || loginOpen} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : 'Piso corporativo'} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)}>
       {step === 'setup' && <div className="office-preparation">
         <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>{propHunt ? 'Prop Hunt' : selectedMap === 'corporate-floor-practice' ? 'Práctica' : 'Todos contra todos'}</h2></div>
         <p>{propHunt ? 'Escóndete como objeto o sal a cazar.' : mode === 'group' ? 'En la sala elegirán mapa, tiempo y eliminaciones.' : 'Recorre la oficina y prueba tus armas.'}</p>
@@ -340,9 +384,14 @@ export function App() {
 
     </dl></details>}
 
+    {mainMenu && account !== undefined && !showOptions && !switching && !creatingCharacter && !shopping && <AccountChip name={account?.account?.name ?? null} coins={account?.account?.coins} onClick={toggleAccount} />}
+    {reward && !locked && <RewardNote reward={reward} onClose={() => setReward(null)} />}
+    {loginOpen && <LoginScreen session={account} onSignedIn={(state) => { setAskLogin(false); refreshProfile(state); }} onGuest={() => { setGuest(true); setGuestMode(true); setAskLogin(false); }} />}
     {intro && <IntroSplash ready={ready} onDone={() => setIntro(false)} />}
 
-    {creatingCharacter && <CharacterCreator onClose={() => { setCreatingCharacter(false); setGuestName(readPlayerName()); setHasCharacter(hasPlayableCharacter()); setLookRevision(n => n + 1); }} />}
+    {shopping && <Treasury session={account ?? null} onBought={setAccount} onClose={() => setShopping(false)} onLogin={() => { setShopping(false); toggleAccount(); }} />}
+    {switching && <GodinPicker onClose={() => setSwitching(false)} onNew={newGodin} onEdit={() => { setSwitching(false); setFreshGodin(false); setCreatingCharacter(true); }} onChanged={godinChanged} />}
+    {creatingCharacter && <CharacterCreator owned={account?.account ? account.account.pieces : null} fresh={freshGodin} onSaved={() => keepSaved(rosterBefore.current, freshGodin)} onClose={() => { setCreatingCharacter(false); setFreshGodin(false); godinChanged(); }} />}
 
   </main>;
 

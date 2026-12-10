@@ -3,10 +3,15 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
+  casing_pistol: { base: 0.35, reference: 1.5, maximum: 14 }, casing_rifle: { base: 0.35, reference: 1.5, maximum: 14 }, casing_staple: { base: 0.3, reference: 1.5, maximum: 12 },
+  ink_1: { base: 0.5, reference: 2, maximum: 20 }, ink_2: { base: 0.5, reference: 2, maximum: 20 }, ray_sparks: { base: 0.45, reference: 2, maximum: 22 },
+  jug_slosh: { base: 0.6, reference: 2, maximum: 25 }, jug_throw: { base: 0.7, reference: 3, maximum: 40 }, jug_bounce: { base: 0.7, reference: 3, maximum: 35 }, jug_explode: { base: 0.9, reference: 4, maximum: 60 },
+  hit_1: { base: 0.8, reference: 2, maximum: 25 }, hit_2: { base: 0.8, reference: 2, maximum: 25 }, hit_3: { base: 0.8, reference: 2, maximum: 25 },
+  keys_fall_1: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_2: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_3: { base: 0.5, reference: 2, maximum: 18 },
   puerta_abrir: { base: 0.8, reference: 2, maximum: 18 }, puerta_cerrar: { base: 0.8, reference: 2, maximum: 18 },
   boton: { base: 0.7, reference: 1.5, maximum: 12 },
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
@@ -68,7 +73,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {
@@ -154,6 +159,17 @@ export class CombatAudio {
     if(this.disposed||this.context?.state!=='running'||!buffer||!profile)return;
     this.emit(buffer,profile.base,shotMix(source,listener,yaw,false,profile.reference,profile.maximum),blocked);
   }
+  private ejectionLast = new Map<string, number>();
+  private inkTurn = 0;
+  /** Sonido de lo que escupe un arma. */
+  ejection(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean, minGapMs = 70) {
+    const context=this.context,sound=name==='ink'?`ink_${1+(this.inkTurn++%2)}`:name;
+    const buffer=this.effectBuffers.get(sound),profile=effectProfile[sound];
+    if(this.disposed||context?.state!=='running'||!buffer||!profile)return;
+    const now=performance.now();if(now-(this.ejectionLast.get(name)??-Infinity)<minGapMs)return;this.ejectionLast.set(name,now);
+    const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum);
+    this.emit(buffer,profile.base,mix,blocked);
+  }
   /** Recarga de otro jugador: se oye desde donde está. */
   reloadAt(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, blocked: boolean) {
     const buffer=this.reloadBuffers.get(weapon),config=weaponAssets[weapon].audio;
@@ -187,6 +203,8 @@ export class CombatAudio {
     node.onended=()=>{node.disconnect();gain.disconnect();pan.disconnect();};
     node.start(context.currentTime+(config.jamDelaySeconds??0));
   }
+  /** Se cambió de arma o se sacó un arrojable a media recarga. */
+  cancelReload() { this.stopReload(); }
   private stopReload() {
     window.clearTimeout(this.reloadTimer);
     if(this.reloadElement){this.reloadElement.pause();this.reloadElement.removeAttribute('src');this.reloadElement.load();this.reloadElement=null;}

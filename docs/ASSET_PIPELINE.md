@@ -74,8 +74,8 @@ El recurso fuente conserva -Z hacia delante. En la escena de primera persona act
 - El navegador no deja sonar audio antes del primer toque o tecla, así que la música empieza con la primera interacción.
 - Botón de silencio arriba a la izquierda del menú (`MuteButton` en `HomeMenu.tsx`): apaga y enciende solo la música, no los sonidos de los botones. Al silenciar la canción se pausa y al reactivarla empieza desde el principio. La elección se guarda en `localStorage` (`ow.music-muted.v1`) y se respeta al volver a abrir el juego.
 
-## Sonidos de los botones del menú
-- Archivos: `assets/optimized/audio/ui-hover.wav` (pasar el mouse), `ui-click.wav` (botón normal) y `ui-start.wav` (Iniciar partida y elegir modo). Los tres son estéreo a 48 kHz, con el silencio inicial recortado y el volumen emparejado (pico 0.30, 0.70 y 0.85).
-- Los reproduce `apps/client/src/game/ui-sounds.ts` con Web Audio, conectado por `useUiSounds()` en `apps/client/src/ui/HomeMenu.tsx`: suenan en el menú principal, en la sala de espera que se abre dentro de él y en el panel de Configuraciones. El de pasar el mouse tiene una pausa mínima de 70 ms para que no se encime.
+## Sonidos de los botones
+- Archivos: `assets/optimized/audio/ui-click.wav` (botón normal) y `ui-start.wav` (botones principales). Los dos son estéreo a 48 kHz, con el silencio inicial recortado y el volumen emparejado (pico 0.70 y 0.85). No hay sonido al pasar el mouse. `ui-page-1.wav` y `ui-page-2.wav` (hoja que pasa, recortados a su parte audible y con pico 0.70) suenan al cambiar de pestaña en el creador de personaje.
+- Los reproduce `apps/client/src/game/ui-sounds.ts` con Web Audio. `installUiSounds()` (llamado en `main.tsx`) escucha toda la interfaz: botones, pestañas, desplegables y casillas suenan sin tocar su componente.
 - Procedencia: generados con un generador de audio por IA a partir de prompts propios del equipo (sin material de terceros). Verificado en el navegador con clics reales; no se oyeron aquí.
-- Límite: no suenan en el creador de personaje ni dentro de la partida.
+- Límite: dentro de la partida (con el mouse capturado) no suenan.

@@ -15,3 +15,5 @@ playwright-report/
 .taste-skill/
 *.blend1
 .DS_Store
+# Base de datos local de cuentas: nunca se sube.
+data/

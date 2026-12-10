@@ -16,7 +16,7 @@ type Point = { x: number; y: number; z: number };
 
 /** La taza real mide 11 cm; se agranda para que se vea al volar. */
 const mugScale = 2.5, dropPool = 96, dropsPerBlast = 60, puddlePool = 6, puddleSeconds = 4;
-interface Visual { pivot: TransformNode; explode: AnimationGroup | null; position: Vector3; velocity: Vector3; bounces: number; exploded: boolean; spin: Vector3; id: number; free: boolean }
+interface Visual { pivot: TransformNode; explode: AnimationGroup | null; position: Vector3; velocity: Vector3; bounces: number; exploded: boolean; spin: Vector3; id: number; free: boolean; age: number; restore: () => void }
 interface Drop { mesh: Mesh; velocity: Vector3; life: number; landed: boolean; floorY: number }
 interface Puddle { mesh: Mesh; age: number; active: boolean }
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -32,7 +32,11 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
     for (const node of instance.rootNodes) (node as TransformNode).parent = pivot;
     for (const group of instance.animationGroups) group.stop();
     pivot.scaling.setAll(mugScale); pivot.setEnabled(false);
-    visuals.push({ pivot, explode: instance.animationGroups.find((g) => g.name.startsWith('Explode')) ?? null, position: Vector3.Zero(), velocity: Vector3.Zero(), bounces: 0, exploded: false, spin: Vector3.Zero(), id: -1, free: true });
+    // Pose entera: el primer cuadro de Explode ya es la taza rota, así que no se puede "rebobinar" la animación.
+    const rest = pivot.getDescendants().filter((n): n is TransformNode => n instanceof TransformNode)
+      .map((node) => ({ node, position: node.position.clone(), scaling: node.scaling.clone(), quaternion: node.rotationQuaternion?.clone() ?? null }));
+    const restore = () => { for (const r of rest) { r.node.position.copyFrom(r.position); r.node.scaling.copyFrom(r.scaling); if (r.quaternion) r.node.rotationQuaternion?.copyFrom(r.quaternion); } };
+    visuals.push({ age: 1, restore, pivot, explode: instance.animationGroups.find((g) => g.name.startsWith('Explode')) ?? null, position: Vector3.Zero(), velocity: Vector3.Zero(), bounces: 0, exploded: false, spin: Vector3.Zero(), id: -1, free: true });
   }
   // Gotas de café: esferas pequeñas con gravedad que se aplastan al caer.
   const coffee = new StandardMaterial('virtual-coffee', scene); coffee.diffuseColor = new Color3(0.23, 0.12, 0.05); coffee.specularColor = new Color3(0.3, 0.2, 0.1);
@@ -87,26 +91,31 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
 
   return {
     /** `list` es lo que manda el servidor; `tick` cambia cada vez que llega un snapshot nuevo. */
-    update(list: readonly GrenadeState[], tick: number, dt: number) {
+    update(list: readonly GrenadeState[], tick: number, dt: number, hand: { owner: string; point: Point } | null = null) {
       const fresh = tick !== lastTick; lastTick = tick;
       const seen = new Set<number>();
       for (const g of list) {
         seen.add(g.id);
-        let v = visuals.find((x) => !x.free && x.id === g.id);
+        let v = visuals.find((x) => !x.free && x.id === g.id), born = false;
         if (!v) {
           v = visuals.find((x) => x.free); if (!v) continue;
-          v.free = false; v.id = g.id; v.exploded = false; v.bounces = g.bounces; v.pivot.setEnabled(true); v.explode?.stop(); v.explode?.reset();
-          v.position.set(g.position.x, g.position.y, g.position.z); v.spin.set(rand(8, 14), rand(-4, 4), rand(6, 12)); v.pivot.rotation.setAll(0);
+          v.free = false; v.id = g.id; v.exploded = false; v.bounces = g.bounces; v.pivot.setEnabled(true); v.explode?.stop(); v.restore();
+          // Tu propio lanzamiento arranca en tu mano; las correcciones del servidor lo llevan a su trayectoria.
+          const from = hand && hand.owner === g.owner ? hand.point : g.position;
+          born = true; v.age = from === g.position ? 1 : 0; v.velocity.set(g.velocity.x, g.velocity.y, g.velocity.z);
+          v.position.set(from.x, from.y, from.z); v.spin.set(rand(8, 14), rand(-4, 4), rand(6, 12)); v.pivot.rotation.setAll(0);
           thrown++; emit('throw', { x: v.position.x, y: v.position.y, z: v.position.z });
         }
         if (g.exploded) { if (!v.exploded) { v.position.set(g.position.x, g.position.y, g.position.z); blast(v); } continue; }
         if (g.bounces > v.bounces) { v.bounces = g.bounces; emit('bounce', { x: v.position.x, y: v.position.y, z: v.position.z }); }
-        if (fresh) {
+        if (born) { /* en su primer cuadro se queda donde nace */ } else if (fresh) {
           // Un snapshot nuevo corrige la posición; entre snapshots se avanza con la misma física del servidor.
           v.position.x += (g.position.x - v.position.x) * 0.6; v.position.y += (g.position.y - v.position.y) * 0.6; v.position.z += (g.position.z - v.position.z) * 0.6;
           v.velocity.set(g.velocity.x, g.velocity.y, g.velocity.z);
         } else { v.velocity.y += grenadeConfig.gravity * dt; v.position.addInPlace(v.velocity.scale(dt)); }
         const moving = v.velocity.length() > 0.6;
+        // Nace del tamaño que tenía en la mano y crece enseguida para verse a distancia.
+        v.age += dt; v.pivot.scaling.setAll(mugScale * (0.35 + 0.65 * Math.min(1, v.age / 0.3)));
         v.pivot.position.copyFrom(v.position);
         if (moving) v.pivot.rotation.set(v.pivot.rotation.x + v.spin.x * dt, v.pivot.rotation.y + v.spin.y * dt, v.pivot.rotation.z + v.spin.z * dt);
         else { const k = 1 - Math.exp(-10 * dt); v.pivot.rotation.x -= v.pivot.rotation.x * k; v.pivot.rotation.z -= v.pivot.rotation.z * k; v.pivot.position.y -= grenadeConfig.radius - 0.055 * mugScale; }

@@ -47,6 +47,9 @@
 /* Barra de armas: pestañas con clip. */
 .hud-weapons { position: absolute; left: 50%; bottom: 20px; z-index: 3; transform: translateX(-50%); display: flex; gap: 8px; }
 .hud-weapon { position: relative; width: clamp(52px, 5vw, 70px); aspect-ratio: 1 / 1.08; display: grid; grid-template-rows: 1fr auto; justify-items: center; padding: 14px 4px 5px; border: 2px solid #56626a; border-radius: 8px; background: #26343bd9; color: #aeb9bf; box-shadow: 0 3px 0 #0000002e; }
+.hud-weapons { align-items: flex-end; gap: 22px; }
+.hud-weapon-group { position: relative; display: flex; gap: 8px; padding-bottom: 17px; }
+.hud-weapon-group > small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .8px; color: #fff; text-shadow: 0 1px 3px #000c; }
 .hud-weapon::before { content: ''; position: absolute; left: 50%; top: -7px; width: 22px; height: 10px; margin-left: -11px; border-radius: 3px; background: #8e949a; }
 .hud-weapon kbd { position: absolute; left: 5px; top: 4px; font: 800 11px/1 'Trebuchet MS', sans-serif; }
 .hud-weapon svg { width: 82%; height: 100%; min-height: 0; }
@@ -137,3 +140,4 @@
 .hud-weapon.is-active:nth-child(5n+3) { color: #7a5a10; }
 .hud-weapon.is-active:nth-child(5n+4) { color: #a8425a; }
 .hud-weapon.is-active:nth-child(5n+5) { color: #5b3f8f; }
+.hud-mug.is-held { box-shadow: 0 0 0 3px #f08a24, 0 6px 0 #b7621a; transform: translateY(-5px); }

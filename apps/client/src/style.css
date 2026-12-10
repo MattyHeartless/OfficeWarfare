@@ -222,6 +222,12 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 @media (prefers-reduced-motion: reduce) { .damage-vignette { display: none; } }
 
 /* Lobby como HUD con el estilo del menú de inicio: papel crema, bordes marrones y botón dorado. */
+/* Botón del Archivero en la sala de espera. */
+.cabinet-button { display: flex; align-items: center; gap: 12px; align-self: flex-start; padding: 10px 18px; border: 3px solid #9d87d6; border-radius: 12px; background: #d6c6f2; color: #4b3a82; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; text-align: left; cursor: pointer; box-shadow: 0 5px 0 #7a63b8; }
+.cabinet-button > span:first-child { font-size: 28px; }
+.cabinet-button b { display: block; font-size: 20px; text-transform: uppercase; }
+.cabinet-button small { display: block; font-size: 12px; font-weight: 700; }
+.cabinet-button:hover { transform: translateY(-2px); }
 @media (min-width: 601px) {
   .lobby { padding: 0; gap: 0; overflow: hidden; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; --ink: #533728; --paper: #fff2d8; }
   .lobby-stage { position: absolute; inset: 0; border: 0; }
@@ -249,6 +255,7 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
   .lobby-members li { flex: 0 0 auto; min-width: 120px; }
   .lobby-members small { color: #705335; }
   .lobby-members li.is-ready small { color: #2e6b4a; }
+  .cabinet-button { position: absolute; z-index: 3; top: 118px; right: 24px; max-width: 300px; }
 }
 
 .click-to-play { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 18vh; cursor: pointer; background: transparent; }

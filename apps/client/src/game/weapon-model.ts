@@ -17,6 +17,10 @@ import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-assets';
 import type { WeaponAssetId } from '@office/game-config/weapon-assets';
 import { weaponResourceUrls } from '../assets/weapon-resources';
+import { createEjections } from './ejections';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { teclasVolando } from './teclasVolando.js';
+import { recargarTeclas } from './recargarTeclas.js';
 
 export interface WeaponModelSnapshot { id: string; meshes: number; triangles: number; texturesReady: boolean; clips: string[]; activeClip: string | null; playing: boolean; elapsedSeconds: number; durationSeconds: number; sockets: string[]; pose: Record<string, number[]>; muzzleForward: boolean }
 /** Presentación exclusivamente visual. No decide disparos, munición, impactos o daño. */
@@ -48,10 +52,17 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     anchor.position.set(definition.firstPerson.position.x, definition.firstPerson.position.y, definition.firstPerson.position.z);
     anchor.rotation.set(definition.firstPerson.rotation.x, definition.firstPerson.rotation.y, definition.firstPerson.rotation.z);
     const muzzleFlash = MeshBuilder.CreateSphere('virtual-muzzle-flash', { diameter: 0.028, segments: 4 }, scene);
-    muzzleFlash.parent = nodes.find((node) => node.name === definition.sockets.muzzle)!;
+    const muzzleSocket = (definition.sockets as { muzzle?: string }).muzzle;
+    muzzleFlash.parent = nodes.find((node) => node.name === muzzleSocket) ?? anchor;
     const flashMaterial = new StandardMaterial('virtual-muzzle-flash', scene); flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35); flashMaterial.disableLighting = true;
     muzzleFlash.material = flashMaterial; muzzleFlash.isPickable = false; muzzleFlash.setEnabled(false);
     let flashRemaining = 0, recoil = 0;
+    // Casquillos y demás del arma propia: viven en la escena del arma y caen fuera de la vista.
+    const ejections = await createEjections(scene, { suelo: () => -10 }, 0.6);
+    const port = nodes.find((node) => node.name === 'EjectPort'), tip = nodes.find((node) => node.name === muzzleSocket);
+    // Teclado: las teclas que salen al pegar y vuelven al recargar.
+    const keyboard = id === 'ow-teclado' ? nodes.find((node) => node.name === 'Teclado') : undefined;
+    let flying: ReturnType<typeof teclasVolando>[] = [], refill: ReturnType<typeof recargarTeclas> | null = null;
     const basePosition = anchor.position.clone(), { reloadOffset, rotation } = definition.firstPerson;
     // Solo en desarrollo: deja mover y escalar cada arma en mano desde la consola para afinar `firstPerson` a ojo.
     if (import.meta.env.DEV) { const tuning = ((window as unknown as { __weaponTuning?: Record<string, unknown> }).__weaponTuning ??= {}); tuning[id] = { anchor, basePosition }; }
@@ -65,22 +76,33 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     const play = (name: string) => {
       const group = clips.get(name); if (!group) throw new Error(`La animación ${name} no existe.`);
       restore(); active = group;
-      if (name === definition.animations.fire || name === definition.animations.fireLast) { flashRemaining = 0.05; recoil = 1; }
+      if (!keyboard && (name === definition.animations.fire || name === definition.animations.fireLast)) { flashRemaining = 0.05; recoil = 1; if (port && tip) ejections.disparar(id, { puerto: port, boca: tip }); }
       const fps = group.targetedAnimations[0]?.animation.framePerSecond;
       if (!fps) throw new Error(`La animación ${name} no tiene una frecuencia válida.`);
       duration = (group.to - group.from) / fps;
       group.start(false); group.pause(); group.goToFrame(group.from); playing = true;
+      if (keyboard && name === definition.animations.reload) { refill?.cancelar(); refill = recargarTeclas({ Vector3, Quaternion }, keyboard); }
     };
     const snapshot = (): WeaponModelSnapshot => ({ id, meshes: container.meshes.filter((mesh) => mesh.getTotalVertices() > 0).length,
       triangles: container.meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0), texturesReady: container.textures.every((texture) => texture.isReady()), clips: [...clips.keys()], activeClip: active?.name ?? null, playing, elapsedSeconds: elapsed, durationSeconds: duration, sockets: Object.values(definition.sockets),
-      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle')!, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver') ?? anchor; /* sin pieza trasera propia (armas de oficina): se compara con el punto de la mano */ muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
+      muzzleForward: (() => { const muzzle = nodes.find((node) => node.name === 'Muzzle') ?? anchor, hammer = nodes.find((node) => node.name === 'Hammer' || node.name === 'Receiver') ?? anchor; /* sin pieza trasera propia (armas de oficina): se compara con el punto de la mano */ muzzle.computeWorldMatrix(true); hammer.computeWorldMatrix(true); return muzzle.getAbsolutePosition().z > hammer.getAbsolutePosition().z; })(),
       pose: Object.fromEntries(nodes.filter((node) => ['Slide', 'Magazine'].includes(node.name)).map((node) => [node.name, node.position.asArray()])) });
     /** Posición del cañón en el espacio de la cámara del arma (x derecha, y arriba, z al frente). */
-    const muzzleNode = nodes.find((node) => node.name === definition.sockets.muzzle)!;
+    const muzzleNode = nodes.find((node) => node.name === muzzleSocket) ?? anchor;
     const muzzleView = (): [number, number, number] => { muzzleNode.computeWorldMatrix(true); const p = muzzleNode.getAbsolutePosition(); return [p.x, p.y, p.z]; };
-    return { play, reset: restore, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
-      render: (dt: number, speed: number, aiming: boolean, sprinting: boolean) => {
+    /** El golpe pegó: saltan teclas del teclado en mano. */
+    const hit = () => {
+      if (!keyboard) return;
+      refill?.cancelar(); refill = null;
+      flying.push(teclasVolando({ Vector3, Quaternion }, new Vector3(0.08, -0.03, 0.55), new Vector3(-0.4, 0.2, 1), { teclado: keyboard, suelo: -10 }));
+    };
+    return { play, hit, reset: () => { refill?.cancelar(); refill = null; restore(); }, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
+      /** `lowered`: 0 = en su sitio, 1 = abajo, fuera de la vista (al cambiar de arma). */
+      render: (dt: number, speed: number, aiming: boolean, sprinting: boolean, lowered = 0) => {
         clock += dt;
+        ejections.update(dt);
+        refill?.update(dt);
+        flying = flying.filter((fx) => { fx.update(dt); if (fx.terminado) fx.dispose(); return !fx.terminado; });
         muzzleFlash.setEnabled(flashRemaining > 0); flashRemaining = Math.max(0, flashRemaining - dt);
         recoil *= Math.exp(-20 * dt);
         if (active && playing) {
@@ -103,6 +125,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
         const o = reloadOffset;
         anchor.position.set(basePosition.x + o.position.x * gesture, basePosition.y + o.position.y * gesture, basePosition.z + o.position.z * gesture);
         anchor.rotation.set(rotation.x - recoil * 0.035 + o.rotation.x * gesture, rotation.y + o.rotation.y * gesture, rotation.z + o.rotation.z * gesture);
+        if (lowered > 0) { anchor.position.y -= lowered * 0.26; anchor.rotation.x += lowered * 0.8; anchor.rotation.z += lowered * 0.25; }
         scene.render();
       },
       dispose: () => { restore(); container.dispose(); anchor.dispose(); scene.dispose(); }

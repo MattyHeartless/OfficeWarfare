@@ -1,5 +1,9 @@
 # Ejecución y despliegue
 
+## Cuentas (Google + SQLite)
+
+El servidor de juego abre además la API de cuentas en `API_PORT` (2575) y Vite la expone en `/api`. La base de datos es `data/office-warfare.db` (ignorada por git; respaldarla copiando la carpeta con el servidor apagado). Para activar el botón de Google: crear en Google Cloud un cliente OAuth de tipo "Aplicación web", con orígenes de JavaScript `http://localhost` y `http://localhost:5173`, y poner `GOOGLE_CLIENT_ID=...` en `.env` en la raíz. No se usa el secreto de cliente. Sin ese ID solo se puede entrar como invitado. Con túneles de Cloudflare de dirección aleatoria Google no permite iniciar sesión.
+
 ## Escenario nuevo · compatibilidad
 
 Cliente y servidor deben reiniciarse juntos: el edificio usa protocolo v3. `pnpm dev:lan` compila primero el servidor; la portada abre el edificio de seis pisos. El selector conserva Corporate Floor y requiere salir de la sala antes de cambiar. Unir dos navegadores exige elegir el mismo escenario. Prototipo directo: `/?map=corporate-floor-practice`; edificio: `/?map=office-tower`.

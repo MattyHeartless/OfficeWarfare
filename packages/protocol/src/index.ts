@@ -13,7 +13,7 @@ export const inputSchema = z.strictObject({
   yaw: z.number().finite().min(-Math.PI).max(Math.PI),
   pitch: z.number().finite().min(-Math.PI / 2).max(Math.PI / 2),
   jump: z.boolean(), sprint: z.boolean(), crouch: z.boolean(), fire: z.boolean(), aim: z.boolean(),
-  reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
+  reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), jug: z.boolean().default(false), draw: z.boolean().default(false), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
   transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false),
   turn: z.number().int().min(-1).max(1).default(0)
 });
@@ -43,11 +43,17 @@ export const combatStateSchema = z.strictObject({
   armor: z.number().int().min(0).max(50),
   // Tazas granada en el inventario (máximo 4).
   mugs: z.number().int().min(0).max(4),
+  // Arrojable en la mano (G taza, H garrafón); se lanza con clic.
+  held: z.enum(['mug', 'jug']).nullable(),
+  // Garrafones en el inventario y, si te mojaron, cuándo y con cuánta fuerza.
+  jugs: z.number().int().min(0).max(1), wet: z.strictObject({ tick: z.number().int().nonnegative(), strength: z.number().min(0).max(1) }).nullable(),
   ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative(),
   weapon: z.enum(weaponSlots),
   // Munición guardada de cada arma; ammo y reserve son las de la arma en mano.
   stash: z.strictObject(Object.fromEntries(weaponSlots.map((id) => [id, ammoSchema])) as Record<WeaponId, typeof ammoSchema>),
   state: z.enum(['Idle', 'Equipping', 'Firing', 'Reloading', 'Aiming', 'Sprinting', 'Empty']),
+  // Golpe cuerpo a cuerpo en curso: tick en que pega (0 = ninguno).
+  swingTick: z.number().int().nonnegative(),
   readyTick: z.number().int().nonnegative(), respawnTick: z.number().int().nonnegative(),
   protectedUntilTick: z.number().int().nonnegative(), fireHeld: z.boolean(),
   // Tick en que vuelve a haber una taza granada lista.
@@ -100,10 +106,15 @@ export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),
-  z.strictObject({ type: z.literal('again') })
+  z.strictObject({ type: z.literal('again') }),
+  z.strictObject({ type: z.literal('loadout'), weapons: z.array(z.enum(weaponSlots)).max(weaponSlots.length) })
 ]);
 export type LobbyMessage = z.infer<typeof lobbyMessageSchema>;
 export const arenaPlayerSchema = z.strictObject({
+  /** Armas que puede usar en esta sala; si falta, todas (invitados y práctica). */
+  owned: z.array(z.enum(weaponSlots)).optional(),
+  /** Equipo elegido en la sala de espera: lo único que se puede sacar durante la partida. */
+  loadout: z.array(z.enum(weaponSlots)).optional(),
   found: z.boolean().optional(), points: z.number().int().nonnegative().optional(),
   role: z.enum(['hunter', 'hidden']).optional(),
   disguise: disguiseSchema.nullable().optional(),
@@ -125,13 +136,13 @@ export type MapState = z.infer<typeof mapStateSchema>;
 export const grenadeSchema = z.strictObject({
   id: z.number().int().nonnegative(), owner: z.string().max(64),
   position: vectorSchema, velocity: vectorSchema, bounces: z.number().int().nonnegative(),
-  exploded: z.boolean()
+  exploded: z.boolean(), kind: z.enum(['mug', 'jug']).default('mug')
 });
 export type GrenadeState = z.infer<typeof grenadeSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;
@@ -140,6 +151,6 @@ export const pingSchema = z.strictObject({ nonce: z.number().int().nonnegative()
 export const neutralInput = (sequence: number, yaw = 0, pitch = 0): PlayerInput => ({
   version: networkConfig.protocolVersion, type: 'input', sequence, yaw, pitch,
   moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, aim: false,
-  fire: false, reload: false, grenade: false, slot: 1, interact: false, liftFloor: null,
+  fire: false, reload: false, grenade: false, jug: false, draw: false, slot: 1, interact: false, liftFloor: null,
   transform: false, revert: false, freeze: false, turn: 0
 });

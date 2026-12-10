@@ -111,6 +111,50 @@
       "licenseDocument": null,
       "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
       "sha256": "ce61aa6c6b6215aa2098bf66a2149982a9397fca21f39f33ece303e9ed8dff20"
+    },
+    {
+      "id": "expulsiones",
+      "type": "effect-model-and-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Modelo generado con Blender; sonidos generados con IA (falta confirmar herramienta y licencia).",
+      "source": "assets/optimized/effects/expulsiones/OWExpulsiones.glb",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "64f0a4d4b09df821ebbf651777e4a99e32df61ce83a47e4e2f2b013f14de8e6b"
+    },
+    {
+      "id": "garrafon",
+      "type": "grenade-model-and-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Modelo generado con Blender; sonidos generados con IA (falta confirmar herramienta y licencia).",
+      "source": "assets/optimized/effects/garrafon/OWGarrafon.glb",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "e19216a29678bebddd8bb646f39671c0605651472dc79dc7d525105628ac4755"
+    },
+    {
+      "id": "tanda",
+      "type": "ui-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Sonidos generados con IA (falta confirmar herramienta y licencia). tanda-clac.wav es el primer golpe recortado de aguja.wav; premio, nada y legendario son copias de win, fart y epicwin. tanda-musica.wav es wheel.wav con las orillas suavizadas.",
+      "source": "assets/optimized/audio/tanda-clac.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "c0b9852b251440ad7e2425ed922dea38bb02778fb89ea0aea409c754e924fed1"
+    },
+    {
+      "id": "ow-teclado",
+      "type": "weapon-model-and-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Modelo generado con Blender; sonidos generados con IA (falta confirmar herramienta y licencia). fire*.wav y reload.wav derivan de ellos (silencio añadido y clics repetidos).",
+      "source": "assets/optimized/weapons/ow-teclado/ow-teclado.glb",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "4ee644612003951bdd905b46e5874d87f0e6eca18629c6a270152243085e8b9a"
     }
   ]
 }

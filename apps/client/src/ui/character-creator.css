@@ -153,3 +153,148 @@
 
 /* El menú principal se esconde mientras el creador está abierto; solo queda la oficina de fondo. */
 body:has(dialog.character-creator[open]) .office-home, body:has(dialog.character-creator[open]) .setup-tools { visibility: hidden; }
+
+/* Cambiar godín. */
+.picker-name { display: block; margin-top: 5px; color: var(--cc-ink); font-size: 18px; overflow-wrap: anywhere; }
+.picker-count { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .6px; }
+.picker-current { display: block; font-size: 11px; color: #2e6b47; text-transform: uppercase; }
+.picker-actions { display: flex; gap: 10px; margin-bottom: 10px; }
+.picker-delete { border-color: #d98b9b; background: #f9bfca; color: #a8425a; }
+.character-random:disabled { opacity: .5; cursor: default; }
+
+/* La Tesorería: mismo escritorio del creador, con las armas en tarjetas. */
+.treasury-layout { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; padding: 18px clamp(16px, 6vw, 100px) 12px; }
+.treasury-balance { justify-self: end; margin: 0; padding: 10px 18px; background: #ffde83; color: #563a24; font-size: 24px; text-align: center; transform: rotate(2deg); box-shadow: 2px 6px 8px #0003; }
+.treasury-balance small { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.treasury .character-card { margin-top: 10px; }
+.treasury .treasury-items { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.treasury .character-pieces .treasury-item { --pc: #8fc2ea; --pc-bg: #e3f1fc; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border: 4px solid var(--pc); border-radius: 12px; background: var(--pc-bg); text-align: center; }
+.treasury .character-pieces .treasury-item.is-owned { --pc: #8fd1ab; --pc-bg: #e2f5ea; }
+.treasury-item img { width: 100%; max-width: 200px; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 8px; background: #fbf6e6; }
+.treasury-item strong { font-size: 17px; }
+.treasury-item small { font-size: 12px; }
+.treasury-item em { font-style: normal; font-weight: 800; color: #2e6b47; padding: 8px 0; }
+.treasury .character-pieces button.treasury-buy { --pc: #d9a93a; --pc-bg: #ffd96a; align-self: stretch; align-items: center; padding: 8px; font-size: 16px; cursor: pointer; }
+.treasury .character-pieces button.treasury-buy::after { content: none; }
+.treasury .character-pieces button.treasury-buy:disabled { opacity: .5; cursor: default; transform: none; }
+.treasury-guest { margin: 0 0 14px; font-weight: 700; }
+.treasury-note { margin: 14px 4px 0; font-size: 13px; }
+.treasury-message { min-height: 22px; margin: 8px 0 0; text-align: center; color: #fff; font-weight: 800; text-shadow: 0 1px 3px #000a; }
+
+/* El Archivero: un cajón por tipo de arma. */
+.cabinet .character-card { margin-top: 10px; }
+.cabinet .character-top h1 { grid-column: 2; }
+.cabinet-drawer { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 3px dashed #e5cf9a; }
+.cabinet-drawer:last-child { border-bottom: 0; margin-bottom: 0; }
+.cabinet-drawer h2 { margin: 0 0 8px; font-size: 16px; text-transform: uppercase; }
+.cabinet-drawer h2 small { margin-left: 6px; color: #25507a; }
+.cabinet-drawer p { margin: 4px 0 0; font-size: 13px; }
+.cabinet .cabinet-drawer .character-pieces { grid-template-columns: repeat(auto-fill, 120px); }
+.cabinet .cabinet-drawer .character-pieces img { aspect-ratio: 4 / 3; object-fit: contain; }
+.character-creator .cabinet-done { align-self: center; max-width: 440px; min-height: 54px; margin-top: 10px; font-size: 20px; }
+.cabinet-drawer p.cabinet-help { margin: 0 0 10px; padding: 7px 12px; border-radius: 8px; background: #ffe9a8; }
+
+/* Secciones de la Tesorería, Ropería y la Tanda. */
+.treasury .treasury-tabs { margin-top: 6px; }
+.treasury .treasury-tabs + .character-card { margin-top: 0; }
+.piece-studio { position: absolute; left: -9999px; top: 0; width: 200px; height: 200px; pointer-events: none; }
+.piece-studio canvas { width: 100%; height: 100%; }
+.treasury-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.treasury-subtabs button { padding: 7px 14px; border: 2px solid #c6a779; border-radius: 20px; background: #efdfbf; color: var(--cc-brown); font-weight: 800; cursor: pointer; }
+.treasury-subtabs button[aria-pressed=true] { background: #ffd96a; border-color: #d99a2b; }
+.treasury .character-pieces .treasury-item.is-rara { --pc: #8fc2ea; }
+.treasury .character-pieces .treasury-item.is-comun { --pc: #8fd1ab; }
+.treasury .character-pieces .treasury-item.is-legendaria { --pc: #b4a0e8; --pc-bg: #ece6fb; }
+.treasury-item .character-piece-empty { width: 100%; max-width: 200px; }
+.tanda { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 20px 40px; }
+.tanda-wheel-box { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.tanda-pointer { position: relative; z-index: 1; margin-bottom: -30px; font-style: normal; font-size: 42px; color: #a8425a; text-shadow: 0 2px 0 #fff; }
+.tanda-wheel { width: clamp(200px, calc(100dvh - 355px), 460px); flex: none; aspect-ratio: 1; border-radius: 50%; border: 8px solid #b68b5e; box-shadow: 0 8px 0 #795737, 0 12px 20px #0003; display: grid; place-items: center; }
+.tanda-wheel b { width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center; background: #fff8e0; border: 4px solid #b68b5e; font-size: 34px; }
+.character-creator .tanda-spin { min-height: 52px; width: 290px; padding: 12px; justify-content: center; font-size: 18px; }
+.tanda-side { width: 280px; max-width: 100%; }
+.tanda-prize { min-height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; background: #ffde83; text-align: center; transform: rotate(-1deg); box-shadow: 2px 6px 10px #0002; }
+.tanda-prize p { margin: 0; font-weight: 800; }
+.tanda-prize img { width: 120px; height: 90px; object-fit: contain; background: #fbf6e6; border-radius: 8px; }
+.tanda-prize strong { font-size: 19px; }
+.tanda-prize small { font-size: 13px; font-weight: 700; }
+.tanda-odds { list-style: none; margin: 12px 0 0; padding: 0; font-size: 13px; }
+.tanda-odds li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.tanda-odds i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0003; }
+.tanda-odds b { margin-left: auto; }
+.tanda-note { margin: 8px 0 0; font-size: 12px; }
+
+/* Piezas bloqueadas en el creador. */
+.character-pieces button.is-locked img { opacity: .55; }
+.character-pieces button.is-locked small { display: block; font-size: 11px; }
+
+/* Lista de ítems de la Tanda, debajo de la ruleta. */
+.tanda-items { width: 100%; margin-top: 8px; padding-top: 12px; border-top: 3px dashed #e5cf9a; }
+.tanda-items h2 { margin: 0 0 10px; font-size: 18px; text-transform: uppercase; }
+.tanda-items h2 small { margin-left: 8px; font-size: 12px; text-transform: none; font-weight: 700; }
+.tanda-group { margin-bottom: 14px; }
+.tanda-group h3 { display: flex; justify-content: space-between; margin: 0 0 8px; padding: 6px 12px; border-radius: 8px; font-size: 15px; }
+.tanda-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.tanda-group li { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px; border: 3px solid; border-radius: 10px; background: #fffdf5; text-align: center; font-size: 12px; font-weight: 700; }
+.tanda-group li img, .tanda-group li > i { width: 100%; height: 62px; object-fit: contain; display: grid; place-items: center; font-style: normal; font-size: 30px; }
+.tanda-group li b { font-size: 13px; color: #25507a; }
+.tanda-group li small { color: #2e6b47; font-size: 10px; }
+.tanda-group li.is-owned { background: #e2f5ea; }
+.tanda-test { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.tanda-test-help { max-width: 300px; margin: 0; font-size: 12px; }
+.tanda-prize em { font-style: normal; font-size: 11px; font-weight: 800; color: #a8425a; }
+.tanda-group li button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.tanda-group li button img, .tanda-group li button > i { width: 100%; height: 62px; object-fit: contain; display: grid; place-items: center; font-style: normal; font-size: 30px; }
+.tanda-group li:has(button):hover { transform: translateY(-2px); background: #fff1c2; }
+
+/* Ventana del premio de la Tanda. */
+.prize-modal { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #14202bcc; display: grid; place-items: center; overflow: hidden; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.prize-modal::backdrop { background: transparent; }
+.prize-modal:not([open]) { display: none; }
+.prize-card { position: relative; width: min(340px, 90vw); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 24px; border: 6px solid #8dbbe0; border-radius: 20px; background: #fbf3da; color: #4a3b2a; text-align: center; box-shadow: 0 16px 40px #0007; animation: prize-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.prize-card p { margin: 0; font-weight: 900; font-size: 18px; text-transform: uppercase; }
+.prize-art { position: relative; display: grid; place-items: center; }
+.prize-art > img, .prize-art > i { position: relative; z-index: 1; width: 200px; height: 170px; object-fit: contain; display: grid; place-items: center; border-radius: 14px; background: #fff; font-style: normal; font-size: 90px; }
+.prize-card h2 { margin: 4px 0 0; font-size: 26px; }
+.prize-card small { font-size: 14px; font-weight: 700; }
+.prize-card .primary { width: 100%; margin-top: 8px; padding: 12px; border: 4px solid #fff2c4; border-radius: 14px; background: #ffd96a; color: #4a3410; font: 900 18px 'Trebuchet MS', sans-serif; text-transform: uppercase; justify-content: center; cursor: pointer; }
+.prize-modal.is-epico .prize-card { border-color: #b46ef0; box-shadow: 0 0 40px 10px #ffd96a99, 0 16px 40px #0007; animation: prize-pop .45s cubic-bezier(.2, 1.6, .4, 1), prize-glow 1s ease-in-out .45s infinite alternate; }
+.prize-modal.is-epico .prize-card p { color: #7b2fbf; }
+.prize-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@keyframes prize-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes prize-glow { to { box-shadow: 0 0 70px 22px #ffd96acc, 0 16px 40px #0007; } }
+@media (prefers-reduced-motion: reduce) { .prize-card { animation: none !important; } }
+
+/* Festejos de los demás premios: se quedan dentro o cerca de la ventana. */
+.prize-modal.is-nada .prize-card { border-color: #b9b2a4; animation: prize-deflate 1.1s ease-in-out both; }
+.prize-modal.is-clips .prize-card { z-index: 1; border-color: #f3c34f; }
+.prize-modal.is-comun .prize-card { border-color: #8fd1ab; }
+.prize-modal.is-rara .prize-card { --glow: #4aa3f0; border-color: #6db4ee; }
+.prize-modal.is-arma .prize-card { --glow: #f06a8a; border-color: #f2879f; }
+.prize-rays { position: absolute; width: 330px; height: 330px; border-radius: 50%; background: repeating-conic-gradient(var(--glow) 0 10deg, transparent 10deg 30deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); mask: radial-gradient(circle, #000 25%, transparent 70%); opacity: .75; pointer-events: none; animation: prize-turn 6s linear infinite; }
+.prize-burst, .prize-twinkle, .prize-puffs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.prize-burst i, .prize-twinkle i, .prize-puffs i { position: absolute; left: 50%; top: 50%; font-style: normal; opacity: 0; }
+.prize-burst i { color: var(--glow); font-size: 14px; animation: prize-fly .9s ease-out .1s both; }
+.prize-twinkle i { color: #22a866; font-size: 24px; text-shadow: 0 0 8px #8fe8b8; animation: prize-twinkle .8s ease-in-out var(--delay) both; }
+.prize-puffs i { font-size: 30px; animation: prize-puff var(--time) ease-out var(--delay) both; }
+.prize-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.prize-rain.is-flood i:nth-child(3n) { font-size: 36px; }
+.prize-rain.is-flood i:nth-child(3n+1) { font-size: 18px; }
+.prize-rain i { position: absolute; left: var(--left); top: -40px; font-style: normal; font-size: 24px; animation: prize-fall var(--time) cubic-bezier(.4, 0, .8, 1) var(--delay) both; }
+@keyframes prize-turn { to { transform: rotate(360deg); } }
+@keyframes prize-fly { 0% { transform: translate(-50%, -50%); opacity: 1; } 100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))); opacity: 0; } }
+@keyframes prize-twinkle { 0% { transform: translate(calc(-50% + var(--x) * .8), calc(-50% + var(--y) * .8)) scale(0); opacity: 0; } 50% { transform: translate(calc(-50% + var(--x) * .8), calc(-50% + var(--y) * .8)) scale(1.2) rotate(40deg); opacity: 1; } 100% { transform: translate(calc(-50% + var(--x) * .8), calc(-50% + var(--y) * .8)) scale(0); opacity: 0; } }
+@keyframes prize-puff { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 30% { opacity: .9; } 100% { transform: translate(calc(-50% + var(--x)), calc(-90% + var(--y) * .4)) scale(1.4); opacity: 0; } }
+@keyframes prize-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(calc(100dvh + 60px)) rotate(var(--spin)); opacity: 1; } }
+@keyframes prize-deflate { 0% { transform: scale(1.08); } 25% { transform: scale(1.04, .96) rotate(1.5deg); } 50% { transform: scale(.94, 1.02) rotate(-2deg); } 100% { transform: scale(.96, .9) translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .prize-rays { animation: none; } .prize-burst, .prize-twinkle, .prize-puffs, .prize-rain { display: none; } }
+
+/* Saldo que sube en la ventana del premio. */
+.prize-wallet { position: relative; width: 100%; padding: 8px 12px; border: 3px dashed #d9a93a; border-radius: 12px; background: #fff4cd; }
+.prize-wallet span { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.prize-wallet b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; }
+.prize-wallet em { position: absolute; right: 14px; top: 50%; font-style: normal; font-weight: 900; font-size: 20px; color: #1f9d57; animation: prize-gain 1.2s ease-in .1s both; }
+.prize-wallet.is-done b { animation: prize-bump .45s ease-out; color: #1f7a45; }
+@keyframes prize-gain { 0% { transform: translateY(-190%) scale(.6); opacity: 0; } 30% { transform: translateY(-150%) scale(1.35); opacity: 1; } 100% { transform: translateY(-50%) scale(1); opacity: 1; } }
+@keyframes prize-bump { 40% { transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { .prize-wallet em, .prize-wallet.is-done b { animation: none; } .prize-wallet em { transform: translateY(-50%); } }

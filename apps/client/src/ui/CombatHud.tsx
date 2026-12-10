@@ -1,4 +1,4 @@
-import { combatConfig, weaponSlots, weaponStats } from '@office/game-config';
+import { combatConfig, weaponCategory, weaponSlots, weaponStats } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 import type { CombatHUD } from '../game/combat-presentation';
 import '../combat-hud.css';
@@ -10,10 +10,11 @@ const weaponIcons: Record<WeaponId, React.ReactNode> = {
   'ow-engrapadora': <path d="M4 22l32-6 8 5v5H4zM6 12c4-3 22-6 30-3l-2 5-30 6z" />,
   'ow-rayo': <path d="M27 3 12 20h9l-4 13 17-19h-9z" />,
   'ow-impresora': <path d="M13 4h22v9H13zm-8 11h38v14H5zm8 8h22v9H13zm25-5h3v3h-3z" />,
+  'ow-teclado': <path d="M3 10h42v18H3zm5 4v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm-24 8v3h20v-3z" />,
 };
 
 /** Etiqueta de cada arma en la barra; las dos últimas teclas del arma coinciden con la numeración del juego. */
-const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR' };
+const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR', 'ow-teclado': 'TECLADO' };
 
 function statusText(combat: CombatHUD): string {
   if (!combat.alive) return 'FUERA DE LA JUNTA';
@@ -55,10 +56,11 @@ export function HudBadge({ combat, name, modeLabel }: { combat: CombatHUD; name:
 export function HudAmmo({ combat }: { combat: CombatHUD }) {
   const mugText = combat.mugs < 4 && combat.mug > 0 ? `+1 en ${combat.mug} s` : '';
   return <div className="hud-ammo-zone">
-    <div className={`hud-mug${combat.mugs === 0 ? ' is-empty' : ''}`} title="Taza de café (G)"><kbd>G</kbd><span aria-hidden="true">☕</span><b>×{combat.mugs}</b>{mugText && <small>{mugText}</small>}</div>
+    <div className={`hud-mug${combat.mugs === 0 ? ' is-empty' : ''}${combat.held === 'mug' ? ' is-held' : ''}`} title="Taza de café (G, clic para lanzar)"><kbd>G</kbd><span aria-hidden="true">☕</span><b>×{combat.mugs}</b>{mugText && <small>{mugText}</small>}</div>
+    {combat.jugs > 0 && <div className={`hud-mug hud-jug${combat.held === 'jug' ? ' is-held' : ''}`} title="Garrafón (H, clic para lanzar)"><kbd>H</kbd><span aria-hidden="true">💧</span><b>×{combat.jugs}</b></div>}
     <section className={`hud-ammo${combat.ammo === 0 ? ' is-empty' : ''}`} aria-label="Munición">
       <header>{combat.weapon}</header>
-      <div className="hud-ammo-count" data-testid="ammo-block"><strong data-testid="ammo"><b>{combat.ammo}</b><i> / {combat.reserve}</i></strong></div>
+      <div className="hud-ammo-count" data-testid="ammo-block"><strong data-testid="ammo"><b>{combat.ammo}</b><i> / {combat.reserve > 900 ? '∞' : combat.reserve}</i></strong></div>
       <Ticks filled={combat.ammo} total={combat.magazine} />
       <footer>{statusText(combat)}</footer>
     </section>
@@ -66,12 +68,19 @@ export function HudAmmo({ combat }: { combat: CombatHUD }) {
 }
 
 /** Barra de armas 1–5: el ícono de cada arma en una pestaña de portapapeles; la que llevas se resalta. */
-export function HudWeaponBar({ active }: { active: WeaponId }) {
+const weaponGroups = [['ranged', 'A DISTANCIA'], ['melee', 'GOLPE']] as const;
+export function HudWeaponBar({ active, loadout }: { active: WeaponId; loadout?: readonly WeaponId[] | undefined }) {
+  // En sala solo se ve el equipo elegido, numerado 1, 2, 3; en práctica, todas.
+  const shown: readonly WeaponId[] = loadout ?? weaponSlots;
   return <nav className="hud-weapons" aria-label="Armas">
-    {weaponSlots.map((id, index) => <div key={id} className={`hud-weapon${id === active ? ' is-active' : ''}`} aria-current={id === active ? 'true' : undefined} title={weaponStats[id].name}>
-      <kbd>{index + 1}</kbd>
-      <svg viewBox="0 0 48 36" aria-hidden="true" fill="currentColor">{weaponIcons[id]}</svg>
-      <span>{weaponShort[id]}</span>
+    {/* Un tipo que no se lleva en el equipo no deja su letrero vacío. */}
+    {weaponGroups.filter(([category]) => shown.some((id) => weaponCategory(id) === category)).map(([category, label]) => <div key={category} className="hud-weapon-group" role="group" aria-label={label}>
+      {shown.map((id, index) => weaponCategory(id) === category && <div key={id} className={`hud-weapon${id === active ? ' is-active' : ''}`} aria-current={id === active ? 'true' : undefined} title={weaponStats[id].name}>
+        <kbd>{index + 1}</kbd>
+        <svg viewBox="0 0 48 36" aria-hidden="true" fill="currentColor">{weaponIcons[id]}</svg>
+        <span>{weaponShort[id]}</span>
+      </div>)}
+      <small>{label}</small>
     </div>)}
   </nav>;
 }
@@ -93,5 +102,5 @@ export function HudFeedNote({ text }: { text: string }) {
 
 /** Ayuda de teclas: se ve unos segundos al empezar y se desvanece sola. */
 export function HudHint({ inTower }: { inTower: boolean }) {
-  return <p className="hud-hint" aria-hidden="true">WASD: moverte · C: agacharte · ESPACIO: saltar · G: lanzar taza{inTower ? ' · E: usar puertas y botones' : ''} · ESC: menú</p>;
+  return <p className="hud-hint" aria-hidden="true">WASD: moverte · C: agacharte · ESPACIO: saltar · G: taza · H: garrafón · CLIC: lanzar{inTower ? ' · E: usar puertas y botones' : ''} · ESC: menú</p>;
 }

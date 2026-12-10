@@ -1,3 +1,4 @@
+import { weaponCategory } from '@office/game-config';
 import { networkConfig, fpsConfig, movementConfig, weaponStats } from '@office/game-config';
 import { weaponAssets, weaponEffects } from '@office/game-config/weapon-assets';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -13,10 +14,14 @@ import { soundBlocked } from './sound-occlusion';
 import { eliminationFeed, personalElimination } from './elimination-messages';
 import { DamageFeedback } from './damage-feedback';
 import type { DamageFeedbackState } from './damage-feedback';
-export interface CombatHUD { mug: number; mugs: number; weapon: string; weaponId: ArenaPlayer['combat']['weapon']; magazine: number; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
+export interface CombatHUD { loadout?: ArenaPlayer['loadout']; mug: number; mugs: number; jugs: number; held: 'mug' | 'jug' | null; weapon: string; weaponId: ArenaPlayer['combat']['weapon']; magazine: number; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
-  private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined }>();
+  private stock = 0;
+  private held: ArenaPlayer['combat']['held'] = null;
+  /** Disparo propio: la sesión suelta ahí los residuos que caen al piso del mundo. */
+  onOwnShot?: (player: ArenaPlayer) => void;
+  private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined; hitTick: number }>();
   private hitUntil = 0;
   private feedUntil = 0;
   private feed = '';
@@ -36,13 +41,32 @@ export class CombatPresentation {
   update(players: readonly ArenaPlayer[], own: ArenaPlayer, tick: number, now: number, listenerYaw = own.yaw, solids: readonly BoxCollider[] = []) {
     // El arma en mano sigue a lo que decide el servidor; al sacar una nueva se reproduce su animación de montaje.
     if (own.combat.weapon !== this.weapon.id) {
+      this.audio.cancelReload();
       this.weapon.select(own.combat.weapon);
       const equip = (weaponAssets[own.combat.weapon].animations as { equip?: string }).equip;
       if (equip && this.seen.has(own.id)) this.weapon.play(equip);
     }
+    const stock = own.combat.mugs + own.combat.jugs;
+    if (own.combat.held && !this.held) { this.audio.cancelReload(); this.weapon.cancel(); }
+    this.held = own.combat.held;
+    this.weapon.hold(own.combat.held, stock < this.stock);
+    this.stock = stock;
     for (const player of players) {
       const c = player.combat, before = this.seen.get(player.id), assets = weaponAssets[c.weapon];
-      if (before && c.shots > before.shots && c.lastShot) {
+      const melee = weaponCategory(c.weapon) === 'melee';
+      const at = player.state.position, earNow = { ...own.state.position, y: own.state.position.y + movementConfig.standingHeight - fpsConfig.eyeInset };
+      if (before && melee && c.shots > before.shots) {
+        // Golpe del teclado: se alternan los dos; el impacto llega un instante después.
+        if (player.id === own.id) this.weapon.play(c.shots % 2 ? assets.animations.fire : assets.animations.fireLast);
+        this.audio.fire({ x: at.x, y: at.y + 1.2, z: at.z }, earNow, listenerYaw, player.id === own.id, c.weapon, false);
+      }
+      if (before && melee && c.lastShot && c.lastShot.tick !== before.hitTick && tick - c.lastShot.tick < 20) {
+        const where = c.lastShot.point, wall = player.id !== own.id && soundBlocked(earNow, where, solids), pick = 1 + (c.shots % 3);
+        this.audio.spatial(`hit_${pick}`, where, earNow, listenerYaw, wall);
+        this.audio.spatial(`keys_fall_${pick}`, where, earNow, listenerYaw, wall);
+        if (player.id === own.id) { this.weapon.hit(); if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000; }
+      }
+      if (before && !melee && c.shots > before.shots && c.lastShot) {
         if (player.id === own.id) {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
           if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000;
@@ -53,6 +77,10 @@ export class CombatPresentation {
         const b = own.state.position;
         const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
         this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
+        // Tinta y chispas suenan al disparar; los casquillos suenan al tocar el piso (los pone la sesión).
+        if (player.id === own.id) this.onOwnShot?.(player);
+        if (c.weapon === 'ow-impresora') this.audio.ejection('ink', c.lastShot.origin, ear, listenerYaw, false, 200);
+        else if (c.weapon === 'ow-rayo') this.audio.ejection('ray_sparks', c.lastShot.origin, ear, listenerYaw, false);
         // Última bala: la impresora se atora (suena unos instantes después; las demás armas no tienen este sonido).
         if (c.ammo === 0) this.audio.jam(c.weapon, c.lastShot.origin, ear, listenerYaw, player.id === own.id, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
       }
@@ -66,13 +94,13 @@ export class CombatPresentation {
         this.feed = eliminationFeed(player) + (before.role === 'hidden' ? '. Ahora también caza' : '');
         this.feedUntil = now + 3500;
       }
-      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role });
+      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role, hitTick: c.lastShot?.tick ?? -1 });
     }
     for (const id of this.seen.keys()) if (!players.some((p) => p.id === id)) this.seen.delete(id);
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);
     this.bullets.update(now, solids);
     const c = own.combat;
-    const hud: CombatHUD = { mugs: c.mugs, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, weaponId: c.weapon, magazine: weaponStats[c.weapon].magazineSize, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
+    const hud: CombatHUD = { loadout: own.loadout, mugs: c.mugs, jugs: c.jugs, held: c.held, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, weaponId: c.weapon, magazine: weaponStats[c.weapon].magazineSize, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }

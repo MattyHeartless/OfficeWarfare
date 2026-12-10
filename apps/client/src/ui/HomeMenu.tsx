@@ -4,39 +4,18 @@ import { maps } from '@office/game-config/maps';
 import { readCharacterLook } from '../assets/character-catalog';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
-import { playUiSound, preloadUiSounds } from '../game/ui-sounds';
 import type { ReactNode } from 'react';
-
-/** Sonidos de los botones: un toque suave al pasar el mouse y un clic al presionar (más marcado en iniciar y elegir modo). */
-export function useUiSounds() {
-  const hovered = useRef<Element | null>(null);
-  useEffect(() => { void preloadUiSounds(); }, []);
-  return {
-    onPointerOver(event: React.PointerEvent) {
-      const button = (event.target as Element).closest('button');
-      if (button === hovered.current) return;
-      hovered.current = button;
-      if (button && !button.disabled) playUiSound('hover');
-    },
-    onPointerLeave() { hovered.current = null; },
-    onClick(event: React.MouseEvent) {
-      const button = (event.target as Element).closest('button');
-      if (!button || button.disabled) return;
-      playUiSound(button.matches('.office-gold, .office-mode') ? 'start' : 'click');
-    },
-  };
-}
+import { syncProfile } from '../network/account';
 
 export function HomeSettings({ children, onClose }: { children: ReactNode; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const sounds = useUiSounds();
   useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className="home-settings" aria-label="Configuraciones" onCancel={onClose} {...sounds}>{children}</dialog>;
+  return <dialog ref={dialog} className="home-settings" aria-label="Configuraciones" onCancel={onClose}>{children}</dialog>;
 }
 
 function MuteButton() {
   const [muted, setMuted] = useState(isMusicMuted);
-  function toggle() { const next = !muted; setMusicMuted(next); setMuted(next); }
+  function toggle() { const next = !muted; setMusicMuted(next); setMuted(next); syncProfile(); }
   return <button type="button" className="home-mute" onClick={toggle} aria-pressed={muted} aria-label={muted ? 'Activar la música' : 'Silenciar la música'} title={muted ? 'Activar la música' : 'Silenciar la música'}>
     <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><small>{muted ? 'Música apagada' : 'Música'}</small>
   </button>;
@@ -75,13 +54,12 @@ interface Props {
   selecting: boolean; name: string; revision: string; map: MapId; floor: string; ready: boolean;
   children?: ReactNode;
   blocked?: boolean;
-  onStart(): void; onBack(): void; onCharacter(): void; onOptions(): void;
+  onStart(): void; onBack(): void; onCharacter(): void; onSwitch(): void; onShop(): void; onOptions(): void;
 }
-export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart, onBack, onCharacter, onOptions, children, blocked }: Props) {
+export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart, onBack, onCharacter, onSwitch, onShop, onOptions, children, blocked }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const previous = useRef(selecting);
   useEffect(() => startHomeMusic(), []);
-  const sounds = useUiSounds();
   useEffect(() => {
     if (previous.current !== selecting) panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
     previous.current = selecting;
@@ -91,14 +69,16 @@ export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart
     url.searchParams.set('map', id); url.searchParams.set('entrada', id === 'corporate-floor-practice' ? 'solo' : 'grupo');
     location.assign(url);
   }
-  return <section className="office-home" aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined} {...sounds}>
+  return <section className="office-home" aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
     <div className="home-scenery" aria-hidden="true" />
-    <MuteButton />
+    <MuteButton key={revision} />
     <div className="home-person"><GodinPreview revision={revision} /><div className="employee-badge"><i className="badge-clip" aria-hidden="true" /><header aria-hidden="true"><b>Gafete de godín</b><u /></header><div className="badge-body"><span className="badge-avatar" aria-hidden="true">☺</span><div className="badge-info"><small>NOMBRE</small><strong>{name || 'Tu próximo godín'}</strong><span>{name ? 'LISTO PARA EL TURNO' : 'CREA TU GODÍN PARA ENTRAR'}</span></div><i className="badge-mug" aria-hidden="true">☕</i></div><footer aria-hidden="true"><span className="badge-bars" /><em>Acceso: oficina</em></footer></div></div>
     <div className="home-actions" ref={panel}><OfficeLogo />
       {children ? <div className="mode-folder setup-folder menu-panel">{children}</div> : !selecting ? <nav className="office-buttons menu-panel" aria-label="Menú principal" data-open="true">
         <button className="office-button office-gold" onClick={onStart}><span aria-hidden="true">➜</span>Iniciar partida<b aria-hidden="true">↗</b></button>
         <button className="office-button office-blue" onClick={onCharacter}><span aria-hidden="true">☺</span>Crea tu godín<b aria-hidden="true">＋</b></button>
+        <button className="office-button office-mint" onClick={onSwitch}><span aria-hidden="true">⇄</span>Cambiar godín<b aria-hidden="true">☰</b></button>
+        <button className="office-button office-violet" onClick={onShop}><span aria-hidden="true">📎</span>Tesorería<b aria-hidden="true">$</b></button>
         <button className="office-button office-coral" onClick={onOptions}><span aria-hidden="true">⚙</span>Configuraciones<b aria-hidden="true">≡</b></button>
       </nav> : <div className="mode-folder menu-panel" data-open="true" aria-label="Seleccionar modo de juego">
         <div className="folder-heading"><button className="folder-back" onClick={onBack} aria-label="Volver al menú principal">←</button><h2>Elige tu turno</h2></div>

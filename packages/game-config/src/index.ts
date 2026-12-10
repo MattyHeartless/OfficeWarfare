@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 15, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 20, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
@@ -48,6 +48,8 @@ export interface WeaponStats {
   readonly id: string; readonly name: string; readonly magazineSize: number; readonly reserveAmmo: number; readonly damage: number;
   readonly shotsPerSecond: number; readonly reloadSeconds: number; readonly reloadEmptySeconds: number; readonly equipSeconds: number;
   readonly range: number; readonly fireType: 'semi' | 'auto'; readonly shotVisualSeconds: number; readonly hitMarkerSeconds: number;
+  /** Solo cuerpo a cuerpo: el golpe pega `hitSeconds` después, en un arco al frente. La "munición" son las teclas. */
+  readonly melee?: { readonly range: number; readonly arcDegrees: number; readonly hitSeconds: number; readonly keysPerHit: number; readonly emptyDamage: number };
 }
 /** Armas jugables. El orden fija qué tecla elige cada una: 1 pistola, 2 rifle, 3 engrapadora, 4 pistola de rayos, 5 impresora. */
 export const weaponStats = {
@@ -63,14 +65,34 @@ export const weaponStats = {
     reloadSeconds: 1.33, reloadEmptySeconds: 1.17, equipSeconds: 0.5, range: 70, fireType: 'semi', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 },
   // Subfusil automático: más disparos, menos daño por hoja y menos alcance.
   'ow-impresora': { id: 'ow-impresora', name: 'OW-IMPRESORA', magazineSize: 40, reserveAmmo: 160, damage: 14, shotsPerSecond: 8,
-    reloadSeconds: 1.33, reloadEmptySeconds: 1.53, equipSeconds: 0.5, range: 45, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 }
+    reloadSeconds: 1.33, reloadEmptySeconds: 1.53, equipSeconds: 0.5, range: 45, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.18 },
+  // Teclado: sin reserva real (no se gasta al recargar); sin teclas pega a la mitad.
+  'ow-teclado': { id: 'ow-teclado', name: 'TECLADO', magazineSize: 104, reserveAmmo: 999, damage: 45, shotsPerSecond: 1.667,
+    reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.6, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
+    melee: { range: 1.6, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 18, emptyDamage: 22 } }
 } as const satisfies Record<string, WeaponStats>;
 export type WeaponId = keyof typeof weaponStats;
-export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora'] as const satisfies readonly WeaponId[];
+export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado'] as const satisfies readonly WeaponId[];
+/** Categorías de arma: a distancia (disparan o se lanzan) y cuerpo a cuerpo (las que traen `melee`: teclado, bates, cuchillos…). */
+export type WeaponCategory = 'ranged' | 'melee';
+export const weaponCategory = (id: WeaponId): WeaponCategory => (weaponStats[id] as WeaponStats).melee ? 'melee' : 'ranged';
 export const initialWeaponId: WeaponId = 'ow-2000';
+/** Tesorería: precio en clips de cada arma que se compra (una sola vez). La pistola y la taza son de todos; el garrafón sale en el mapa. */
+export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800 });
+export const freeWeapons: readonly WeaponId[] = weaponSlots.filter((id) => weaponPrices[id] === undefined);
+/** Cuántas armas de cada tipo entran a una partida en sala (más el arrojable). */
+export const loadoutLimits: Readonly<Record<WeaponCategory, number>> = Object.freeze({ ranged: 2, melee: 1 });
+/** Deja un equipo válido: solo lo disponible, sin pasar del cupo y siempre con al menos un arma de rango. */
+export function cleanLoadout(wanted: readonly WeaponId[], available: readonly WeaponId[]): WeaponId[] {
+  const take = (category: WeaponCategory) => wanted.filter((id, i) => available.includes(id) && weaponCategory(id) === category && wanted.indexOf(id) === i).slice(0, loadoutLimits[category]);
+  let ranged = take('ranged');
+  if (!ranged.length) ranged = available.filter((id) => weaponCategory(id) === 'ranged').slice(0, 1);
+  const chosen = [...ranged, ...take('melee')];
+  return weaponSlots.filter((id) => chosen.includes(id));
+}
 /** Taza granada: se lanza con G, rebota, explota en café y se recarga con el tiempo. */
 export const grenadeConfig = Object.freeze({
-  cooldownSeconds: 20, releaseSeconds: 0.33, fuseSeconds: 2, throwSpeed: 13, throwLift: 0.14, inheritVelocity: 0.5,
+  cooldownSeconds: 20, releaseSeconds: 0.2, fuseSeconds: 2, throwSpeed: 13, throwLift: 0.14, inheritVelocity: 0.5,
   gravity: -12, radius: 0.08, restitution: 0.45, friction: 0.75,
   blastRadius: 5, maxDamage: 120, minDamage: 15, selfDamageFactor: 0.5, lingerSeconds: 2, maxActive: 16
 });
@@ -80,13 +102,34 @@ export const vestConfig = Object.freeze({ armor: 50, pickupRadius: 1.3, respawnS
  * Recogibles del piso. `maxActive` = cuántos hay a la vez en el mapa (el resto de los puntos queda vacío y rota).
  * vest: da `amount` de armadura. medkit: cura `amount` de vida. mug: +1 taza (tope `cap`, y +1 sola cada `rechargeSeconds`).
  */
-export type PickupKind = 'vest' | 'mug' | 'medkit';
+export type PickupKind = 'vest' | 'mug' | 'medkit' | 'jug';
 export const pickupConfig = Object.freeze({
   vest: { amount: vestConfig.armor, maxActive: 4, respawnSeconds: 30, pickupRadius: 1.3 },
   medkit: { amount: 50, maxActive: 3, respawnSeconds: 25, pickupRadius: 1.3 },
   mug: { amount: 1, maxActive: 3, respawnSeconds: 20, pickupRadius: 1.2, cap: 4, rechargeSeconds: 20 },
+  // Garrafón: hasta 3 a la vez y vuelve rápido para poder probarlo (el valor "raro" era 1 y 45 s). Solo se carga uno.
+  jug: { amount: 1, maxActive: 3, respawnSeconds: 15, pickupRadius: 1.3, cap: 1 },
   spinSecondsPerTurn: 3, hoverHeight: 0.9
 });
+/** Garrafón granada: no hace daño; moja la pantalla de quien esté cerca y sin pared en medio. */
+export const jugConfig = Object.freeze({ blastRadius: 5, wetSeconds: 3 });
 /** Tras estos segundos sin recibir daño, la vida (no el chaleco) sube sola, de a poco. */
 export const regenConfig = Object.freeze({ delaySeconds: 8, healthPerSecond: 5 });
 export const combatConfig = Object.freeze({ maxHealth: 100, maxArmor: vestConfig.armor, respawnSeconds: 3, spawnProtectionSeconds: 1, weapon: weaponStats['ow-2000'], weapons: weaponStats });
+
+/** Clips (la moneda del juego; en el código, `coins`) al terminar una partida en sala (la práctica no da). Solo el servidor las calcula y las guarda. */
+export const rewardConfig = Object.freeze({ elimination: 10, finish: 20, win: 50, find: 15, survive: 40 });
+/** Lo que hizo cada jugador en una partida. `completed` = llegó al final (no se canceló por falta de jugadores). */
+export interface MatchPlayer { readonly id: string; readonly eliminations: number; readonly finds: number; readonly survived: number; readonly winner: boolean }
+export interface MatchSummary { readonly mode: 'ffa' | 'prop-hunt'; readonly completed: boolean; readonly players: readonly MatchPlayer[] }
+export interface RewardLine { readonly label: string; readonly coins: number }
+export function rewardFor(player: MatchPlayer, completed: boolean): { total: number; lines: RewardLine[] } {
+  const lines: RewardLine[] = [
+    { label: `Eliminaciones × ${player.eliminations}`, coins: player.eliminations * rewardConfig.elimination },
+    { label: `Objetos encontrados × ${player.finds}`, coins: player.finds * rewardConfig.find },
+    { label: `Rondas sobrevividas × ${player.survived}`, coins: player.survived * rewardConfig.survive },
+    { label: 'Terminar la partida', coins: completed ? rewardConfig.finish : 0 },
+    { label: 'Ganar', coins: completed && player.winner ? rewardConfig.win : 0 }
+  ].filter((line) => line.coins > 0);
+  return { total: lines.reduce((sum, line) => sum + line.coins, 0), lines };
+}

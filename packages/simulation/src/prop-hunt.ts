@@ -31,7 +31,10 @@ export class PropHunt {
   }
   remove(id: string) { this.held.delete(id); this.hunterTurns.delete(id); }
   /** Al empezar una partida nueva: tiempos elegidos y turnos de cazador en cero. */
-  newMatch(settings: HuntSettings) { this.settings = { ...settings }; this.hunterTurns.clear(); }
+  /** Hallazgos y rondas aguantadas de cada quien en la partida, para las monedas. */
+  readonly tally = new Map<string, { finds: number; survived: number }>();
+  private count(id: string, key: 'finds' | 'survived') { const entry = this.tally.get(id) ?? { finds: 0, survived: 0 }; entry[key]++; this.tally.set(id, entry); }
+  newMatch(settings: HuntSettings) { this.settings = { ...settings }; this.hunterTurns.clear(); this.tally.clear(); }
 
   /** Vuelve a la espera sin repartir roles. */
   reset(players: readonly ArenaPlayer[]) {
@@ -89,7 +92,7 @@ export class PropHunt {
     const gained = Math.floor(config.survivalPoints * Math.min(total, elapsed) / total) - Math.floor(config.survivalPoints * Math.max(0, elapsed - 1) / total);
     if (gained > 0) for (const p of hidden) if (p.connected) p.points = (p.points ?? 0) + gained;
     if (tick >= s.endsTick) {
-      for (const p of hidden) if (p.connected) p.points = (p.points ?? 0) + config.survivorBonus;
+      for (const p of hidden) if (p.connected) { p.points = (p.points ?? 0) + config.survivorBonus; this.count(p.id, 'survived'); }
       return end('hidden');
     }
     if (elapsed > 0 && elapsed % ticks(config.noiseSeconds) === 0) for (const p of hidden) p.noiseTick = tick;
@@ -134,7 +137,7 @@ export class PropHunt {
 
   /** Un escondido hallado se vuelve cazador tras unos segundos. */
   found(target: ArenaPlayer, hunter: ArenaPlayer, tick: number) {
-    hunter.points = (hunter.points ?? 0) + config.findPoints;
+    hunter.points = (hunter.points ?? 0) + config.findPoints; this.count(hunter.id, 'finds');
     target.role = 'hunter'; target.disguise = null; target.found = true;
     target.combat.respawnTick = tick + ticks(config.foundSeconds);
     this.state.lastFound = target.name;

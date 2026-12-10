@@ -11,7 +11,7 @@ it.each(['ow-2000', 'ow-m4'] as const)('recarga %s vacío sin R ni nuevas entrad
   stepCombat(p, undefined, [p], [], 10);
   const end = 10 + Math.ceil(w.reloadEmptySeconds * networkConfig.simulationHz);
   expect(p.combat).toMatchObject({ state: 'Reloading', reloads: 1, readyTick: end, ammo: 0 });
-  stepCombat(p, { ...neutralInput(0), reload: true }, [p], [], end - 1);
+  stepCombat(p, { ...neutralInput(0), reload: true, slot: id === 'ow-m4' ? 2 : 1 }, [p], [], end - 1);
   expect(p.combat.readyTick).toBe(end); expect(p.combat.reloads).toBe(1);
   stepCombat(p, undefined, [p], [], end);
   expect(p.combat).toMatchObject({ ammo: 5, reserve: 0, reloads: 1 });

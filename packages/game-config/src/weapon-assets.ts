@@ -1,7 +1,7 @@
 import type { Vec3 } from '@office/shared';
 import type { WeaponId } from './index';
 export interface WeaponAssetDefinition {
-  readonly id: string; readonly name: string; readonly category: 'sidearm' | 'rifle' | 'smg' | 'shotgun' | 'precision' | 'grenade';
+  readonly id: string; readonly name: string; readonly category: 'sidearm' | 'rifle' | 'smg' | 'shotgun' | 'precision' | 'grenade' | 'melee';
   readonly model: string;
   /** `fire` puede ser una lista de variaciones: se elige una al azar en cada disparo, sin repetir la misma dos veces seguidas. */
   readonly audio: { readonly fire: string | readonly string[]; readonly reload: string; readonly reloadGain: number; readonly gain: number; readonly referenceDistance: number; readonly maxDistance: number; readonly maxVoices: number;
@@ -13,7 +13,8 @@ export interface WeaponAssetDefinition {
     readonly jamDelaySeconds?: number;
     /** Segundos que se espera para empezar el sonido de la recarga vacía (la animación empieza sacando la hoja atorada). */
     readonly reloadEmptyDelaySeconds?: number };
-  readonly sockets: { readonly muzzle: string; readonly eject: string };
+  /** Las armas cuerpo a cuerpo no tienen boca ni puerto de expulsión. */
+  readonly sockets: { readonly muzzle?: string; readonly eject?: string };
   /** `equip` se reproduce al sacar el arma, si el modelo lo trae. */
   readonly animations: { readonly fire: string; readonly fireLast: string; readonly reload: string; readonly reloadEmpty: string; readonly equip?: string };
   readonly firstPerson: { readonly position: Vec3; readonly aimingPosition: Vec3; readonly rotation: Vec3; readonly scale: number; readonly fovDegrees: number;
@@ -70,6 +71,18 @@ export const weaponAssets = {
     animations: { fire: 'Fire', fireLast: 'FireLast', reload: 'Reload', reloadEmpty: 'ReloadEmpty', equip: 'Equip' },
     firstPerson: { position: { x: 0.16, y: -0.2, z: 0.55 }, aimingPosition: { x: 0, y: -0.2, z: 0.55 }, rotation: { x: 0, y: Math.PI, z: 0 }, scale: 0.45, fovDegrees: 60,
       reloadOffset: { position: { x: -0.03, y: 0.06, z: 0.06 }, rotation: { x: -0.2, y: -0.3, z: 0.35 } } }
+  },
+  'ow-teclado': {
+    id: 'ow-teclado', name: 'TECLADO', category: 'melee',
+    model: 'assets/optimized/weapons/ow-teclado/ow-teclado.glb',
+    audio: { fire: ['assets/optimized/weapons/ow-teclado/fire.wav', 'assets/optimized/weapons/ow-teclado/fire_2.wav', 'assets/optimized/weapons/ow-teclado/fire_3.wav'],
+      reload: 'assets/optimized/weapons/ow-teclado/reload.wav', reloadGain: 0.7, gain: 0.6, referenceDistance: 1.5, maxDistance: 18, maxVoices: 8 },
+    sockets: {},
+    // En el teclado, "fire" y "fireLast" son los dos golpes que se alternan.
+    animations: { fire: 'Golpe_A', fireLast: 'Golpe_B', reload: 'Recargar', reloadEmpty: 'Recargar' },
+    // Las armas de golpe van más grandes y centradas que las de disparo: ocupan buena parte de la pantalla.
+    firstPerson: { position: { x: 0.2, y: -0.2, z: 0.66 }, aimingPosition: { x: 0.2, y: -0.2, z: 0.66 }, rotation: { x: 0.3, y: Math.PI + 0.45, z: -0.3 }, scale: 0.64, fovDegrees: 60,
+      reloadOffset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } } }
   }
 } as const satisfies Record<WeaponId, WeaponAssetDefinition>;
 export type WeaponAssetId = keyof typeof weaponAssets;
@@ -109,5 +122,7 @@ export const weaponEffects = {
     impact: { kind: 'scorch', size: 0.14, lifetimeSeconds: null, flashColor: '#ff5a3a' } },
   // La hoja va más lenta a propósito para que se vea; se queda pegada 30 s y se desvanece.
   'ow-impresora': { projectile: { model: 'hoja', scale: 1, speed: 60, spin: 5, trail: { color: '#ffffff', width: 0.02, maxLength: 1, alpha: 0.25 } },
-    impact: { kind: 'sheet', size: 0.11, lifetimeSeconds: 30, flashColor: '#ffffff' } }
+    impact: { kind: 'sheet', size: 0.11, lifetimeSeconds: 30, flashColor: '#ffffff' } },
+  // El teclado no dispara nada: estos valores no se usan.
+  'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } }
 } as const satisfies Record<WeaponId, { readonly projectile: ProjectileProfile; readonly impact: ImpactProfile }>;

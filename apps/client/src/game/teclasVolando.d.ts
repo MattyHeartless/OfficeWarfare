@@ -1,0 +1,1 @@
+export function teclasVolando(babylon: Record<string, unknown>, punto: unknown, direccion: unknown, opciones: { teclado: unknown; suelo?: number; cantidad?: number; arrancar?: boolean }): { terminado: boolean; update(dt: number): void; dispose(): void };
