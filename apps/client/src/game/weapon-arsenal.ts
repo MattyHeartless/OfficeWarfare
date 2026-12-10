@@ -27,7 +27,8 @@ export async function createWeaponArsenal(engine: AbstractEngine) {
     play: (name: string) => models[current].play(name),
     hit: () => models[current].hit(),
     hold: (kind: Throwable | null, thrown: boolean) => hand.hold(kind, thrown),
-    reset: () => { hand.reset(); models[current].reset(); },
+    /** Al reaparecer: el cargador viene lleno, así que el teclado recupera todas sus teclas aunque no sea el arma en mano. */
+    reset: () => { hand.reset(); models[current].reset(); for (const model of Object.values(models)) model.refillKeys(); },
     /** Corta la animación del arma en mano (por ejemplo, una recarga) sin tocar el arrojable. */
     cancel: () => models[current].reset(),
     snapshot: () => models[current].snapshot(),

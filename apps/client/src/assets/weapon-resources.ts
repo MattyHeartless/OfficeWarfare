@@ -10,7 +10,11 @@ import tecladoFireUrl from '../../../../assets/optimized/weapons/ow-teclado/fire
 import tecladoFire2Url from '../../../../assets/optimized/weapons/ow-teclado/fire_2.wav?url';
 import tecladoFire3Url from '../../../../assets/optimized/weapons/ow-teclado/fire_3.wav?url';
 import tecladoReloadUrl from '../../../../assets/optimized/weapons/ow-teclado/reload.wav?url';
-export const weaponResourceUrls = { 'ow-teclado': tecladoUrl, 'ow-2000': ow2000Url, 'ow-m4': owM4Url, 'ow-engrapadora': engrapadoraUrl, 'ow-rayo': rayoUrl, 'ow-impresora': impresoraUrl } satisfies Record<WeaponAssetId, string>;
+import teSientasUrl from '../../../../assets/optimized/weapons/ow-te-sientas/ow-te-sientas.glb?url';
+import teSientasFireUrl from '../../../../assets/optimized/weapons/ow-te-sientas/fire.wav?url';
+import teSientasFire2Url from '../../../../assets/optimized/weapons/ow-te-sientas/fire_2.wav?url';
+import teSientasReloadUrl from '../../../../assets/optimized/weapons/ow-te-sientas/reload.wav?url';
+export const weaponResourceUrls = { 'ow-te-sientas': teSientasUrl, 'ow-teclado': tecladoUrl, 'ow-2000': ow2000Url, 'ow-m4': owM4Url, 'ow-engrapadora': engrapadoraUrl, 'ow-rayo': rayoUrl, 'ow-impresora': impresoraUrl } satisfies Record<WeaponAssetId, string>;
 
 import fireUrl from '../../../../assets/optimized/weapons/ow-2000/fire.wav?url';
 import m4FireUrl from '../../../../assets/optimized/weapons/ow-m4/fire.wav?url';
@@ -20,7 +24,7 @@ import rayoFire2Url from '../../../../assets/optimized/weapons/ow-rayo/fire_2.wa
 import rayoFire3Url from '../../../../assets/optimized/weapons/ow-rayo/fire_3.wav?url';
 import impresoraFireUrl from '../../../../assets/optimized/weapons/ow-impresora/fire.wav?url';
 /** Variaciones del disparo de cada arma: la pistola de rayos trae tres, las demás una. */
-export const weaponAudioUrls = { 'ow-teclado': [tecladoFireUrl, tecladoFire2Url, tecladoFire3Url], 'ow-2000': [fireUrl], 'ow-m4': [m4FireUrl], 'ow-engrapadora': [engrapadoraFireUrl], 'ow-rayo': [rayoFireUrl, rayoFire2Url, rayoFire3Url], 'ow-impresora': [impresoraFireUrl] } satisfies Record<WeaponAssetId, readonly string[]>;
+export const weaponAudioUrls = { 'ow-te-sientas': [teSientasFireUrl, teSientasFire2Url], 'ow-teclado': [tecladoFireUrl, tecladoFire2Url, tecladoFire3Url], 'ow-2000': [fireUrl], 'ow-m4': [m4FireUrl], 'ow-engrapadora': [engrapadoraFireUrl], 'ow-rayo': [rayoFireUrl, rayoFire2Url, rayoFire3Url], 'ow-impresora': [impresoraFireUrl] } satisfies Record<WeaponAssetId, readonly string[]>;
 
 import bulletUrl from '../../../../assets/optimized/effects/bullet.glb?url';
 import grapaUrl from '../../../../assets/optimized/effects/grapa.glb?url';
@@ -35,7 +39,7 @@ import m4ReloadUrl from '../../../../assets/optimized/weapons/ow-m4/reload.wav?u
 import engrapadoraReloadUrl from '../../../../assets/optimized/weapons/ow-engrapadora/reload.wav?url';
 import rayoReloadUrl from '../../../../assets/optimized/weapons/ow-rayo/reload.wav?url';
 import impresoraReloadUrl from '../../../../assets/optimized/weapons/ow-impresora/reload.wav?url';
-export const weaponReloadUrls = { 'ow-teclado': tecladoReloadUrl, 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl, 'ow-engrapadora': engrapadoraReloadUrl, 'ow-rayo': rayoReloadUrl, 'ow-impresora': impresoraReloadUrl } satisfies Record<WeaponAssetId, string>;
+export const weaponReloadUrls = { 'ow-te-sientas': teSientasReloadUrl, 'ow-teclado': tecladoReloadUrl, 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl, 'ow-engrapadora': engrapadoraReloadUrl, 'ow-rayo': rayoReloadUrl, 'ow-impresora': impresoraReloadUrl } satisfies Record<WeaponAssetId, string>;
 /** Sonidos sueltos de un arma, con la clave `arma:nombre` (el papel atorado de la impresora). */
 import impresoraJamUrl from '../../../../assets/optimized/weapons/ow-impresora/atorada.wav?url';
 export const weaponExtraAudioUrls: Record<string, string> = { 'ow-impresora:atorada': impresoraJamUrl };
@@ -65,3 +69,7 @@ export const jugSoundUrls: Record<string, string> = Object.fromEntries(Object.en
 const keyboardSounds = import.meta.glob<string>('../../../../assets/optimized/weapons/ow-teclado/{hit,keys_fall}_*.wav', { eager: true, query: '?url', import: 'default' });
 export const keyboardSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(keyboardSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 export const mugSoundUrls = { throw: mugThrowUrl, bounce: mugBounceUrl, explode: mugExplodeUrl } as const;
+
+const teSientasSounds = import.meta.glob<string>('../../../../assets/optimized/weapons/ow-te-sientas/golpe_*.wav', { eager: true, query: '?url', import: 'default' });
+/** Golpes de Te Sientas al pegar: golpe_1 y golpe_2. */
+export const teSientasSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(teSientasSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));

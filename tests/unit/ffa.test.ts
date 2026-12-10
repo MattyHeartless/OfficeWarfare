@@ -19,8 +19,8 @@ function load(s: ArenaSimulation) {
 }
 describe('Todos contra todos', () => {
   it('valida ajustes y rechaza puntuación, mapas de otro modo y límites desactivados', () => {
-    expect(ffaSettingsSchema.safeParse({ mapId: 'office-tower', durationSeconds: 300, eliminationLimit: 25 }).success).toBe(true);
-    for (const settings of [{ mapId: 'office-tower-props', durationSeconds: 300, eliminationLimit: 25 }, { mapId: 'office-tower', durationSeconds: 0, eliminationLimit: 25 }, { mapId: 'office-tower', durationSeconds: 300, eliminationLimit: -1 }]) expect(ffaSettingsSchema.safeParse(settings).success).toBe(false);
+    expect(ffaSettingsSchema.safeParse({ mapId: 'office-tower', durationSeconds: 300, eliminationLimit: 25, meleeOnly: false }).success).toBe(true);
+    for (const settings of [{ mapId: 'office-tower-props', durationSeconds: 300, eliminationLimit: 25, meleeOnly: false }, { mapId: 'office-tower', durationSeconds: 0, eliminationLimit: 25, meleeOnly: false }, { mapId: 'office-tower', durationSeconds: 300, eliminationLimit: -1, meleeOnly: false }]) expect(ffaSettingsSchema.safeParse(settings).success).toBe(false);
     expect(lobbyMessageSchema.safeParse({ type: 'loaded', mapId: 'office-tower', revision: 1, score: 99 }).success).toBe(false);
   });
   it('solo el administrador configura, quita los listos y conserva el grupo al cambiar de mapa', () => {
@@ -33,7 +33,7 @@ describe('Todos contra todos', () => {
   it('conserva cada ajuste cuando llegan cambios seguidos antes de recibir la respuesta', () => {
     const s = room();
     s.setFfaSettings('a', { mapId: 'corporate-floor-practice' }); s.setFfaSettings('a', { durationSeconds: 180 }); s.setFfaSettings('a', { eliminationLimit: 10 });
-    expect(s.lobby!.ffa!.settings).toEqual({ mapId: 'corporate-floor-practice', durationSeconds: 180, eliminationLimit: 10 });
+    expect(s.lobby!.ffa!.settings).toEqual({ mapId: 'corporate-floor-practice', durationSeconds: 180, eliminationLimit: 10, meleeOnly: false });
     expect(lobbyMessageSchema.safeParse({ type: 'ffa-settings', settings: {} }).success).toBe(false);
   });
   it('espera confirmaciones del mapa y revisión correctos, bloquea daño y movimiento antes del inicio', () => {

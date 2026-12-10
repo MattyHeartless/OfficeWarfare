@@ -1,4 +1,5 @@
 import { Scene } from '@babylonjs/core/scene';
+import { runCappedRenderLoop } from './render-cap';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
@@ -87,7 +88,7 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
   };
   const resize = new ResizeObserver(() => { engine.resize(); place(); });
   resize.observe(host);
-  engine.runRenderLoop(() => scene.render());
+  runCappedRenderLoop(engine, () => scene.render());
 
   return {
     show(members: readonly (LobbyMember | null)[], localId?: string) {

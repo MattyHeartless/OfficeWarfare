@@ -148,6 +148,19 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .lobby-members li.is-ready small { color: var(--accent); font-weight: 700; }
 .lobby footer .primary { width: auto; min-width: 240px; gap: 18px; }
 .lobby footer .primary:disabled { cursor: not-allowed; }
+.lobby-main { flex: 1; display: flex; gap: 14px; min-height: 0; }
+.lobby-main .lobby-stage { flex: 1; min-width: 0; }
+.lobby-chat { flex: 0 0 300px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 12px; border: 1px solid var(--line); background: #173337; }
+.lobby-chat h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lobby-chat ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.lobby-chat li strong { color: var(--accent); }
+.lobby-chat li.is-mine strong { color: #fff; }
+.lobby-chat li.is-empty { color: #aec5c0; font-style: italic; }
+.lobby-chat form { display: flex; gap: 6px; }
+.lobby-chat input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; font: inherit; }
+.lobby-chat button { min-height: 40px; padding: 0 14px; font: inherit; cursor: pointer; }
+.lobby-chat button:disabled { cursor: not-allowed; }
+@media (max-width: 760px) { .lobby-main { flex-direction: column; flex: 1 0 auto; } .lobby-chat { flex: 0 0 200px; } }
 /* Marcador de Prop Hunt */
 .scoreboard { position: absolute; right: 18px; top: 84px; z-index: 4; width: 210px; max-height: calc(100% - 200px); overflow: auto; padding: 10px 12px; border-radius: 8px; background: rgb(16 35 38 / 85%); font-size: 12px; pointer-events: none; }
 .scoreboard h3 { margin: 10px 0 4px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
@@ -255,6 +268,15 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
   .lobby-members li { flex: 0 0 auto; min-width: 120px; }
   .lobby-members small { color: #705335; }
   .lobby-members li.is-ready small { color: #2e6b4a; }
+  .lobby-main { display: contents; }
+  .lobby-chat { position: absolute; z-index: 3; top: 192px; right: 24px; width: 300px; height: min(320px, calc(100% - 192px - 150px)); min-height: 150px; flex: none; padding: 12px 14px 14px; color: var(--ink); background: var(--paper); border: 3px solid #b68b5e; border-radius: 12px; box-shadow: 0 6px 0 #795737, 0 14px 32px #152a3e55; }
+  .lobby-chat h3 { font: 900 16px 'Trebuchet MS', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); }
+  .lobby-chat li strong, .lobby-chat li.is-mine strong { color: #7a4b1e; }
+  .lobby-chat li.is-mine strong { color: #2e6b4a; }
+  .lobby-chat li.is-empty { color: #705335; }
+  .lobby-chat input { color: var(--ink); background: #fffaf0; border: 1px solid #c6a779; border-radius: 6px; font: 600 14px 'Trebuchet MS', sans-serif; }
+  .lobby-chat button { color: #4a301d; background: linear-gradient(#ffdc77, #f1ad39); border: 2px solid #b68b5e; border-radius: 6px; font: 800 14px 'Trebuchet MS', sans-serif; }
+  .lobby-chat button:disabled { filter: grayscale(.5); opacity: .7; }
   .cabinet-button { position: absolute; z-index: 3; top: 118px; right: 24px; max-width: 300px; }
 }
 
@@ -265,3 +287,50 @@ kbd { font-family: monospace; font-size: 9px; display: inline-block; border: 1px
 .heal-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 50%, #0a7a3a40 78%, #2fd36b90 100%); box-shadow: inset 0 0 80px 10px #2fd36b40; }
 @keyframes heal-in { from { opacity: 0; } 30% { opacity: 1; } to { opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .heal-vignette { display: none; } }
+
+/* Carga, cuenta regresiva, resultados y marcador de Todos contra todos: misma hoja de papel que la sala de espera. */
+.ffa-backdrop { justify-content: center; align-items: center; padding: 90px 5vw 70px; background: #10262a99; }
+.ffa-card, .score-table { --ink: #533728; color: var(--ink); background: #fff2d8; border: 3px solid #b68b5e; border-radius: 12px; box-shadow: 0 6px 0 #795737, 0 14px 32px #152a3e55; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.ffa-card { width: min(440px, 94vw); padding: 24px 28px 22px; text-align: center; align-items: stretch; margin-block: auto; }
+.ffa-card h2, .score-table h2 { font: 900 clamp(26px, 4vw, 34px)/1.1 'Trebuchet MS', sans-serif; letter-spacing: -.5px; color: var(--ink); margin: 0 0 6px; }
+.ffa-card p { margin: 0; font-size: 16px; font-weight: 700; color: #705335; }
+.ffa-card [role="status"] { align-self: center; padding: 8px 18px; color: #563a24; background: #ffde83; box-shadow: 2px 4px 6px #172b4444; transform: rotate(-1deg); }
+.ffa-card .primary { justify-content: center; margin-top: 14px; min-height: 54px; text-transform: uppercase; font: 900 18px 'Trebuchet MS', sans-serif; color: #4a301d; background: linear-gradient(#ffdc77, #f1ad39); border: 3px solid #92602f; border-radius: 12px; box-shadow: inset 0 0 0 3px #ffffff55, 0 4px 0 #92602f; }
+.ffa-card .primary:hover { filter: brightness(1.08); background: linear-gradient(#ffdc77, #f1ad39); }
+.ffa-card .primary:active { transform: translateY(3px); box-shadow: inset 0 0 0 3px #ffffff55, 0 1px 0 #92602f; }
+.ffa-card .text-button { align-self: center; margin-top: 12px; padding: 9px 20px; font: 700 14px 'Trebuchet MS', sans-serif; color: #533728; background: #ead5ae; border: 2px solid #b68b5e; border-radius: 8px; box-shadow: 0 3px 0 #795737; }
+.ffa-card .text-button:hover { color: #533728; filter: brightness(1.06); }
+.ffa-results.ffa-card { width: min(680px, 94vw); text-align: left; }
+.ffa-results.ffa-card h2, .ffa-results.ffa-card > p:first-of-type { text-align: center; }
+.score-table th { color: #8a6a45; }
+.score-table td { border-top: 1px solid #d6b588; }
+.score-table td.hunter { color: #b4552a; }
+.score-table td.hidden { color: #2e6b4a; }
+.score-table tr.is-me { background: #ffe9a8; }
+.ffa-clock { color: #533728; background: #fff2d8ee; border: 2px solid #b68b5e; box-shadow: 0 4px 0 #795737; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.ffa-clock small { color: #705335; }
+
+.lobby-check { flex-direction: row !important; justify-content: flex-start !important; align-items: center; gap: 10px; cursor: pointer; }
+.lobby-check input { width: 20px; height: 20px; accent-color: #f1ad39; flex: none; }
+.lobby-melee-note { margin: 0; padding: 8px 14px; font-weight: 700; font-size: 13px; color: #563a24; background: #ffde83; box-shadow: 2px 4px 6px #172b4444; }
+@media (min-width: 601px) { .lobby-melee-note { position: absolute; z-index: 3; left: 24px; bottom: 150px; width: 320px; transform: rotate(-1deg); } }
+
+/* Votación para expulsar: hoja de papel arriba al centro, visible en la sala de espera y en la partida. */
+.kick-vote, .kick-note { position: absolute; z-index: 40; left: 50%; transform: translateX(-50%); color: #533728; background: #fff2d8; border: 3px solid #b68b5e; border-radius: 12px; box-shadow: 0 5px 0 #795737, 0 12px 28px #152a3e55; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.kick-vote { top: 170px; width: min(420px, 92vw); padding: 14px 18px 16px; text-align: center; }
+.kick-vote h3 { margin: 0 0 4px; font: 900 20px 'Trebuchet MS', sans-serif; color: #533728; }
+.kick-vote p { margin: 4px 0; font-size: 14px; font-weight: 700; color: #705335; }
+.kick-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 10px; }
+.kick-buttons button { min-width: 120px; min-height: 44px; padding: 8px 16px; font: 900 17px 'Trebuchet MS', sans-serif; border: 3px solid #92602f; border-radius: 10px; box-shadow: 0 4px 0 #92602f; cursor: pointer; }
+.kick-yes { background: linear-gradient(#b9e8a8, #7cc46a); color: #1f4a1a; }
+.kick-no { background: linear-gradient(#ffb9a8, #ee7a62); color: #5a1e12; }
+.kick-buttons button:active { transform: translateY(3px); box-shadow: 0 1px 0 #92602f; }
+.kick-buttons kbd { margin-left: 6px; padding: 1px 6px; font: 700 12px monospace; background: #ffffff99; border-radius: 4px; }
+.kick-voted { color: #2e6b4a !important; }
+.kick-note { top: 110px; padding: 10px 18px; font-weight: 700; font-size: 14px; background: #ffde83; pointer-events: none; }
+.lobby-members li { position: relative; }
+.lobby-kick { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 1; font: 900 12px 'Trebuchet MS', sans-serif; color: #5a1e12; background: #ffd0c4; border: 2px solid #c8664d; border-radius: 50%; cursor: pointer; }
+.lobby-kick:hover:not(:disabled) { filter: brightness(1.06); }
+.lobby-kick:disabled { opacity: .5; cursor: default; }
+
+.room-loading { margin: 14px 0; padding: 14px 16px; font: 700 15px 'Trebuchet MS', sans-serif; color: #563a24; background: #ffde83; box-shadow: 2px 5px 8px #172b4444; transform: rotate(-.8deg); }

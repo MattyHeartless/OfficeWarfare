@@ -1,4 +1,5 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { runCappedRenderLoop } from './render-cap';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -109,7 +110,7 @@ export async function createCharacterPreview(host: HTMLElement, signal: AbortSig
     }
     resize.observe(host);
     engine.resize();
-    engine.runRenderLoop(() => scene.render());
+    runCappedRenderLoop(engine, () => scene.render());
 
     await scene.whenReadyAsync();
     signal.throwIfAborted();

@@ -1,5 +1,9 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 23, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 28, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+/** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
+/** Expulsar por votación: quien creó la sala propone y los demás votan; pasa con mayoría de los votantes (sin contar al expulsado). */
+export const kickConfig = Object.freeze({ voteSeconds: 20, cooldownSeconds: 30, banSeconds: 600 });
+export const chatConfig = Object.freeze({ maxLength: 140, history: 50, minIntervalMs: 800, burst: 4 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
@@ -26,7 +30,9 @@ export const fpsConfig = Object.freeze({
   aimFovMultiplier: 0.8, cameraResponse: 16, mouseRadians: 0.002,
   minFov: 70, maxFov: 110, minSensitivity: 0.3, maxSensitivity: 3,
   minRenderScale: 0.5, maxRenderScale: 1, bobAmplitude: 0.025, bobFrequency: 9,
-  diagnosticsIntervalMs: 250, shadowMapSize: 1024, menuRenderHz: 15
+  diagnosticsIntervalMs: 250, shadowMapSize: 1024, menuRenderHz: 15,
+  /** Tope de cuadros dibujados por segundo (la simulación y la red siguen a su ritmo). */
+  maxRenderFps: 60
 });
 export interface ViewSettings { fov: number; sensitivity: number; renderScale: number; headBob: boolean; shadows: boolean }
 export const defaultViewSettings: Readonly<ViewSettings> = Object.freeze({ fov: 90, sensitivity: 1, renderScale: 1, headBob: false, shadows: true });
@@ -81,19 +87,25 @@ export const weaponStats = {
   // Teclado: sin reserva real (no se gasta al recargar); sin teclas pega a la mitad.
   'ow-teclado': { id: 'ow-teclado', name: 'TECLADO', magazineSize: 104, reserveAmmo: 999, damage: 45, shotsPerSecond: 1.667,
     reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.6, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
-    melee: { range: 1.6, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 18, emptyDamage: 22 } }
+    melee: { range: 1.6, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 18, emptyDamage: 22 } },
+  // Te Sientas: tajo flácido, un poco más lento que el teclado; la «munición» son las pilas (una por golpe).
+  'ow-te-sientas': { id: 'ow-te-sientas', name: 'TE SIENTAS', magazineSize: 8, reserveAmmo: 999, damage: 40, shotsPerSecond: 1.667,
+    reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.7, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
+    melee: { range: 1.7, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 1, emptyDamage: 20 } }
 } as const satisfies Record<string, WeaponStats>;
 export type WeaponId = keyof typeof weaponStats;
-export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado'] as const satisfies readonly WeaponId[];
+export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado', 'ow-te-sientas'] as const satisfies readonly WeaponId[];
 /** Categorías de arma: a distancia (disparan o se lanzan) y cuerpo a cuerpo (las que traen `melee`: teclado, bates, cuchillos…). */
 export type WeaponCategory = 'ranged' | 'melee';
 export const weaponCategory = (id: WeaponId): WeaponCategory => (weaponStats[id] as WeaponStats).melee ? 'melee' : 'ranged';
 export const initialWeaponId: WeaponId = 'ow-2000';
 /** Tesorería: precio en clips de cada arma que se compra (una sola vez). La pistola y la taza son de todos; el garrafón sale en el mapa. */
-export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800 });
+export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-te-sientas': 250, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800 });
 export const freeWeapons: readonly WeaponId[] = weaponSlots.filter((id) => weaponPrices[id] === undefined);
 /** Cuántas armas de cada tipo entran a una partida en sala (más el arrojable). */
 export const loadoutLimits: Readonly<Record<WeaponCategory, number>> = Object.freeze({ ranged: 2, melee: 1 });
+/** Todas las armas de golpe: es el equipo de las salas con «Solo cuerpo a cuerpo» (sin comprar nada, para que nadie tenga ventaja). */
+export const meleeWeapons: readonly WeaponId[] = weaponSlots.filter((id) => weaponCategory(id) === 'melee');
 /** Deja un equipo válido: solo lo disponible, sin pasar del cupo y siempre con al menos un arma de rango. */
 export function cleanLoadout(wanted: readonly WeaponId[], available: readonly WeaponId[]): WeaponId[] {
   const take = (category: WeaponCategory) => wanted.filter((id, i) => available.includes(id) && weaponCategory(id) === category && wanted.indexOf(id) === i).slice(0, loadoutLimits[category]);

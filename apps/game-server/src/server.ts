@@ -5,7 +5,7 @@ import type { AccountStore } from './accounts/store.js';
 import { networkConfig, roomConfig } from '@office/game-config';
 export interface ServerOptions { reconnectSeconds?: number; allowedOrigins?: readonly string[]; lobby?: boolean; accounts?: AccountStore }
 export function createGameServer(options: ServerOptions = {}): Server {
-  const origins = options.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:5180', 'https://*.trycloudflare.com'];
+  const origins = options.allowedOrigins ?? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://127.0.0.1:5180', 'https://*.trycloudflare.com', 'https://officewarfare.foodiesmx.com'];
   class ConfiguredArenaRoom extends ArenaRoom {
     override reconnectionSeconds = options.reconnectSeconds ?? roomConfig.reconnectSeconds;
     override useLobby = options.lobby ?? true;

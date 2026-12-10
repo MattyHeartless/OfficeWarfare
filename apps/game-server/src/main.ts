@@ -3,6 +3,7 @@ import { createGameServer } from './server.js';
 import { AccountStore } from './accounts/store.js';
 import { createAccountApi } from './accounts/api.js';
 import { googleKeys } from './accounts/google.js';
+import { listRooms } from './rooms.js';
 // El .env de la raíz es opcional (ahí va GOOGLE_CLIENT_ID).
 try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); } catch { /* sin .env */ }
 const port = Number(process.env['PORT'] ?? 2567);
@@ -19,7 +20,7 @@ console.info(`Office Warfare: salas de recorrido disponibles en ${host}:${port}.
 // API de cuentas. Si no puede abrir su puerto, el juego sigue disponible para invitados.
 const apiPort = Number(process.env['API_PORT'] ?? 2575);
 const googleClientId = process.env['GOOGLE_CLIENT_ID']?.trim() || null;
-const api = createAccountApi({ store, googleClientId, keys: googleKeys(), ...(origins ? { allowedOrigins: origins } : {}) });
+const api = createAccountApi({ store, googleClientId, keys: googleKeys(), rooms: listRooms, ...(origins ? { allowedOrigins: origins } : {}) });
 api.on('error', (error) => console.error('La API de cuentas no pudo iniciar; solo se podrá jugar como invitado.', error.message));
 api.listen(apiPort, host, () => console.info(`Cuentas en ${host}:${apiPort}. Google: ${googleClientId ? 'configurado' : 'sin configurar (falta GOOGLE_CLIENT_ID)'}.`));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

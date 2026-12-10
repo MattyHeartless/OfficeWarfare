@@ -63,6 +63,9 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     // Teclado: las teclas que salen al pegar y vuelven al recargar.
     const keyboard = id === 'ow-teclado' ? nodes.find((node) => node.name === 'Teclado') : undefined;
     let flying: ReturnType<typeof teclasVolando>[] = [], refill: ReturnType<typeof recargarTeclas> | null = null;
+    // Las teclas que el modelo trae puestas: al pegar se apagan y vuelven al recargar; al reaparecer (cargador lleno) vuelven todas de golpe.
+    const keycaps = keyboard ? keyboard.getChildTransformNodes(true).filter((n) => /Tecla\d/.test(n.name) && n.isEnabled(false)) : [];
+    const refillKeys = () => { refill?.cancelar(); refill = null; for (const fx of flying) fx.dispose(); flying = []; for (const key of keycaps) key.setEnabled(true); };
     const basePosition = anchor.position.clone(), { reloadOffset, rotation } = definition.firstPerson;
     // Solo en desarrollo: deja mover y escalar cada arma en mano desde la consola para afinar `firstPerson` a ojo.
     if (import.meta.env.DEV) { const tuning = ((window as unknown as { __weaponTuning?: Record<string, unknown> }).__weaponTuning ??= {}); tuning[id] = { anchor, basePosition }; }
@@ -76,7 +79,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     const play = (name: string) => {
       const group = clips.get(name); if (!group) throw new Error(`La animación ${name} no existe.`);
       restore(); active = group;
-      if (!keyboard && (name === definition.animations.fire || name === definition.animations.fireLast)) { flashRemaining = 0.05; recoil = 1; if (port && tip) ejections.disparar(id, { puerto: port, boca: tip }); }
+      if (definition.category !== 'melee' && (name === definition.animations.fire || name === definition.animations.fireLast)) { flashRemaining = 0.05; recoil = 1; if (port && tip) ejections.disparar(id, { puerto: port, boca: tip }); }
       const fps = group.targetedAnimations[0]?.animation.framePerSecond;
       if (!fps) throw new Error(`La animación ${name} no tiene una frecuencia válida.`);
       duration = (group.to - group.from) / fps;
@@ -96,7 +99,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
       refill?.cancelar(); refill = null;
       flying.push(teclasVolando({ Vector3, Quaternion }, new Vector3(0.08, -0.03, 0.55), new Vector3(-0.4, 0.2, 1), { teclado: keyboard, suelo: -10 }));
     };
-    return { play, hit, reset: () => { refill?.cancelar(); refill = null; restore(); }, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
+    return { play, hit, refillKeys, reset: () => { refill?.cancelar(); refill = null; restore(); }, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
       /** `lowered`: 0 = en su sitio, 1 = abajo, fuera de la vista (al cambiar de arma). */
       render: (dt: number, speed: number, aiming: boolean, sprinting: boolean, lowered = 0) => {
         clock += dt;

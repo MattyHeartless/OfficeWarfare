@@ -11,6 +11,8 @@ export class CameraController {
   readonly camera: UniversalCamera;
   private eyeHeight = movementConfig.standingHeight - fpsConfig.eyeInset;
   private bobPhase = 0;
+  /** Al subir un escalón (el servidor sube al cuerpo de golpe) la vista alcanza al cuerpo en un instante, sin tirón. */
+  private stepLift = 0; private lastY: number | null = null;
   private fov = Math.PI / 2;
   constructor(scene: Scene) {
     this.camera = new UniversalCamera('fps-camera', Vector3.Zero(), scene);
@@ -25,7 +27,11 @@ export class CameraController {
     this.bobPhase += dt * fpsConfig.bobFrequency * Math.min(1.5, speed / movementConfig.walkSpeed);
     const bob = settings.headBob && running && current.grounded ? Math.sin(this.bobPhase) * fpsConfig.bobAmplitude * Math.min(1, speed) : 0;
     const lerp = (a: number, b: number) => a + (b - a) * alpha;
-    this.camera.position.set(lerp(previous.position.x, current.position.x), lerp(previous.position.y, current.position.y) + this.eyeHeight + bob, lerp(previous.position.z, current.position.z));
+    const bodyY = lerp(previous.position.y, current.position.y), rose = this.lastY === null ? 0 : bodyY - this.lastY;
+    this.lastY = bodyY;
+    if (current.grounded && previous.grounded && rose > 0.1 && rose < 0.6) this.stepLift -= rose;
+    this.stepLift *= Math.exp(-14 * dt); if (Math.abs(this.stepLift) < 0.002) this.stepLift = 0;
+    this.camera.position.set(lerp(previous.position.x, current.position.x), bodyY + this.eyeHeight + bob + this.stepLift, lerp(previous.position.z, current.position.z));
     // La transición de altura nunca lleva el ojo al interior de un techo bajo.
     for (const solid of solids) {
       const p = this.camera.position;

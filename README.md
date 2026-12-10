@@ -53,6 +53,16 @@ pnpm check:all
 
 El servidor compilado se inicia con `pnpm --filter @office/game-server start`. PORT y HOST se leen del entorno; .env.example documenta los valores. El servidor no carga archivos .env automáticamente; exportar las variables en la terminal o usar Node `--env-file` al iniciarlo. Vite sí admite sus archivos .env.
 
+## Alojar para otras personas
+
+Con el túnel de Cloudflare apuntando a `127.0.0.1:5173`, usa la versión compilada: carga bastante más rápido que `pnpm dev`.
+
+```powershell
+pnpm host
+```
+
+Compila cliente y servidor y los sirve juntos. `pnpm host --skip-build` salta la compilación. La dirección pública es `https://officewarfare.foodiesmx.com`; solo una persona a la vez debe tener el túnel encendido. Cada máquina necesita su `.env` (copia de `.env.example` con `GOOGLE_CLIENT_ID`).
+
 ## Estructura
 
 | Ruta | Responsabilidad |
@@ -73,3 +83,6 @@ Comenzar por [progreso](docs/PROGRESS.md), [roadmap y aceptación](docs/ROADMAP.
 El proyecto aún no declara una licencia de distribución del código. El modelo y texturas OW-2000 fueron suministrados para este proyecto; su procedencia consta en assets/LICENSES.json. El ZIP original se conserva.
 
 El servidor compilado incluye los paquetes internos en JavaScript mediante esbuild; no necesita tsx para ejecutarse. CLIENT_ORIGINS permite configurar los orígenes de navegador admitidos en WebSocket (lista separada por comas). HOST sigue siendo 127.0.0.1 por defecto. La preparación de hosting público, HTTPS/WSS y carga de muchas salas corresponde a la fase 10.
+
+### Probar en la red local (sin túnel)
+`pnpm host --lan` hace lo mismo que `pnpm host` y además abre el puerto 5173 a la red: otras computadoras entran por `http://IP-DE-ESTA-MAQUINA:5173` (la IP aparece al arrancar). El túnel de Cloudflare sigue funcionando al mismo tiempo. El inicio con Google no funciona por IP (Google no acepta IP privadas); ahí se juega como invitado. Si Windows pregunta por el cortafuegos, permite el acceso en redes privadas.

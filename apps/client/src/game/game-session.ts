@@ -1,4 +1,5 @@
 import { WaterSounds, isWet } from './water-sounds';
+import { runCappedRenderLoop } from './render-cap';
 import { waterSurface } from '@office/simulation';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
@@ -36,6 +37,7 @@ import { FixedLoop } from './fixed-loop';
 import { PerformanceMonitor } from './performance-monitor';
 import type { Diagnostics } from './performance-monitor';
 import { NetworkManager } from '../network/network-manager';
+import type { JoinTarget } from '../network/network-manager';
 import type { NetworkStatus } from '../network/network-status';
 import { RemoteAvatars } from './remote-avatars';
 import { createWeaponArsenal } from './weapon-arsenal';
@@ -152,7 +154,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let weaponPreviewVisible = false;
     let wasAlive = true;
     const avatars = await RemoteAvatars.load(world.scene, world.shadows);
-    avatars.ejections = worldEjections;
+    // Los casquillos y demás que expulsa un arma solo los ve quien dispara: los avatares de los demás no los sueltan (avatars.ejections queda sin asignar).
     for (const [kind, url] of [['mug', mugModelUrl], ['jug', jugModelUrl]] as const)
       avatars.throwables[kind] = await LoadAssetContainerAsync(url, world.scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
     let lastConnection = 'local';
@@ -187,7 +189,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const snapshot = (): DebugSnapshot => structuredClone({ mug: grenadeEffects.stats(), effects: bulletEffects.stats(), state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
     if (import.meta.env.DEV) window.__officeDebug = { snapshot, local, world } as unknown as { snapshot(): DebugSnapshot };
-    engine.runRenderLoop(() => {
+    runCappedRenderLoop(engine, () => {
       const now = performance.now();
       const elapsedMs = now - lastFrame; lastFrame = now;
       network.update(now);
@@ -195,6 +197,9 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const running = network.connected || (!network.active && input.locked && !document.hidden);
       const alpha = loop.advance(now / 1000, running, () => {
         const start = performance.now(); previous = current;
+        // Al reaparecer, la vista vuelve a donde te puso el servidor ANTES de armar la primera entrada: así no viaja la dirección de cuando moriste.
+        const respawned = network.localPlayer ?? localPlayer;
+        if (!wasAlive && respawned.combat.alive) { input.yaw = respawned.yaw; input.pitch = respawned.pitch; }
         network.orientationPitch = input.pitch;
         const intent = input.consume();
         if (network.active) current = network.step(intent);
@@ -248,6 +253,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
+      // Si el cuadro anterior estabas muerto y ahora vives, la vista vuelve a donde te puso el servidor aunque el paso fijo no haya visto el cambio.
+      if (own.combat.alive && deathStart !== null) { input.yaw = own.yaw; input.pitch = own.pitch; previous = current; weapon.reset(); }
       camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
       // Al morir, la cámara se desploma al piso y se ladea, como el cuerpo cayendo.
@@ -320,7 +327,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     return { backend, setMenuAside, setMenuView: (active: boolean) => { menuView = active; }, menuFloor: Math.max(0, Math.round(vista.y / 3.6)), lock: () => { menuView = false; world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
-      join: (name: string) => network.join(name), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setFfaMatch: (settings: FfaSettings) => network.sendLobby({ type: 'ffa-settings', settings }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },
+      join: (name: string, target?: JoinTarget) => network.join(name, target), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setFfaMatch: (settings: FfaSettings) => network.sendLobby({ type: 'ffa-settings', settings }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },
       reset: () => { if (!network.active) reset(); },
       dispose: () => {
         unsubscribe(); engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); if (!sharedNetwork) network.dispose(); avatars.dispose(); grenadeEffects.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();

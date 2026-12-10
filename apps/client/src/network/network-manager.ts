@@ -1,17 +1,20 @@
 import { readCharacterLook } from '../assets/character-catalog';
 import { Client } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
-import { arenaSnapshotSchema, guestSchema, neutralInput, pingSchema } from '@office/protocol';
-import type { ArenaSnapshot, LobbyMessage, PlayerInput } from '@office/protocol';
+import { arenaSnapshotSchema, chatEntrySchema, guestSchema, kickPollSchema, kickResultSchema, neutralInput, pingSchema, roomListSchema } from '@office/protocol';
+import type { KickMessage, KickPoll } from '@office/protocol';
+import type { ArenaSnapshot, ChatEntry, LobbyMessage, PlayerInput, RoomInfo } from '@office/protocol';
 import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
-import { networkConfig, roomConfig } from '@office/game-config';
+import { chatConfig, networkConfig, roomConfig } from '@office/game-config';
 import { maps, isHuntMap } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MovementPredictor } from './predictor';
 import { SnapshotBuffer } from './snapshot-buffer';
 import type { ConnectionPhase, NetworkStatus } from './network-status';
 const storageKey = 'office-warfare.reconnection';
+/** A qué sala entrar: una de la lista, una nueva (con nombre opcional) o, sin indicar, la primera con lugar. */
+export type JoinTarget = { roomId: string } | { create: string | undefined };
 export class NetworkManager {
   /** Clips que el servidor acaba de pagar al terminar una partida. */
   onReward?: (reward: { total: number; balance: number; lines: { label: string; coins: number }[] }) => void;
@@ -37,9 +40,13 @@ export class NetworkManager {
   private receivedRate = 0;
   private generation = 0;
   private lastRoster = '';
-  private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || (import.meta.env.DEV
-    ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`
-    : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`);
+  /** Mensajes del chat de la sala de espera; se vacía al salir de la sala. */
+  private chat: ChatEntry[] = [];
+  private kickPoll: KickPoll | null = null;
+  private kickNote: { text: string; at: number } | null = null;
+  private kickedOut = false;
+  // Siempre por el mismo puerto de la página: Vite (dev y preview) reenvía /game al servidor. Así funciona por localhost, por la IP de la red y por el túnel.
+  private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`;
   constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.predictor.water = maps[mapId].water ?? []; this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
   private publish() { const status = this.status(); this.onStatus(status); this.listener?.(status); }
   private saveToken(token: string | null) {
@@ -54,10 +61,23 @@ export class NetworkManager {
     const token = saved.token;
     await this.open(() => new Client(this.endpoint).reconnect(token));
   }
-  async join(name: string) {
-    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: isHuntMap(this.mapId) ? 'prop-hunt' : 'ffa' });
-    if (!parsed.success) throw new Error('Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
-    await this.open(() => new Client(this.endpoint).joinOrCreate(roomConfig.name, parsed.data));
+  /** Salas abiertas, tal como las ve el servidor en este momento. */
+  async listRooms(): Promise<RoomInfo[]> {
+    const response = await fetch('/api/rooms', { cache: 'no-store' });
+    if (!response.ok) throw new Error('No se pudo ver la lista de salas.');
+    return roomListSchema.parse(await response.json());
+  }
+  async join(name: string, target?: JoinTarget) {
+    const roomName = target && 'create' in target ? target.create : undefined;
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: isHuntMap(this.mapId) ? 'prop-hunt' : 'ffa', ...(roomName ? { roomName } : {}) });
+    if (!parsed.success) throw new Error(roomName ? 'El nombre de la sala admite 1 a 24 letras, números, espacios o guiones.' : 'Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
+    const client = new Client(this.endpoint);
+    try {
+      await this.open(() => !target ? client.joinOrCreate(roomConfig.name, parsed.data) : 'roomId' in target ? client.joinById(target.roomId, parsed.data) : client.create(roomConfig.name, parsed.data));
+    } catch (error) {
+      if (target && 'roomId' in target) throw new Error('No se pudo entrar a esa sala. Puede que ya esté llena o haya empezado: actualiza la lista y elige otra.');
+      throw error;
+    }
   }
   private async open(connect: () => Promise<Room>) {
     if (this.room || this.phase === 'connecting') throw new Error('Ya hay una conexión en curso.');
@@ -115,6 +135,25 @@ export class NetworkManager {
           const start = this.pings.get(pong.data.nonce);
           if (start !== undefined) { this.latencyMs = performance.now() - start; this.pings.delete(pong.data.nonce); }
         });
+        room.onMessage<unknown>('kick-poll', (payload) => {
+          const message = kickPollSchema.safeParse(payload);
+          if (!message.success) return;
+          this.kickPoll = message.data.poll; this.publish();
+        });
+        room.onMessage<unknown>('kick-result', (payload) => {
+          const message = kickResultSchema.safeParse(payload);
+          if (!message.success) return;
+          const { outcome, targetName, text } = message.data;
+          const line = outcome === 'kicked' ? `${targetName} fue expulsado de la sala.` : outcome === 'rejected' ? `No alcanzaron los votos: ${targetName} se queda.`
+            : outcome === 'expired' ? `Se acabó el tiempo: ${targetName} se queda.` : outcome === 'cancelled' ? `${targetName} ya se fue; no hace falta votar.` : text ?? 'No se pudo proponer la votación.';
+          this.kickNote = { text: line, at: Date.now() }; this.publish();
+        });
+        room.onMessage('kicked', () => { this.kickedOut = true; this.publish(); });
+        room.onMessage<unknown>('chat', (payload) => {
+          const entry = chatEntrySchema.safeParse(payload);
+          if (!entry.success) return;
+          this.chat = [...this.chat, entry.data].slice(-chatConfig.history); this.publish();
+        });
         room.onMessage<{ total: number; balance: number; lines: { label: string; coins: number }[] }>('reward', (reward) => this.onReward?.(reward));
         room.onMessage('notice', () => this.onError('La sala rechazó una entrada. Si ocurre de nuevo, vuelve a conectar.'));
         room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
@@ -136,6 +175,8 @@ export class NetworkManager {
       if (generation === this.generation) { this.phase = 'disconnected'; this.saveToken(null); this.publish(); }
       // Un error del SDK puede contener una URL con token: conservar categoría, nunca el token.
       console.error('No se pudo conectar a una sala.', error instanceof Error ? error.name : typeof error);
+      // Si te expulsaron hace poco, el servidor lo dice con palabras claras (sin datos sensibles): se muestra tal cual.
+      if (error instanceof Error && /expulsaron/.test(error.message)) throw new Error(error.message);
       throw new Error('No se pudo conectar. Comprueba que el servidor esté disponible y vuelve a intentar.');
     } finally { clearTimeout(connectTimeout); clearTimeout(snapshotTimeout); }
   }
@@ -151,12 +192,15 @@ export class NetworkManager {
   get jugs() { return this.snapshot?.jugs ?? []; }
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
+  sendKick(message: KickMessage) { this.room?.send('kick', message); }
+  sendChat(text: string) { this.room?.send('chat', { type: 'chat', text }); }
   step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
     if (!this.connected || (this.lobby && this.lobby.phase !== 'playing') || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
+    // Muerto no se manda nada: el servidor lo ignora, y lo que viaja en el aire al reaparecer se aplicaría con la dirección de cuando moriste.
+    if (this.localPlayer?.combat.alive === false) { this.predictor.nextSequence++; return this.predictor.state; }
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
     this.room?.send('input', frame);
-    if (this.localPlayer?.combat.alive === false) { this.predictor.nextSequence++; return this.predictor.state; }
     // Dentro de la cabina en movimiento te mueves libremente, pero la altura la manda la cabina.
     const lift = this.snapshot?.mapState.lift, riding = lift?.riders.includes(this.room?.sessionId ?? '');
     return this.predictor.predict(frame, riding ? [] : this.solids(), riding && lift ? liftHeight(lift, this.presentationTick(performance.now())) : undefined);
@@ -181,7 +225,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby,
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
       latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };
@@ -189,7 +233,7 @@ export class NetworkManager {
   debug() { return structuredClone({ ...this.status(), pendingInputs: this.predictor.pendingCount, authoritative: this.snapshot, correctionDistance: this.predictor.correctionDistance }); }
   async leave() {
     ++this.generation; const room = this.room; this.room = null;
-    this.phase = 'local'; this.snapshot = null; this.buffer.clear(); this.needsReset = true; this.lastRoster = '';
+    this.phase = 'local'; this.snapshot = null; this.buffer.clear(); this.needsReset = true; this.lastRoster = ''; this.chat = []; this.kickPoll = null; this.kickNote = null; this.kickedOut = false;
     this.saveToken(null); this.pings.clear(); this.latencyMs = null; this.publish();
     if (room) await room.leave();
   }

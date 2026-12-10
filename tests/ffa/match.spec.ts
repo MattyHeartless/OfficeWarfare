@@ -28,7 +28,7 @@ test('dos navegadores cargan otro mapa, juegan, ven resultados y vuelven a la mi
     await a.getByLabel('Mapa', { exact: true }).selectOption('corporate-floor-practice');
     await a.getByLabel('Duración', { exact: true }).selectOption('180');
     await a.getByLabel('Límite de eliminaciones', { exact: true }).selectOption('10');
-    await expect.poll(async () => (await snapshot(a))?.network.lobby?.ffa?.settings).toEqual({ mapId: 'corporate-floor-practice', durationSeconds: 180, eliminationLimit: 10 });
+    await expect.poll(async () => (await snapshot(a))?.network.lobby?.ffa?.settings).toEqual({ mapId: 'corporate-floor-practice', durationSeconds: 180, eliminationLimit: 10, meleeOnly: false });
     await b.getByRole('button', { name: 'Estoy listo' }).click();
     await a.getByRole('button', { name: 'Iniciar partida' }).click();
     await expect.poll(async () => (await snapshot(a))?.network.lobby?.phase, { timeout: 60000 }).toBe('countdown');
@@ -115,7 +115,7 @@ test('diez eliminaciones con entradas reales cierran la partida y muestran el ga
       if (count === 1) {
         await expect(b.getByTestId('damage-feedback')).toBeVisible();
         await expect(b.getByTestId('damage-direction')).toBeVisible();
-        await expect(b.getByTestId('elimination-notice')).toHaveText('Ana te sacó de la junta');
+        await expect(b.getByTestId('elimination-notice')).toHaveText('Ana te sacó de la junta con la pistola OW-2000');
         await b.screenshot({ path: info.outputPath('eliminated-by.png') });
       }
     }

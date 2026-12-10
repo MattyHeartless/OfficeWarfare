@@ -12,9 +12,9 @@ test('Prop Hunt muestra quién te encontró incluso al soltar el mouse', async (
     p.combat.respawnTick = debug.local.tick + 180;
     p.combat.lastElimination = { tick: debug.local.tick, byId: 'hunter', byName: 'NOXHI', cause: 'shot' };
   });
-  await expect(page.getByTestId('elimination-notice')).toHaveText('NOXHI te sacó de la junta');
+  await expect(page.locator('.combat-feed')).toHaveText('NOXHI te sacó de la junta');
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => window.__officeDebug!.snapshot().locked)).toBe(false);
-  await expect(page.getByTestId('elimination-notice')).toBeVisible();
+  await expect(page.locator('.combat-feed')).toBeVisible();
   await page.screenshot({ path: info.outputPath('prop-hunt-eliminated-by.png') });
 });

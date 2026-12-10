@@ -4,7 +4,7 @@ import { mapIds } from '@office/game-config/maps';
 import { ffaMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
-import { networkConfig, weaponSlots } from '@office/game-config';
+import { chatConfig, kickConfig, networkConfig, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 export const inputSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), type: z.literal('input'),
@@ -29,9 +29,21 @@ export const guestSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion),
   appearance: characterLookSchema.default(() => structuredClone(defaultCharacterLook)),
   mapId: z.enum(mapIds).default('corporate-floor-practice'),
-  name: z.string().trim().min(1).max(20).regex(/^[\p{L}\p{N} _-]+$/u)
+  name: z.string().trim().min(1).max(20).regex(/^[\p{L}\p{N} _-]+$/u),
+  /** Nombre de la sala, solo al crearla. Si no viene, la sala se llama "Sala de <quien la creó>". */
+  roomName: z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} _-]+$/u).optional()
 });
 export type Guest = z.infer<typeof guestSchema>;
+/** Una sala de la lista para unirse. Lo arma el servidor; "joinable" ya resume si hay lugar y si se puede entrar. */
+export const roomInfoSchema = z.strictObject({
+  id: z.string().min(1).max(64), name: z.string().min(1).max(40), host: z.string().max(20),
+  mode: z.enum(['ffa', 'prop-hunt']), mapId: z.enum(mapIds),
+  phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']),
+  players: z.number().int().nonnegative().max(networkConfig.maxPlayers), max: z.number().int().positive().max(networkConfig.maxPlayers),
+  joinable: z.boolean()
+});
+export type RoomInfo = z.infer<typeof roomInfoSchema>;
+export const roomListSchema = z.array(roomInfoSchema).max(50);
 /** Avisos enviados por la frontera de validación. */
 export interface ServerNotice { readonly type: 'notice'; readonly code: 'version-mismatch' | 'invalid-input' | 'rate-limited' | 'room-full' }
 const vectorSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
@@ -66,7 +78,7 @@ export const combatStateSchema = z.strictObject({
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
   lastDamage: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, amount: z.number().positive().max(160) }).nullable(),
   lastElimination: z.strictObject({ tick: z.number().int().nonnegative(), byId: z.string().min(1).max(64), byName: guestSchema.shape.name,
-    cause: z.enum(['shot', 'grenade', 'drown']) }).nullable(),
+    cause: z.enum(['shot', 'grenade', 'drown']), weapon: z.enum(weaponSlots).optional() }).nullable(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
     targetId: z.string().nullable(), damage: z.number().nonnegative(), wet: z.boolean().optional() }).nullable()
 });
@@ -90,7 +102,8 @@ export const huntSettingsSchema = z.strictObject({
 export const ffaSettingsSchema = z.strictObject({
   mapId: z.enum(ffaMaps),
   durationSeconds: z.number().int().refine(v => (ffaChoices.durationSeconds as readonly number[]).includes(v)),
-  eliminationLimit: z.number().int().refine(v => (ffaChoices.eliminationLimit as readonly number[]).includes(v))
+  eliminationLimit: z.number().int().refine(v => (ffaChoices.eliminationLimit as readonly number[]).includes(v)),
+  meleeOnly: z.boolean()
 });
 export const lobbySchema = z.strictObject({
   phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
@@ -116,6 +129,28 @@ export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('loadout'), weapons: z.array(z.enum(weaponSlots)).max(weaponSlots.length) })
 ]);
 export type LobbyMessage = z.infer<typeof lobbyMessageSchema>;
+/** Lo que manda el cliente al chat: solo el texto. Nombre y autor los pone el servidor. */
+export const chatSendSchema = z.strictObject({ type: z.literal('chat'), text: z.string().min(1).max(chatConfig.maxLength) });
+export const chatEntrySchema = z.strictObject({ type: z.literal('chat'), id: z.string().min(1).max(64), name: guestSchema.shape.name, text: z.string().min(1).max(chatConfig.maxLength) });
+export type ChatEntry = z.infer<typeof chatEntrySchema>;
+/** Expulsar por votación. El cliente solo propone (quien creó la sala) y vota; el servidor cuenta, decide y expulsa. */
+export const kickMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('start'), targetId: z.string().min(1).max(64) }),
+  z.strictObject({ type: z.literal('vote'), yes: z.boolean() })
+]);
+export type KickMessage = z.infer<typeof kickMessageSchema>;
+export const kickPollSchema = z.strictObject({
+  type: z.literal('kick-poll'),
+  poll: z.strictObject({ targetId: z.string().min(1).max(64), targetName: guestSchema.shape.name, byName: guestSchema.shape.name,
+    yes: z.number().int().nonnegative(), no: z.number().int().nonnegative(), needed: z.number().int().positive(),
+    voted: z.array(z.string().max(64)).max(networkConfig.maxPlayers), seconds: z.number().int().nonnegative().max(kickConfig.voteSeconds) }).nullable()
+});
+export type KickPoll = NonNullable<z.infer<typeof kickPollSchema>['poll']>;
+export const kickResultSchema = z.strictObject({
+  type: z.literal('kick-result'), outcome: z.enum(['kicked', 'rejected', 'expired', 'cancelled', 'denied']),
+  targetName: z.string().max(40), text: z.string().max(120).optional()
+});
+export type KickResult = z.infer<typeof kickResultSchema>;
 export const arenaPlayerSchema = z.strictObject({
   /** Armas que puede usar en esta sala; si falta, todas (invitados y práctica). */
   owned: z.array(z.enum(weaponSlots)).optional(),

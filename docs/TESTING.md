@@ -299,3 +299,15 @@ Prueba manual: `pnpm dev`, abrir dos ventanas en `/?map=office-tower-props`, ele
 
 Entorno de la comprobación del 2026-12-08: macOS, Node 26.13.1 (el proyecto pide 24), navegador integrado de Claude con captura de mouse simulada. Sin ejecutar: `test:e2e`, `test:production`, `test:multiplayer`.
 
+
+## Chat de la sala de espera (2026-12-10, protocolo 24)
+
+- `tests/integration/chat.test.ts` (3 pruebas): limpieza del texto, límite de mensajes (ráfaga de 4 y luego uno cada 0.8 s), reparto a toda la sala con el nombre que pone el servidor, rechazo de mensajes largos, vacíos o con campos de más, y que durante la partida el chat se ignora.
+- `pnpm typecheck` y `vitest run` (221 pruebas) pasan. No se corrieron las pruebas de navegador (`test:e2e` y demás), que siguen desactualizadas (ver `docs/RELEVO.md`).
+- Comprobado a mano con la versión compilada (`pnpm host`) en el navegador del panel: un jugador escribe, otro conectado por script contesta, ambos mensajes salen en el panel y el HTML se muestra como texto. No se probó con personas en computadoras distintas ni en pantalla de celular.
+
+## Lista de salas (2026-12-10)
+
+- `tests/integration/rooms.test.ts` (2 pruebas): forma de lo que publica una sala y cuándo se puede entrar (llena, bloqueada, ya empezada, Prop Hunt en marcha); lista con nombres, entrar a una sala elegida, rechazo de nombres con símbolos y sala marcada como no disponible al empezar.
+- `pnpm typecheck` y `vitest run` (223 pruebas) pasan. No se corrieron las pruebas de navegador, desactualizadas desde antes.
+- Comprobado a mano con la versión compilada (`pnpm host`): una sala creada por otra conexión aparece en la lista, "Unirse" entra a esa y no a otra, salir devuelve al menú y "Crear sala" abre una sala nueva aparte con el nombre limpio. No se probó llenar una sala hasta 8 ni con personas en computadoras distintas.

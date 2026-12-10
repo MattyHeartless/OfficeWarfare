@@ -8,7 +8,7 @@ import type { Account } from './store.js';
 import { verifyGoogleToken } from './google.js';
 import type { KeySource } from './google.js';
 
-export interface ApiOptions { store: AccountStore; googleClientId: string | null; keys: KeySource; allowedOrigins?: readonly string[] }
+export interface ApiOptions { store: AccountStore; googleClientId: string | null; keys: KeySource; allowedOrigins?: readonly string[]; rooms?: () => Promise<unknown[]> }
 const cookieName = 'ow_session';
 /** Token de sesión dentro de una cabecera Cookie. */
 export const sessionToken = (header: string | null | undefined) => header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
@@ -59,6 +59,8 @@ export function createAccountApi(options: ApiOptions) {
       const path = (request.url ?? '').split('?')[0];
       const token = readCookie(request);
       if (request.method === 'GET' && path === '/api/session') return send(response, 200, state(store.accountFor(token)));
+      // Lista de salas: datos públicos de las salas, sin cuentas ni identificadores de jugadores.
+      if (request.method === 'GET' && path === '/api/rooms' && options.rooms) return send(response, 200, await options.rooms());
       if (request.method !== 'POST' && request.method !== 'PUT') return send(response, 404, { error: 'No existe.' });
       if (!trusted(request)) return send(response, 403, { error: 'Origen no permitido.' });
       const body = await readJson(request);

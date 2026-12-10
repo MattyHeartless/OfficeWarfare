@@ -11,6 +11,7 @@ import type { FfaSettings } from '@office/game-config/ffa';
 import { maps } from '@office/game-config/maps';
 import type { WeaponId } from '@office/game-config';
 import { LoadoutPicker } from './LoadoutPicker';
+import { LobbyChat } from './LobbyChat';
 
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
@@ -18,6 +19,10 @@ interface Props {
   onFfaSettings(settings: Partial<FfaSettings>): void; onHuntMap(mapId: typeof huntMaps[number]): void; onMode(mode: 'ffa' | 'prop-hunt'): void;
   /** Jugando solo: misma sala, con modo y mapa, sin compañeros ni ajustes de partida. */
   solo?: { canEnter: boolean; onMap(mapId: MapId): void } | undefined; onLoadout(weapons: WeaponId[]): void;
+  /** Sin esto no hay chat (por ejemplo, jugando solo). */
+  onChat?: ((text: string) => void) | undefined;
+  /** Solo quien creó la sala: propone expulsar a alguien (los demás votan). */
+  onKick?: ((id: string) => void) | undefined;
 }
 const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
   { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
@@ -25,7 +30,7 @@ const fields: { key: keyof HuntSettings; label: string; text(value: number): str
   { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
 ];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onHuntMap, onMode, solo, onLoadout }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onHuntMap, onMode, solo, onLoadout, onChat, onKick }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -93,19 +98,25 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
         {ffaChoices.durationSeconds.map(s => <option key={s} value={s}>{s / 60} min</option>)}</select></label>
       <label>Límite de eliminaciones<select aria-label="Límite de eliminaciones" value={lobby.ffa.settings.eliminationLimit} onChange={e => onFfaSettings({ eliminationLimit: Number(e.target.value) })}>
         {ffaChoices.eliminationLimit.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+      <label className="lobby-check"><input type="checkbox" aria-label="Solo cuerpo a cuerpo" checked={lobby.ffa.settings.meleeOnly} onChange={e => onFfaSettings({ meleeOnly: e.target.checked })} />Solo cuerpo a cuerpo (sin armas de fuego)</label>
       <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
     </fieldset>}
-    {!solo && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
-    <div className="lobby-stage">
-      <div ref={host} className="lobby-view" />
-      {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}
-      <ul className="lobby-members" style={{ ['--lobby-column' as string]: `${100 / Math.max(4, members.length)}%` }}>
-        {members.map((player) => {
-          const state = solo ? 'Listo para recorrer' : !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
-          return <li key={player.id} className={lobby.ready.includes(player.id) || player.id === lobby.host ? 'is-ready' : ''}>
-            <strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}</small></li>;
-        })}
-      </ul>
+    {!solo && lobby.ffa?.settings.meleeOnly && <p className="lobby-melee-note" role="status">Esta sala juega solo cuerpo a cuerpo: todos llevan las mismas armas de golpe, hayas comprado o no.</p>}
+    {!solo && !lobby.ffa?.settings.meleeOnly && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
+    <div className="lobby-main">
+      <div className="lobby-stage">
+        <div ref={host} className="lobby-view" />
+        {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}
+        <ul className="lobby-members" style={{ ['--lobby-column' as string]: `${100 / Math.max(4, members.length)}%` }}>
+          {members.map((player) => {
+            const state = solo ? 'Listo para recorrer' : !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
+            return <li key={player.id} className={lobby.ready.includes(player.id) || player.id === lobby.host ? 'is-ready' : ''}>
+              <strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}</small>
+              {!solo && onKick && lobby.host === network.sessionId && player.id !== network.sessionId && <button type="button" className="lobby-kick" title={`Proponer expulsar a ${player.name}`} aria-label={`Expulsar a ${player.name}`} disabled={!!network.kickPoll} onClick={() => onKick(player.id)}>✕</button>}</li>;
+          })}
+        </ul>
+      </div>
+      {!solo && onChat && <LobbyChat entries={network.chat} me={network.sessionId} onSend={onChat} />}
     </div>
     <footer>
       <button type="button" className="text-button" onClick={onLeave}>{solo ? 'Volver al menú' : 'Salir de la sala'}</button>

@@ -72,7 +72,7 @@
 .office-preparation .mode-choice button[aria-pressed=true] { color: #fff3dc; background: #426b7e; border-color: #284e68; }
 .office-preparation .primary { background: #f6c65e; color: #533728; border: 2px solid #ac783d; border-radius: 8px; font-size: 17px; margin: 16px 0; }
 .office-preparation .primary:disabled { opacity: .6; }
-.office-preparation .setup-help { margin-top: 16px; margin-bottom: 0; font-size: 13px; color: #705335; }
+.office-preparation .setup-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 16px; margin-bottom: 0; font-size: 12px; color: #705335; }
 .office-preparation .error-message { color: #9b3028; }
 @media (max-width: 1024px) { .home-actions { right: 4%; width: 48%; } .home-person { right: 49%; left: 0; } .office-logo { letter-spacing: -2px; } .office-logo > span { padding: 10px 16px 12px; gap: 4px; } .office-button { padding: 12px 16px; min-height: 72px; gap: 12px; } .employee-badge { left: 5%; right: 5%; } .employee-badge .badge-mug { display: none; } .desk-note { margin-top: 20px; } }
 @media (max-height: 760px) and (min-width: 701px) { .office-logo { margin-bottom: 16px; font-size: 54px; }  .office-button { min-height: 64px; } .desk-note { margin-top: 16px; padding: 8px 16px; } .mode-folder { padding: 16px 24px; } .office-mode { padding: 12px 0; } }
@@ -230,3 +230,27 @@
 .air-meter.is-low i { background: #ff6b5e; }
 .air-meter.is-low strong { color: #ff9a90; }
 .air-meter small { opacity: 0.75; }
+
+/* Salas: crear una o elegir a cuál entrar. */
+.room-browser { display: grid; gap: 10px; color: #533728; }
+.room-browser h3 { margin: 8px 0 0; font: 900 15px 'Trebuchet MS', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8a5a2b; }
+.room-create { display: flex; gap: 8px; }
+.room-create input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; color: #533728; background: #fffaf0; border: 2px solid #c6a779; border-radius: 8px; font: 600 15px 'Trebuchet MS', sans-serif; }
+.room-create button, .room-list button { min-height: 44px; padding: 0 16px; color: #4a3410; background: linear-gradient(#ffdc77, #f1ad39); border: 2px solid #d9a93a; border-radius: 8px; font: 900 14px 'Trebuchet MS', sans-serif; cursor: pointer; white-space: nowrap; }
+.room-create button:hover:not(:disabled), .room-list button:hover:not(:disabled) { filter: brightness(1.08); }
+.room-create button:disabled, .room-list button:disabled { opacity: .55; cursor: default; filter: grayscale(.4); }
+.room-create input:focus-visible, .room-create button:focus-visible, .room-list button:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 2px; }
+.room-note { margin: 0; font-size: 14px; color: #705335; }
+.room-note.is-error { color: #9b3028; }
+.room-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(34vh, 300px); overflow-y: auto; }
+.room-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff6dc; border: 2px solid #e4cf9f; border-radius: 10px; }
+.room-list li > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.room-list strong { font: 900 16px 'Trebuchet MS', sans-serif; overflow-wrap: anywhere; }
+.room-list small { font-size: 12px; color: #7a6a52; }
+.room-count { font: 900 16px 'Trebuchet MS', sans-serif; color: #2e6b4a; }
+@media (max-width: 700px) { .room-create { flex-direction: column; } .room-list { max-height: 30vh; } }
+
+.setup-help .help-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.setup-help .help-keys { display: inline-flex; gap: 2px; }
+.setup-help kbd { min-width: 20px; padding: 2px 5px 3px; font: 800 11px 'Trebuchet MS', sans-serif; text-align: center; color: #563a24; background: #fff6dc; border: 1px solid #c9a96e; border-bottom-width: 3px; border-radius: 5px; box-shadow: 0 1px 0 #fff inset; }
+.setup-help .help-mouse { width: 14px; height: 20px; fill: #fff6dc; stroke: #563a24; stroke-width: 1.6; stroke-linecap: round; }

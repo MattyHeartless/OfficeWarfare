@@ -25,3 +25,13 @@ it('valida el resultado y rechaza que un cliente envíe quién lo eliminó', () 
   expect(combatStateSchema.safeParse({ ...p.combat, lastElimination: { tick: 0, byId: 'b', byName: '<script>', cause: 'shot' } }).success).toBe(false);
   expect(inputSchema.safeParse({ ...neutralInput(0), lastElimination: { tick: 0, byId: 'b', byName: 'NOXHI', cause: 'shot' } }).success).toBe(false);
 });
+it('dice con qué arma te sacaron, y con una taza si fue la granada', () => {
+  const p = new ArenaSimulation().addPlayer('a', 'Ana'); p.combat.alive = false;
+  p.combat.lastElimination = { tick: 30, byId: 'b', byName: 'NOXHI', cause: 'shot', weapon: 'ow-teclado' };
+  expect(personalElimination(p, 31)).toBe('NOXHI te sacó de la junta con el teclado');
+  expect(eliminationFeed(p)).toBe('NOXHI sacó de la junta a Ana con el teclado');
+  p.combat.lastElimination = { tick: 30, byId: 'b', byName: 'NOXHI', cause: 'grenade' };
+  expect(personalElimination(p, 31)).toBe('NOXHI te sacó de la junta con una taza');
+  p.combat.lastElimination = { tick: 30, byId: 'b', byName: 'NOXHI', cause: 'shot', weapon: 'ow-m4' };
+  expect(personalElimination(p, 31)).toBe('NOXHI te sacó de la junta con la M4');
+});

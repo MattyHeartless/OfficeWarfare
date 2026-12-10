@@ -1,6 +1,6 @@
 # Relevo: dónde está Office Warfare
 
-Actualizado el 9 de diciembre de 2026 · protocolo 23 · rama `main`.
+Actualizado el 10 de diciembre de 2026 · protocolo 24 · rama `main`.
 
 Léelo antes de seguir. Resume todo lo hecho desde el inicio de sesión con Google, lo que falta y lo que hay que corregir. Los detalles técnicos cortos están en `AGENTS.md`.
 
@@ -71,10 +71,19 @@ node_modules/.bin/vitest run
 - **Balas en el agua:** solo si disparas **sumergido** van a 25 m/s y se pueden esquivar. Desde fuera pegan al instante, aunque apuntes al agua.
 - Los demás jugadores se ven nadando.
 
+### Chat de la sala de espera
+- Texto corto (140 letras) visible para todos en la sala, en un panel a la derecha. El servidor limpia el texto, pone el nombre y corta las ráfagas (4 seguidos y luego uno cada 0.8 s). Solo funciona antes de la partida y no guarda historial: quien llega ve lo que se escribe desde ese momento. Código: `apps/game-server/src/chat.ts`, `apps/client/src/ui/LobbyChat.tsx`, límites en `chatConfig` (`packages/game-config/src/index.ts`). Falta: silenciar o expulsar a alguien, y filtro de groserías.
+
+### Lista de salas (versión chica)
+- **En grupo** ya no entra solo: muestra las **salas abiertas** (nombre, modo y mapa, quién la creó, 3/8, si espera o juega) con **Unirse**, y un campo para **Crear sala** con nombre opcional (si no, se llama "Sala de <tu nombre>"). La lista se actualiza cada 3 s.
+- Una sala llena, bloqueada o con Todos contra todos ya empezado sale con el botón apagado ("Llena" o "En juego"). Prop Hunt deja entrar con la partida en marcha, como antes.
+- Código: `apps/game-server/src/rooms.ts` (lista), ruta `GET /api/rooms` en `accounts/api.ts`, `RoomBrowser.tsx` (pantalla) y `NetworkManager.join(nombre, destino)`. Cada sala publica su estado dos veces por segundo, solo si cambió.
+- Falta (sección 6): código para compartir, contraseña, salas privadas, elegir modo/mapa/jugadores al crear, y mostrar el nombre de la sala dentro de la sala de espera (hoy se ve su código).
+
 ### Menú y salas
 - El menú solo pregunta **Solo** o **En grupo** y entra directo a una sala.
 - En la sala se elige **modo** (Todos contra todos o Prop Hunt) y **mapa**, además de tiempos y límites. Solo quien la creó puede cambiarlos.
-- El servidor tiene **una sola sala abierta**: todos caen en la misma.
+- Ahora hay **varias salas a la vez**; se elige a cuál entrar desde la lista (ver arriba).
 - "Solo" también tiene su sala, para recorrer mapas y probar disfraces.
 
 ## 3. Lo que falta probar
@@ -104,11 +113,11 @@ Las pruebas automáticas de reglas pasan (217), pero esto **no se ha jugado entr
 - **Fase 5:** subir el juego a un servidor con dirección fija, para que todos puedan entrar con su cuenta de Google. Antes: límites por IP (`docs/KNOWN_ISSUES.md`, NET-01) y respaldo de la base de datos.
 - Más armas cuerpo a cuerpo y elegir una de inicio.
 - Algo que recoger en el fondo de la alberca.
-- Salas con código y contraseña, y lista de salas (plan en la sección 6).
+- Salas con código y contraseña (lo básico de lista y crear ya está; plan en la sección 6).
 
 ## 6. Salas: crear, buscar y unirse (pendiente, se hará poco a poco)
 
-Hoy hay **una sola sala abierta**: todos caen en ella y modo y mapa se cambian dentro. Se quiere pasar a varias salas.
+Ya hay **varias salas con lista** (ver "Lista de salas" arriba); modo y mapa se cambian dentro de cada una. Lo que sigue abajo es lo que falta: código, contraseña y salas privadas.
 
 ### Lo que se quiere
 
@@ -172,3 +181,42 @@ python3 -I tools/asset-pipeline/import_balneario.py
 ```
 
 Las migraciones de la base de datos ya publicadas no se editan: se agrega una nueva.
+
+### Vista de lado al reaparecer (corregido)
+Al morir, el cliente seguía mandando entradas con la dirección de la mira del momento de la muerte; al reaparecer, la primera se aplicaba antes de que la vista se alineara con el punto de aparición, y la cámara arrancaba torcida (cabeceo y giro de cuando moriste). Ahora el cliente no manda nada muerto (`network-manager.ts`, `step`) y, al revivir, ajusta la vista al servidor antes de armar la primera entrada (`game-session.ts`). Probado con un servidor de prueba local y mouse moviéndose durante la muerte; falta probarlo con gente real.
+
+### Entrar por la red local (`pnpm host --lan`) y dos arreglos
+- `pnpm host --lan` abre el 5173 a la red y agrega las IP de la máquina a los orígenes que acepta el servidor de juego. Sin túnel no entra Google (no acepta IP privadas): se juega como invitado.
+- Arreglo: la versión compilada servida por `http` buscaba el servidor en `IP:2567` (cerrado a la red). Ahora el cliente siempre usa `/game` en el mismo puerto de la página (`network-manager.ts`). Por el túnel (https) ya funcionaba.
+- Arreglo: si alguien abría la conexión y la cortaba antes de terminar de entrar, el servidor se caía (`allowReconnection` rechazada en `onDrop`, `arena-room.ts`). Ahora se atrapa y se saca al jugador.
+- Ojo: no dejar un `pnpm dev` del servidor corriendo junto a `pnpm host`; el de desarrollo no trae los orígenes de red y rechaza la conexión.
+- Sin WebGPU por `http://IP`: el navegador solo lo ofrece en páginas seguras (https o localhost), así que por IP se usa WebGL2. Al comparar rendimiento con el túnel (https, WebGPU) esto cuenta.
+
+### Solo cuerpo a cuerpo (opción de la sala, protocolo 25)
+Casilla "Solo cuerpo a cuerpo" en la configuración de Todos contra todos (`ffaSettings.meleeOnly`, solo quien creó la sala). Con ella el servidor deja a todos solo con las armas de golpe (`meleeWeapons`: hoy solo el teclado; un bate o cuchillo nuevo entra solo), hayan comprado o no, y el Archivero se oculta. Lo que cada quien había elegido se guarda y vuelve al apagarla (`lockLoadout` en `packages/simulation/src/arena.ts`). La taza arrojable no cambia. Pruebas: `tests/unit/melee-only.test.ts`. Falta jugarlo con varias personas.
+
+### Teclado sin teclas al reaparecer (corregido)
+El servidor siempre revivía con el cargador lleno (104), pero en el modelo en mano las teclas que saltan al pegar se apagan y solo volvían al recargar; además `weapon.reset()` solo reiniciaba el arma que estaba en mano. Ahora `reset` de `weapon-arsenal.ts` le pide a cada modelo `refillKeys()` (weapon-model.ts) y el teclado recupera todas sus teclas al reaparecer. Sin probar jugando: se revisó el código y los tipos, no una muerte real con el teclado vacío.
+
+### Con qué te sacaron (protocolo 26)
+`lastElimination` lleva ahora `weapon` (el arma en mano de quien eliminó, la pone el servidor en `strike`, `combat.ts`). Los mensajes dicen "NOXHI te sacó de la junta con el teclado" (y en el aviso de bajas "… sacó de la junta a Ana con el teclado"); con la granada dice "con una taza"; ahogarse y la taza propia no cambian. Texto en `apps/client/src/game/elimination-messages.ts`. Prueba nueva en `tests/unit/elimination-messages.test.ts`. La prueba de navegador `tests/ffa/match.spec.ts:118` se actualizó pero no se corrió.
+
+### Menos tropiezos con los props (Todos contra todos)
+Los estorbos bajos del piso (cajas, botes, bases de 0.3 a 0.5 m) frenaban porque el servidor solo dejaba subir 0.22 m. Ahora `arenaStepHeight = 0.5` (`packages/game-config/src/maps.ts`) en el edificio y el balneario; los escritorios (0.75 m) siguen siendo pared y Prop Hunt conserva 0.22. La cámara suaviza el escalón (`camera-controller.ts`, `stepLift`). Prueba: `tests/unit/step-height.test.ts`. Sin probar jugando; si aún se siente trabado, el siguiente paso es quitar el choque de los objetos más pequeños (hay que revisar cuáles con el equipo).
+
+### Tope de 60 cuadros por segundo
+`fpsConfig.maxRenderFps = 60` y `runCappedRenderLoop` (`apps/client/src/game/render-cap.ts`) en la partida, la vista de la sala de espera y el creador de personaje: en monitores de 120/144/240 Hz se saltan los cuadros sobrantes y la tarjeta gráfica trabaja menos. La simulación (30 Hz) y la red no cambian. Prueba con monitores simulados: `tests/unit/render-cap.test.ts`. No se midió en una pantalla real de 144 Hz ni el consumo de la GPU. Si quieren un tope distinto o que cada quien lo elija en Configuraciones, es cambiar ese número o agregar la opción.
+
+### Expulsar por votación (protocolo 27)
+- Quien creó la sala propone expulsar a alguien; los demás votan Sí o No (botones o teclas Y / N) durante 20 s. Pasa con mayoría de quienes pueden votar (conectados, sin contar al expulsado); quien propone ya cuenta como Sí. Si falla o se acaba el tiempo, hay 30 s de espera para otra propuesta. Una persona expulsada no puede volver a esa sala en 10 min (por cuenta si la tiene, y por nombre).
+- Dónde: en la sala de espera, una ✕ en la tarjeta de cada persona (solo para quien creó la sala); en la partida, Pausa → "Expulsar a alguien". La tarjeta de votación sale arriba para todos, en sala de espera y en partida.
+- Servidor: `apps/game-server/src/kick-vote.ts` (la cuenta) y `arena-room.ts` (`handleKick`, `checkKick`, `finishKick`, ban en `onAuth`). Mensajes nuevos: `kick` (cliente), `kick-poll`, `kick-result`, `kicked` (servidor). Ajustes en `kickConfig` (`packages/game-config/src/index.ts`).
+- Cliente: `ui/KickVote.tsx`, `network-manager.ts` (`sendKick`, `kickPoll`, `kickNote`, `kickedOut`), `App.tsx` (si te expulsan vuelves al menú con el motivo).
+- Pruebas: `tests/unit/kick-vote.test.ts` y `tests/integration/kick.test.ts`. En navegador se probó en la sala de espera con dos bots. Falta probar la lista de la pausa y votar con teclas dentro de una partida real.
+- Límites: el nombre se puede cambiar para volver a entrar a una sala (solo se bloquea por cuenta si hay inicio de sesión); si todos los demás se van, quien creó la sala decide solo.
+
+### Arma nueva: Te Sientas (protocolo 28)
+- Cuerpo a cuerpo, 250 clips. Daño 40, alcance 1.7 m, 8 pilas (una por golpe; sin pilas pega a 20). Tajo 0.6 s, impacto a 0.25 s, recarga 1.8 s. Stats en `weaponStats` (`packages/game-config/src/index.ts`).
+- Archivos en `assets/optimized/weapons/ow-te-sientas/` (modelo, `preview.webp`, tajos `fire*.wav`, golpes `golpe_*.wav`, `reload.wav`). Fuentes de Blender en el zip original (no se copiaron).
+- Sale sola en Tesorería, Archivero (cajón de golpe; cupo 1 de golpe) y La Tanda (sale de `weaponPrices`). Texto de baja: "con el Te Sientas".
+- Probado: tipos y 244 pruebas. NO probado en partida: el navegador del panel no permite capturar el ratón. Falta revisar a ojo el agarre en primera persona y en los demás jugadores (se usa el mismo agarre que el teclado).

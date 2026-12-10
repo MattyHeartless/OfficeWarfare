@@ -80,7 +80,7 @@ export function strike(player: ArenaPlayer | undefined, target: ArenaPlayer, amo
   if (damage > 0 && player) player.combat.hitTick = tick;
   if (target.combat.health === 0 && target.combat.alive) {
     target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
-    target.combat.lastElimination = player ? { tick, byId: player.id, byName: player.name, cause: 'shot' } : null;
+    target.combat.lastElimination = player ? { tick, byId: player.id, byName: player.name, cause: 'shot', weapon: player.combat.weapon } : null;
     target.combat.state = 'Empty';
     if (player) { player.combat.eliminations++; hunt?.found(target, player, tick); }
   }

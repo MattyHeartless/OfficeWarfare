@@ -65,8 +65,11 @@ export class CombatPresentation {
       }
       if (before && melee && c.lastShot && c.lastShot.tick !== before.hitTick && tick - c.lastShot.tick < 20) {
         const where = c.lastShot.point, wall = player.id !== own.id && soundBlocked(earNow, where, solids), pick = 1 + (c.shots % 3);
-        this.audio.spatial(`hit_${pick}`, where, earNow, listenerYaw, wall);
-        this.audio.spatial(`keys_fall_${pick}`, where, earNow, listenerYaw, wall);
+        if (c.weapon === 'ow-te-sientas') this.audio.spatial(`golpe_${1 + (c.shots % 2)}`, where, earNow, listenerYaw, wall);
+        else {
+          this.audio.spatial(`hit_${pick}`, where, earNow, listenerYaw, wall);
+          this.audio.spatial(`keys_fall_${pick}`, where, earNow, listenerYaw, wall);
+        }
         if (player.id === own.id) this.weapon.hit();
       }
       if (before && !melee && c.shots > before.shots && c.lastShot) {

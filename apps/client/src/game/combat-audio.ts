@@ -3,7 +3,7 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
@@ -12,6 +12,7 @@ const effectProfile: Record<string, { base: number; reference: number; maximum: 
   jug_slosh: { base: 0.6, reference: 2, maximum: 25 }, jug_throw: { base: 0.7, reference: 3, maximum: 40 }, jug_bounce: { base: 0.7, reference: 3, maximum: 35 }, jug_explode: { base: 0.9, reference: 4, maximum: 60 },
   hit_1: { base: 0.8, reference: 2, maximum: 25 }, hit_2: { base: 0.8, reference: 2, maximum: 25 }, hit_3: { base: 0.8, reference: 2, maximum: 25 },
   keys_fall_1: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_2: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_3: { base: 0.5, reference: 2, maximum: 18 },
+  golpe_1: { base: 0.8, reference: 2, maximum: 25 }, golpe_2: { base: 0.8, reference: 2, maximum: 25 },
   chaleco_1: { base: 0.9, reference: 2, maximum: 15 }, chaleco_2: { base: 0.9, reference: 2, maximum: 15 }, taza_toma: { base: 0.7, reference: 2, maximum: 14 },
   botiquin: { base: 0.8, reference: 2, maximum: 15 },
   chapuzon: { base: 0.8, reference: 3, maximum: 30 }, sin_aire: { base: 0.8, reference: 2, maximum: 14 },
@@ -101,7 +102,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {

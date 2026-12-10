@@ -83,6 +83,17 @@ export const weaponAssets = {
     // Las armas de golpe van más grandes y centradas que las de disparo: ocupan buena parte de la pantalla.
     firstPerson: { position: { x: 0.2, y: -0.2, z: 0.66 }, aimingPosition: { x: 0.2, y: -0.2, z: 0.66 }, rotation: { x: 0.3, y: Math.PI + 0.45, z: -0.3 }, scale: 0.64, fovDegrees: 60,
       reloadOffset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } } }
+  },
+  'ow-te-sientas': {
+    id: 'ow-te-sientas', name: 'TE SIENTAS', category: 'melee',
+    model: 'assets/optimized/weapons/ow-te-sientas/ow-te-sientas.glb',
+    audio: { fire: ['assets/optimized/weapons/ow-te-sientas/fire.wav', 'assets/optimized/weapons/ow-te-sientas/fire_2.wav'],
+      reload: 'assets/optimized/weapons/ow-te-sientas/reload.wav', reloadGain: 0.7, gain: 0.6, referenceDistance: 1.5, maxDistance: 18, maxVoices: 8 },
+    sockets: {},
+    // Igual que el teclado: «fire» y «fireLast» son los dos tajos que se alternan.
+    animations: { fire: 'Golpe_A', fireLast: 'Golpe_B', reload: 'Recargar', reloadEmpty: 'Recargar' },
+    firstPerson: { position: { x: 0.2, y: -0.2, z: 0.66 }, aimingPosition: { x: 0.2, y: -0.2, z: 0.66 }, rotation: { x: 0.3, y: Math.PI + 0.45, z: -0.3 }, scale: 0.64, fovDegrees: 60,
+      reloadOffset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } } }
   }
 } as const satisfies Record<WeaponId, WeaponAssetDefinition>;
 export type WeaponAssetId = keyof typeof weaponAssets;
@@ -124,5 +135,6 @@ export const weaponEffects = {
   'ow-impresora': { projectile: { model: 'hoja', scale: 1, speed: 60, spin: 5, trail: { color: '#ffffff', width: 0.02, maxLength: 1, alpha: 0.25 } },
     impact: { kind: 'sheet', size: 0.11, lifetimeSeconds: 30, flashColor: '#ffffff' } },
   // El teclado no dispara nada: estos valores no se usan.
-  'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } }
+  'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } },
+  'ow-te-sientas': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } }
 } as const satisfies Record<WeaponId, { readonly projectile: ProjectileProfile; readonly impact: ImpactProfile }>;

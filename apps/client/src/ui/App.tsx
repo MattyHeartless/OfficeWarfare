@@ -1,7 +1,7 @@
 import { defaultHuntSettings } from '@office/game-config/prop-hunt';
 import { maps, mapIds, isTower, isBalneario, isHuntMap, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { networkConfig } from '@office/game-config';
 
@@ -10,6 +10,8 @@ import type { ViewSettings } from '@office/game-config';
 import type { CombatHUD } from '../game/combat-presentation';
 
 import type { GameSession } from '../game/game-session';
+import type { JoinTarget } from '../network/network-manager';
+import { RoomBrowser } from './RoomBrowser';
 import type { HuntHUD } from '../game/hunt-presentation';
 import { HuntOverlay, HuntBlind } from './HuntOverlay';
 import { HuntScoreboard } from './HuntScoreboard';
@@ -38,6 +40,7 @@ import { Treasury } from './Treasury';
 import { keepSaved, maxGodines, readRoster } from '../assets/godin-roster';
 
 import { localNetworkStatus } from '../network/network-status';
+import { KickList, KickVote, isRoomHost } from './KickVote';
 
 import type { NetworkStatus } from '../network/network-status';
 
@@ -126,7 +129,7 @@ export function App() {
   const [connection] = useState(() => new NetworkManager((value) => {
     setNetwork(value);
     if (value.mapId) setSelectedMap(value.mapId);
-    if (value.phase !== 'local') { setMode('group'); setStep('setup'); }
+    if (value.phase !== 'local' && value.phase !== 'disconnected') { setMode('group'); setStep('setup'); }
   }, setError, initialMap));
   useEffect(() => {
     void connection.restore().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)));
@@ -161,7 +164,7 @@ export function App() {
 
       onDiagnostics: (value) => { if (!disposed) setDiagnostics(value); },
 
-      onNetwork: (value) => { if (!disposed) { setNetwork(value); if (value.phase !== 'local') { setMode('group'); setStep('setup'); } } }
+      onNetwork: (value) => { if (!disposed) { setNetwork(value); if (value.phase !== 'local' && value.phase !== 'disconnected') { setMode('group'); setStep('setup'); } } }
 
     }, selectedMap, connection));
     }).then((game) => {
@@ -243,19 +246,24 @@ export function App() {
 
   }
 
+  /** En grupo: entrar a una sala de la lista o crear una nueva. */
+  async function joinRoom(target: JoinTarget) {
+    setError('');
+    if (!hasCharacter) { setCreatingCharacter(true); return; }
+    try { await session.current?.join(guestName, target); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+  }
+  const listRooms = useCallback(() => connection.listRooms(), [connection]);
+
   const [showOptions, setShowOptions] = useState(false);
+  const [showKick, setShowKick] = useState(false);
   // Esc dentro de una partida abre la pausa; el menú principal es solo para antes de entrar.
-  const paused = !locked && !inLobby && !inResults && !preparing && (inRoom || network.phase === 'reconnecting' || (network.phase === 'local' && started));
-  const mainMenu = !locked && !inLobby && !inResults && !preparing && !paused;
+  // Ya conectado pero aún sin el estado de la sala: unos instantes en que no se muestra ningún menú (así no sale un «Entrar a la sala» de más).
+  const joining = inRoom && !network.lobby;
+  const paused = !locked && !inLobby && !inResults && !preparing && !joining && (inRoom || network.phase === 'reconnecting' || (network.phase === 'local' && started));
+  const mainMenu = !locked && !inLobby && !inResults && !preparing && !paused && !joining;
   // La entrada (Google o invitado) sale en el menú principal; los enlaces directos y las pruebas la omiten.
   const loginOpen = mainMenu && account !== undefined && !account?.account && (askLogin || (!startedInSetup && !navigator.webdriver && !guest));
-  // En grupo se entra directo a la sala, sin un botón de por medio. Una sola vez: al salir o si falla, no reintenta solo.
-  const joinedAlready = useRef(false);
-  useEffect(() => {
-    // Las pruebas automáticas siguen pulsando el botón, como con la intro.
-    if (navigator.webdriver || joinedAlready.current || !ready || step !== 'setup' || mode !== 'group' || network.phase !== 'local' || !hasCharacter) return;
-    joinedAlready.current = true; void enter();
-  }, [ready, step, mode, network.phase, hasCharacter]); // eslint-disable-line react-hooks/exhaustive-deps
   // Jugar solo tiene su propia sala de espera, con modo y mapa.
   const soloLobby = mainMenu && step === 'setup' && mode === 'solo' && network.phase === 'local';
   const homeScreen = mainMenu && !soloLobby;
@@ -267,6 +275,9 @@ export function App() {
   function quitToMenu() { setStarted(false); setShowOptions(false); setStep('home'); if (network.phase === 'local') session.current?.reset(); else void leave(); }
 
   async function leave() { try { await connection.leave(); session.current?.reset(); setMode('solo'); setStep('home'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
+  // Si la votación te saca de la sala, vuelves al menú con el motivo (y la conexión ya la cerró el servidor).
+  useEffect(() => { if (network.kickedOut) void leave().then(() => setError('Te expulsaron de la sala por votación.')); }, [network.kickedOut]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!paused) setShowKick(false); }, [paused]);
 
   return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''} ${homeScreen ? 'is-home' : ''} ${homeScreen && step === 'setup' ? 'is-setup' : ''}`}>
 
@@ -275,8 +286,8 @@ export function App() {
     {healing && !inLobby && !preparing && (inRoom || locked) && <div className="heal-feedback" data-testid="heal-feedback" aria-hidden="true"><div className="heal-vignette" /></div>}
     {combat?.damage && !inLobby && !preparing && (inRoom || locked) && <DamageOverlay damage={combat.damage} />}
     {error && (inLobby || inResults || preparing) && <div className="room-error" role="alert">{error}{fatal && <button type="button" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar el mapa</button>}</div>}
+    {network.phase !== 'local' && <KickVote network={network} onVote={(yes) => connection.sendKick({ type: 'vote', yes })} />}
     {network.lobby?.ffa && <FfaMatch network={network} showScores={showScores} onAgain={() => connection.sendLobby({ type: 'again' })} onLeave={() => { void leave(); }} />}
-    {combat?.deathNotice && !inLobby && !preparing && (inRoom || network.phase === 'local') && <div className="elimination-notice" role="status" data-testid="elimination-notice">{combat.deathNotice}</div>}
     {propHunt && hunt && <HuntBlind hunt={hunt} quiet={!locked} />}
 
     <header className="top-bar" aria-label="Estado de la práctica">
@@ -311,7 +322,8 @@ export function App() {
 
         {!combat.alive && <div className="respawn-message" role="status">{propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
 
-        {combat.feed && <HudFeedNote text={combat.feed} />}
+        {/* Un solo aviso: si te sacaron a ti, sale en segunda persona («X te sacó…»); si no, el de quien salió. */}
+        {(combat.deathNotice || combat.feed) && <HudFeedNote text={combat.deathNotice || combat.feed} />}
 
       </>}
 
@@ -331,18 +343,21 @@ export function App() {
       onStart={() => { void enter(); }} onLeave={() => setStep('home')} onReady={() => {}} onSettings={() => {}} onFfaSettings={() => {}} onHuntMap={() => {}} onLoadout={() => {}} />}
 
     {inLobby && <Lobby onMode={(next) => connection.sendLobby({ type: 'mode', mode: next })} onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} onHuntMap={(mapId) => connection.sendLobby({ type: 'hunt-map', mapId })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
-      onLoadout={(weapons) => connection.sendLobby({ type: 'loadout', weapons })} onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
+      onChat={(text) => connection.sendChat(text)} onKick={(id) => connection.sendKick({ type: 'start', targetId: id })} onLoadout={(weapons) => connection.sendLobby({ type: 'loadout', weapons })} onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
+
+    {joining && <div className="click-to-play" role="status"><p>Entrando a la sala…</p></div>}
 
     {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
     {paused && !started && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>Haz clic para jugar</p></div>}
 
     {paused && (started || showOptions) && <div className="menu-backdrop pause-backdrop"><PauseBoard>
-      {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : <>
+      {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : showKick ? <KickList network={network} onStart={(id) => connection.sendKick({ type: 'start', targetId: id })} onBack={() => setShowKick(false)} /> : <>
         <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
         {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
         {error && <p role="alert" className="error-message">{error}</p>}
         <button className="primary wb-btn wb-yellow" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setShowOptions(true)}>Opciones<WbIcon name="gear" /></button>
+        {isRoomHost(network) && network.players.length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setShowKick(true)}>Expulsar a alguien</button>}
         {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => session.current?.reset()}>Volver al punto de inicio<WbIcon name="undo" /></button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}<WbIcon name="exit" /></button>
       </>}
@@ -362,10 +377,21 @@ export function App() {
     {homeScreen && <HomeMenu blocked={showOptions || loginOpen} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : flatArea} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)}>
       {step === 'setup' && <div className="office-preparation">
         <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>En grupo</h2></div>
-        <p>{error ? 'No se pudo entrar. Inténtalo otra vez.' : !hasCharacter ? 'Primero crea tu godín.' : 'Entrando a la sala…'}</p>
-        {error && <p role="alert" className="error-message">{error}</p>}
-        {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
-        <p className="setup-help">W A S D: moverte · Mouse: mirar<br />C: agacharte · Esc: pausa</p>
+        {mode === 'group' && (network.phase === 'local' || network.phase === 'disconnected') && !fatal ? <>
+          {!hasCharacter && <p>Primero crea tu godín: al elegir una sala se abre el creador.</p>}
+          {error && <p role="alert" className="error-message">{error}</p>}
+          {ready || pending ? <RoomBrowser onList={listRooms} onJoin={(target) => { void joinRoom(target); }} disabled={pending} /> : <p className="room-loading" role="status">Preparando la oficina… En un momento puedes crear una sala o unirte.</p>}
+        </> : <>
+          <p>{error ? 'No se pudo entrar. Inténtalo otra vez.' : !hasCharacter ? 'Primero crea tu godín.' : 'Entrando a la sala…'}</p>
+          {error && <p role="alert" className="error-message">{error}</p>}
+          {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
+        </>}
+        <p className="setup-help">
+          <span className="help-item"><span className="help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>moverte</span>
+          <span className="help-item"><svg className="help-mouse" viewBox="0 0 16 24" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="21" rx="6.5" /><path d="M8 1.5v8M1.5 9.5h13" /></svg>mirar</span>
+          <span className="help-item"><kbd>C</kbd>agacharte</span>
+          <span className="help-item"><kbd>Esc</kbd>pausa</span>
+        </p>
         {network.phase !== 'local' && <button className="setup-options" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
       </div>}
     </HomeMenu>}

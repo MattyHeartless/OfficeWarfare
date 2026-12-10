@@ -3,7 +3,7 @@ import { stepWaterBullets } from './water-bullets';
 import type { WaterBullet } from './water-bullets';
 import { combatConfig, waterConfig } from '@office/game-config';
 import { airTicks, headUnderWater } from './water';
-import { cleanLoadout, weaponSlots } from '@office/game-config';
+import { cleanLoadout, meleeWeapons, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 import type { MatchSummary } from '@office/game-config';
 import { defaultCharacterLook } from '@office/game-config/characters';
@@ -67,7 +67,19 @@ export class ArenaSimulation {
   setFfaSettings(id: string, settings: FfaSettingsChange) {
     if (!this.lobby?.ffa || this.lobby.phase !== 'lobby' || this.lobby.host !== id) return;
     const current = this.lobby.ffa.settings;
-    this.lobby.ffa.settings = { mapId: settings.mapId ?? current.mapId, durationSeconds: settings.durationSeconds ?? current.durationSeconds, eliminationLimit: settings.eliminationLimit ?? current.eliminationLimit }; this.lobby.ready = [];
+    this.lobby.ffa.settings = { mapId: settings.mapId ?? current.mapId, durationSeconds: settings.durationSeconds ?? current.durationSeconds, eliminationLimit: settings.eliminationLimit ?? current.eliminationLimit, meleeOnly: settings.meleeOnly ?? current.meleeOnly }; this.lobby.ready = [];
+    for (const player of this.players.values()) this.lockLoadout(player);
+  }
+  /** «Solo cuerpo a cuerpo»: todos con todas las armas de golpe y ninguna de fuego, sin importar lo comprado. Lo que cada quien había elegido se guarda y vuelve al apagar la opción. */
+  private readonly picks = new Map<string, WeaponId[] | undefined>();
+  private lockLoadout(player: ArenaPlayer, chosen?: WeaponId[]) {
+    if (this.lobby?.ffa?.settings.meleeOnly) {
+      if (chosen) this.picks.set(player.id, chosen); else if (!this.picks.has(player.id)) this.picks.set(player.id, player.loadout);
+      player.loadout = [...meleeWeapons];
+    } else if (this.picks.has(player.id)) {
+      const back = this.picks.get(player.id); this.picks.delete(player.id);
+      if (back) player.loadout = back; else delete player.loadout;
+    }
   }
   /** Prop Hunt: quien creó la sala cambia de mapa en la sala de espera; todos lo cargan antes de empezar. */
   setHuntMap(id: string, mapId: typeof huntMaps[number]) {
@@ -154,12 +166,13 @@ export class ArenaSimulation {
     if (!player) return;
     if (owned) player.owned = owned;
     const available = owned ?? weaponSlots;
-    player.loadout = cleanLoadout(available, available);
+    player.loadout = cleanLoadout(available, available); this.lockLoadout(player, player.loadout);
   }
   setLoadout(id: string, weapons: readonly WeaponId[]) {
     const player = this.players.get(id);
     if (!player || this.lobby?.phase !== 'lobby') return;
-    player.loadout = cleanLoadout(weapons, player.owned ?? weaponSlots);
+    const chosen = cleanLoadout(weapons, player.owned ?? weaponSlots);
+    if (this.lobby?.ffa?.settings.meleeOnly) this.lockLoadout(player, chosen); else player.loadout = chosen;
   }
   setReady(id: string, ready: boolean) {
     const lobby = this.lobby;
@@ -215,12 +228,12 @@ export class ArenaSimulation {
     const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.hunt?.join(player);
     if (this.lobby && !this.lobby.host) this.lobby.host = id;
-    this.players.set(id, player); if (activeHunt) this.lastSpawns.set(id, { ...spawn }); return player;
+    this.players.set(id, player); this.lockLoadout(player); if (activeHunt) this.lastSpawns.set(id, { ...spawn }); return player;
   }
   removePlayer(id: string) {
     const leaving = this.players.get(id);
     if (leaving && this.lobby?.ffa && this.lobby.phase !== 'lobby' && this.lobby.phase !== 'results') this.departed.push({ id, name: leaving.name, eliminations: leaving.combat.eliminations, deaths: leaving.combat.deaths });
-    this.players.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
+    this.players.delete(id); this.picks.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
     if (!this.lobby) return;
     this.lobby.ready = this.lobby.ready.filter(other => other !== id);
     if (this.lobby.host === id) this.lobby.host = [...this.players.values()].find(p => p.connected)?.id ?? this.players.keys().next().value ?? '';

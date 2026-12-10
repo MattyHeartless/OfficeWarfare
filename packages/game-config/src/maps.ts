@@ -27,12 +27,14 @@ export function sourceBox(v: readonly number[], id: string): BoxCollider {
   return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };
 }
 const balnearioWater: readonly WaterVolume[] = balnearioData.agua.map(a => ({ box: sourceBox(a.caja, a.nombre), surface: a.superficie }));
+/** Cuánto se sube sin saltar. En Todos contra todos (edificio y balneario) cubre los estorbos bajos del piso (cajas, botes, bases) para no tropezar con ellos; los escritorios (0.75 m) siguen siendo pared. */
+export const arenaStepHeight = 0.5;
 export const maps: Record<MapId, ArenaMap> = {
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: towerData.apariciones.map(s => sourcePoint(s.pos)),
-    solids: towerData.colisiones.map((box, i) => sourceBox(box, `tower-solid-${i}`)), stepHeight: 0.22 },
+    solids: towerData.colisiones.map((box, i) => sourceBox(box, `tower-solid-${i}`)), stepHeight: arenaStepHeight },
   'office-tower-props': { id: 'office-tower-props', name: 'Prop Hunt · Edificio',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: towerData.apariciones.map(s => sourcePoint(s.pos)),
@@ -40,7 +42,7 @@ export const maps: Record<MapId, ArenaMap> = {
   balneario: { id: 'balneario', name: 'Balneario Los Godines',
     spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),
-    solids: balnearioData.colisiones.map((box, i) => sourceBox(box, `balneario-solid-${i}`)), stepHeight: 0.22, water: balnearioWater },
+    solids: balnearioData.colisiones.map((box, i) => sourceBox(box, `balneario-solid-${i}`)), stepHeight: arenaStepHeight, water: balnearioWater },
   'balneario-props': { id: 'balneario-props', name: 'Prop Hunt · Balneario',
     spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),

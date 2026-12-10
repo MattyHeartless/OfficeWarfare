@@ -11,10 +11,11 @@ const weaponIcons: Record<WeaponId, React.ReactNode> = {
   'ow-rayo': <path d="M27 3 12 20h9l-4 13 17-19h-9z" />,
   'ow-impresora': <path d="M13 4h22v9H13zm-8 11h38v14H5zm8 8h22v9H13zm25-5h3v3h-3z" />,
   'ow-teclado': <path d="M3 10h42v18H3zm5 4v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm7 0v3h4v-3zm-24 8v3h20v-3z" />,
+  'ow-te-sientas': <path d="M20 3h8v10h-8zM14 13h20v4H14zm3 4h14v7c0 5-3 9-7 9s-7-4-7-9z" />,
 };
 
 /** Etiqueta de cada arma en la barra; las dos últimas teclas del arma coinciden con la numeración del juego. */
-const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR', 'ow-teclado': 'TECLADO' };
+const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR', 'ow-teclado': 'TECLADO', 'ow-te-sientas': 'SIENTAS' };
 
 function statusText(combat: CombatHUD): string {
   if (!combat.alive) return 'FUERA DE LA JUNTA';
