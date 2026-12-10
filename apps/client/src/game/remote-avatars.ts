@@ -1,3 +1,6 @@
+import { waterConfig } from '@office/game-config';
+import type { WaterVolume } from '@office/game-config/maps';
+import { waterSurface } from '@office/simulation';
 import { weaponCategory } from '@office/game-config';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -61,6 +64,9 @@ interface Avatar {
   crouched: boolean;
   airborne: boolean;
   landingUntil: number;
+  /** Nado: cuánto va metido en la pose (0 a 1), por dónde va el ciclo y si avanza o solo flota. */
+  limbs: { node: TransformNode; rest: Quaternion; side: number; arm: boolean }[];
+  swim: number; stroke: number; swimMoving: boolean; stroking: boolean;
 }
 
 /** La apariencia y la pose se dibujan a partir del estado oficial de la sala. */
@@ -76,7 +82,7 @@ export class RemoteAvatars {
   ) {
     this.beforeAnimation = scene.onBeforeAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
-        for (const { node, rest } of avatar.spine) node.rotationQuaternion?.copyFrom(rest);
+        for (const { node, rest } of [...avatar.spine, ...avatar.limbs]) node.rotationQuaternion?.copyFrom(rest);
       }
     });
     this.afterAnimation = scene.onAfterAnimationsObservable.add(() => {
@@ -94,8 +100,33 @@ export class RemoteAvatars {
           node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * direction / 2).multiply(rest);
           node.computeWorldMatrix(true);
         }
+        this.poseSwim(avatar);
       }
     });
+  }
+
+  /**
+   * El personaje no trae animación de nado, así que se mueve aquí sobre la que tenga: patada siempre, y brazada de
+   * crol al avanzar si no está apuntando. Flotando, los brazos siguen sosteniendo el arma.
+   */
+  private poseSwim(avatar: Avatar) {
+    for (const limb of avatar.limbs) {
+      const { node, rest, side, arm } = limb;
+      if (!node.rotationQuaternion || !node.parent) continue;
+      rest.copyFrom(node.rotationQuaternion);
+      if (!avatar.alive || avatar.swim < 0.01) continue;
+      let angle: number;
+      if (!arm) angle = Math.sin(avatar.stroke * (avatar.swimMoving ? 2 : 1) + (side > 0 ? 0 : Math.PI)) * (avatar.swimMoving ? 0.5 : 0.35);
+      else if (avatar.stroking) angle = (avatar.stroke + (side > 0 ? 0 : Math.PI)) % (Math.PI * 2);
+      else continue;
+      node.parent.computeWorldMatrix(true);
+      const parentWorld = node.parent.getWorldMatrix();
+      // El eje es el costado del cuerpo, ya inclinado.
+      const axis = Vector3.TransformNormal(new Vector3(Math.cos(avatar.yaw), 0, -Math.sin(avatar.yaw)), Matrix.Invert(parentWorld)).normalize();
+      const direction = parentWorld.determinant() < 0 ? -1 : 1;
+      node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * direction * avatar.swim).multiply(rest);
+      node.computeWorldMatrix(true);
+    }
   }
 
   static async load(scene: Scene, shadows: ShadowGenerator) {
@@ -207,6 +238,11 @@ export class RemoteAvatars {
       if (!node?.rotationQuaternion) throw new Error(`Falta el hueso ${name}.`);
       return { node, rest: node.rotationQuaternion.clone() };
     });
+    const limbs = (['UpperArm_L', 'UpperArm_R', 'UpperLeg_L', 'UpperLeg_R'] as const).map((name) => {
+      const node = model.skeletons[0]?.bones.find((bone) => bone.name === name)?.getTransformNode();
+      if (!node?.rotationQuaternion) throw new Error(`Falta el hueso ${name}.`);
+      return { node, rest: node.rotationQuaternion.clone(), side: name.endsWith('_L') ? 1 : -1, arm: name.startsWith('UpperArm') };
+    });
     const label = MeshBuilder.CreatePlane('player-name', { width: 1.5, height: 0.3 }, this.scene);
     label.parent = root; label.position.y = 2.35; label.billboardMode = 7;
     const texture = new DynamicTexture('player-name', { width: 512, height: 128 }, this.scene, false);
@@ -216,11 +252,11 @@ export class RemoteAvatars {
     return { root, label, model, labelMaterial, texture, materials, text: '',
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       ...held, grips, swingName: 'Golpe_Teclado_A', swingUntil: 0, hitTick: player.combat.lastShot?.tick ?? -1, weaponClip: null,
-      spine, shots: player.combat.shots, reloads: player.combat.reloads,
+      spine, limbs, swim: 0, stroke: 0, swimMoving: false, stroking: false, shots: player.combat.shots, reloads: player.combat.reloads,
       vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
 
-  update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number) {
+  update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number, water?: readonly WaterVolume[]) {
     for (const [id, item] of this.heldItems) {
       const owner = players.find((p) => p.id === id);
       if (!owner || !owner.combat.alive || owner.combat.held !== item.kind) { item.pivot.dispose(); this.heldItems.delete(id); }
@@ -251,12 +287,25 @@ export class RemoteAvatars {
       for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding && !holding);
       this.showHeld(avatar.grips.gun, player.id, holding, player.yaw);
       const p = player.state.position;
-      avatar.root.position.set(p.x, p.y, p.z);
-      avatar.root.rotation.y = player.yaw;
       const speed = Math.hypot(player.state.velocity.x, player.state.velocity.z);
+      const surface = water ? waterSurface(p, water) : null;
+      const swimming = player.combat.alive && surface !== null && surface - p.y > waterConfig.swimDepth - 0.2 && !player.state.grounded;
+      avatar.swim += ((swimming ? 1 : 0) - avatar.swim) * Math.min(1, elapsed * 6);
+      avatar.swimMoving = speed > 0.6;
+      avatar.stroking = swimming && avatar.swimMoving && player.combat.state !== 'Aiming' && player.combat.state !== 'Firing';
+      avatar.stroke += elapsed * (avatar.swimMoving ? 5.5 : 2.5);
+      // Al avanzar se tumba hacia adelante girando a la altura del pecho, no de los pies.
+      const tilt = avatar.swim * (avatar.swimMoving ? 0.95 : 0.15), chest = 1.1, forward = chest * Math.sin(tilt);
+      avatar.root.position.set(p.x - Math.sin(player.yaw) * forward, p.y + chest * (1 - Math.cos(tilt)), p.z - Math.cos(player.yaw) * forward);
+      avatar.root.rotation.set(tilt, player.yaw, 0);
+      // El nombre se queda derecho sobre la cabeza aunque el cuerpo vaya tumbado.
+      const above = 2.35 - 0.55 * avatar.swim - chest * (1 - Math.cos(tilt));
+      avatar.label.position.set(0, above * Math.cos(tilt) + forward * Math.sin(tilt), forward * Math.cos(tilt) - above * Math.sin(tilt));
+      // Dando brazadas las manos van libres.
+      if (avatar.stroking) for (const node of avatar.weapon.rootNodes) node.setEnabled(false);
       if (avatar.airborne && player.state.grounded) avatar.landingUntil = nowSeconds + 0.2;
       avatar.airborne = !player.state.grounded;
-      const name = !player.state.grounded ? (player.state.velocity.y > 3 ? 'Salto_Inicio' : 'Salto_Aire')
+      const name = swimming ? 'Idle' : !player.state.grounded ? (player.state.velocity.y > 3 ? 'Salto_Inicio' : 'Salto_Aire')
         : player.state.crouched ? (speed > 0.15 ? 'Agachado_Caminar' : 'Agachado_Idle')
         : speed > 0.15 ? (speed > 5 ? 'Correr' : 'Caminar')
         : nowSeconds < avatar.landingUntil ? 'Salto_Caer' : 'Idle';
@@ -277,7 +326,7 @@ export class RemoteAvatars {
       if (melee && player.combat.shots > avatar.shots) { avatar.swingName = player.combat.shots % 2 ? 'Golpe_Teclado_A' : 'Golpe_Teclado_B'; avatar.swingUntil = nowSeconds + 0.6; }
       if (melee && player.combat.reloads > avatar.reloads) { avatar.swingName = 'Recargar_Teclado'; avatar.swingUntil = nowSeconds + 1.8; }
       const swinging = melee && nowSeconds < avatar.swingUntil;
-      const upperName = hiding ? name : swinging ? avatar.swingName : melee ? 'Sostener_Teclado' : 'Apuntar_Pistola';
+      const upperName = hiding ? name : swinging ? avatar.swingName : avatar.stroking ? 'Idle' : melee ? 'Sostener_Teclado' : 'Apuntar_Pistola';
       avatar.upper.update(upperName, hiding ? speedRatio : 1, elapsed, !swinging);
       const strike = player.combat.lastShot;
       if (melee && strike && strike.tick !== avatar.hitTick) {

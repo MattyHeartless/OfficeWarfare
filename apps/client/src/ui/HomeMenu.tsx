@@ -26,10 +26,9 @@ export function OfficeLogo() {
   return <h1 className="office-logo" aria-label="Office Warfare."><span aria-hidden="true">OfficeWarfare</span></h1>;
 }
 
-const modes = [
-  { id: 'office-tower', label: 'Todos contra todos', icon: '✦', note: 'Cada godín por su cuenta.', detail: 'Gana por eliminaciones o tiempo.' },
-  { id: 'office-tower-props', label: 'Prop Hunt', icon: '▣', note: 'Aquí hasta la silla se esconde.', detail: 'Escóndete como objeto o sal a cazar.' },
-  { id: 'corporate-floor-practice', label: 'Práctica', icon: '◎', note: 'Conoce tu lugar de trabajo.', detail: 'Recorre la oficina y prueba las armas.' },
+const entries = [
+  { id: 'solo', label: 'Solo', icon: '◎', note: 'Tú y la oficina.', detail: 'Elige modo y mapa y recórrelo sin rivales.' },
+  { id: 'grupo', label: 'En grupo', icon: '✦', note: 'Con tus compañeros de trabajo.', detail: 'En la sala eligen modo, mapa y ajustes.' },
 ] as const;
 
 function GodinPreview({ revision }: { revision: string }) {
@@ -64,9 +63,9 @@ export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart
     if (previous.current !== selecting) panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
     previous.current = selecting;
   }, [selecting]);
-  function select(id: MapId) {
+  function select(entry: typeof entries[number]['id']) {
     const url = new URL(location.href);
-    url.searchParams.set('map', id); url.searchParams.set('entrada', id === 'corporate-floor-practice' ? 'solo' : 'grupo');
+    url.searchParams.set('map', 'office-tower'); url.searchParams.set('entrada', entry);
     location.assign(url);
   }
   return <section className="office-home" aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
@@ -82,7 +81,7 @@ export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart
         <button className="office-button office-coral" onClick={onOptions}><span aria-hidden="true">⚙</span>Configuraciones<b aria-hidden="true">≡</b></button>
       </nav> : <div className="mode-folder menu-panel" data-open="true" aria-label="Seleccionar modo de juego">
         <div className="folder-heading"><button className="folder-back" onClick={onBack} aria-label="Volver al menú principal">←</button><h2>Elige tu turno</h2></div>
-        {modes.map(item => <button className="office-mode" key={item.id} onClick={() => select(item.id)}><span className="mode-stamp" aria-hidden="true">{item.icon}</span><span><strong>{item.label}</strong><small>{item.note}</small><small>{item.detail}</small></span><b aria-hidden="true">↗</b></button>)}
+        {entries.map(item => <button className="office-mode" key={item.id} onClick={() => select(item.id)}><span className="mode-stamp" aria-hidden="true">{item.icon}</span><span><strong>{item.label}</strong><small>{item.note}</small><small>{item.detail}</small></span><b aria-hidden="true">↗</b></button>)}
       </div>}
       {!selecting && !children && <p className="desk-note">La junta puede esperar.<br /><strong>La partida, no.</strong></p>}
     </div>

@@ -86,8 +86,8 @@ export function HudWeaponBar({ active, loadout }: { active: WeaponId; loadout?: 
 }
 
 /** Mira de cuatro esquinas con un clip a cada lado. */
-export function HudCrosshair() {
-  return <div className="hud-crosshair" aria-hidden="true"><i /><i /><i /><i /><b /><b /><u /></div>;
+export function HudCrosshair({ hit = false }: { hit?: boolean }) {
+  return <div className={`hud-crosshair ${hit ? 'is-hit' : ''}`} aria-hidden="true"><i /><i /><i /><i /><b /><b /><u /></div>;
 }
 
 /** Post-it de eliminaciones. */

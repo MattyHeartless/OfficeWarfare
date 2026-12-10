@@ -51,6 +51,15 @@ export const mapSoundUrls: Record<string, string> = Object.fromEntries(Object.en
 const ejectionSounds = import.meta.glob<string>('../../../../assets/optimized/effects/expulsiones/*.wav', { eager: true, query: '?url', import: 'default' });
 /** Sonidos de las expulsiones, por nombre de archivo: casing_pistol, casing_rifle, casing_staple, ink_1, ink_2, ray_sparks. */
 export const ejectionSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(ejectionSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
+const stepSounds = import.meta.glob<string>('../../../../assets/optimized/effects/pasos/*.wav', { eager: true, query: '?url', import: 'default' });
+/** Pisadas: paso_1, paso_2 (piso duro), alfombra_1 y alfombra_2. */
+export const stepSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(stepSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
+const pickupSounds = import.meta.glob<string>('../../../../assets/optimized/effects/recoger/*.wav', { eager: true, query: '?url', import: 'default' });
+/** Al recoger del piso: chaleco_1, chaleco_2, botiquin y taza_toma (el garrafón usa su chapoteo, jug_slosh). */
+export const pickupSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(pickupSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
+const waterSounds = import.meta.glob<string>('../../../../assets/optimized/effects/agua/*.wav', { eager: true, query: '?url', import: 'default' });
+/** Alberca: chapuzon, brazada_1 a 8, respiro_1 y 2, sin_aire y el bucle burbujas. */
+export const waterSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(waterSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 const jugSounds = import.meta.glob<string>('../../../../assets/optimized/effects/garrafon/*.wav', { eager: true, query: '?url', import: 'default' });
 export const jugSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(jugSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 const keyboardSounds = import.meta.glob<string>('../../../../assets/optimized/weapons/ow-teclado/{hit,keys_fall}_*.wav', { eager: true, query: '?url', import: 'default' });

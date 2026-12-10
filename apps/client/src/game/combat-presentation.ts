@@ -1,3 +1,5 @@
+import { waterConfig } from '@office/game-config';
+import { airTicks } from '@office/simulation';
 import { weaponCategory } from '@office/game-config';
 import { networkConfig, fpsConfig, movementConfig, weaponStats } from '@office/game-config';
 import { weaponAssets, weaponEffects } from '@office/game-config/weapon-assets';
@@ -14,14 +16,14 @@ import { soundBlocked } from './sound-occlusion';
 import { eliminationFeed, personalElimination } from './elimination-messages';
 import { DamageFeedback } from './damage-feedback';
 import type { DamageFeedbackState } from './damage-feedback';
-export interface CombatHUD { loadout?: ArenaPlayer['loadout']; mug: number; mugs: number; jugs: number; held: 'mug' | 'jug' | null; weapon: string; weaponId: ArenaPlayer['combat']['weapon']; magazine: number; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
+export interface CombatHUD { /** 1 = pulmones llenos. */ air: number; loadout?: ArenaPlayer['loadout']; mug: number; mugs: number; jugs: number; held: 'mug' | 'jug' | null; weapon: string; weaponId: ArenaPlayer['combat']['weapon']; magazine: number; health: number; armor: number; alive: boolean; ammo: number; reserve: number; state: string; eliminations: number; deaths: number; respawnSeconds: number; hit: boolean; protected: boolean; feed: string; deathNotice: string; damage: DamageFeedbackState | null }
 /** Efectos reutilizados, independientes de la autoridad y sin colisiones. */
 export class CombatPresentation {
   private stock = 0;
   private held: ArenaPlayer['combat']['held'] = null;
   /** Disparo propio: la sesión suelta ahí los residuos que caen al piso del mundo. */
   onOwnShot?: (player: ArenaPlayer) => void;
-  private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined; hitTick: number }>();
+  private seen = new Map<string, { shots: number; reloads: number; deaths: number; role: string | undefined; hitTick: number; dealt: number }>();
   private hitUntil = 0;
   private feedUntil = 0;
   private feed = '';
@@ -64,16 +66,15 @@ export class CombatPresentation {
         const where = c.lastShot.point, wall = player.id !== own.id && soundBlocked(earNow, where, solids), pick = 1 + (c.shots % 3);
         this.audio.spatial(`hit_${pick}`, where, earNow, listenerYaw, wall);
         this.audio.spatial(`keys_fall_${pick}`, where, earNow, listenerYaw, wall);
-        if (player.id === own.id) { this.weapon.hit(); if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000; }
+        if (player.id === own.id) this.weapon.hit();
       }
       if (before && !melee && c.shots > before.shots && c.lastShot) {
         if (player.id === own.id) {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
-          if (c.lastShot.damage > 0) this.hitUntil = now + weaponStats[c.weapon].hitMarkerSeconds * 1000;
         }
-        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon);
+        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon, c.lastShot.wet ? waterConfig.bulletSpeed : undefined);
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
-        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(true); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
+        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
         const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
         this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
@@ -94,13 +95,15 @@ export class CombatPresentation {
         this.feed = eliminationFeed(player) + (before.role === 'hidden' ? '. Ahora también caza' : '');
         this.feedUntil = now + 3500;
       }
-      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role, hitTick: c.lastShot?.tick ?? -1 });
+      this.seen.set(player.id, { shots: c.shots, reloads: c.reloads, deaths: c.deaths, role: player.role, hitTick: c.lastShot?.tick ?? -1, dealt: c.hitTick });
+      // Mira en rojo: sirve igual para bala, golpe, taza o una bala que tardó en llegar por el agua.
+      if (before && player.id === own.id && c.hitTick > before.dealt) this.hitUntil = now + Math.max(0.22, weaponStats[c.weapon].hitMarkerSeconds) * 1000;
     }
     for (const id of this.seen.keys()) if (!players.some((p) => p.id === id)) this.seen.delete(id);
     for (const item of this.impacts) if (item.until <= now) item.mesh.setEnabled(false);
     this.bullets.update(now, solids);
     const c = own.combat;
-    const hud: CombatHUD = { loadout: own.loadout, mugs: c.mugs, jugs: c.jugs, held: c.held, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, weaponId: c.weapon, magazine: weaponStats[c.weapon].magazineSize, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
+    const hud: CombatHUD = { air: Math.ceil(c.air / airTicks() * 20) / 20, loadout: own.loadout, mugs: c.mugs, jugs: c.jugs, held: c.held, mug: Math.max(0, Math.ceil((c.grenadeReadyTick - tick) / networkConfig.simulationHz)), weapon: weaponStats[c.weapon].name, weaponId: c.weapon, magazine: weaponStats[c.weapon].magazineSize, health: c.health, armor: c.armor, alive: c.alive, ammo: c.ammo, reserve: c.reserve, state: c.state,
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }

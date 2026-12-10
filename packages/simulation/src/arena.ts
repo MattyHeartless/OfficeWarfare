@@ -1,3 +1,8 @@
+import { strike } from './combat';
+import { stepWaterBullets } from './water-bullets';
+import type { WaterBullet } from './water-bullets';
+import { combatConfig, waterConfig } from '@office/game-config';
+import { airTicks, headUnderWater } from './water';
 import { cleanLoadout, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 import type { MatchSummary } from '@office/game-config';
@@ -5,7 +10,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
-import { maps, isTower } from '@office/game-config/maps';
+import { maps, isArena, isHuntMap, isBalneario } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
@@ -20,7 +25,7 @@ import { canOccupy } from './collision';
 import { createCombatState, stepCombat, regenerate } from './combat';
 import { GrenadeSystem } from './grenade';
 import { PickupSystem, pickupSpots } from './pickups';
-import { defaultFfaSettings, ffaConfig } from '@office/game-config/ffa';
+import { defaultFfaSettings, ffaConfig, ffaMaps, huntMaps } from '@office/game-config/ffa';
 import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
 import type { Vec3 } from '@office/shared';
 import { SpawnSelector } from './spawn-selector';
@@ -37,24 +42,56 @@ export class ArenaSimulation {
   /** Resumen de la partida que acaba de terminar; la sala lo recoge para dar monedas y lo borra. */
   matchSummary: MatchSummary | null = null;
   private departed: NonNullable<NonNullable<LobbyState['ffa']>['result']>['ranking'] = [];
-  readonly hunt: PropHunt | undefined;
+  hunt: PropHunt | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
+  private waterBullets: WaterBullet[] = [];
   readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem; readonly jugs: PickupSystem;
   private readonly spawnSelector: SpawnSelector;
   private readonly lastSpawns = new Map<string, Vec3>();
+  private readonly seed: number;
+  private readonly withLobby: boolean;
+  private newHunt(mapId: MapId) {
+    const hunt = new PropHunt(this.seed, this.withLobby, (tick, players) => this.placePlayers(players, tick));
+    hunt.mapId = mapId; return hunt;
+  }
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.spawnSelector = new SpawnSelector(seed);
     this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed); this.jugs = new PickupSystem('jug', seed);
     this.map = maps[id]; this.environment = new MapRuntime(id); this.resetVests();
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
-    if (id === 'office-tower-props') { this.hunt = new PropHunt(seed, withLobby, (tick, players) => this.placePlayers(players, tick)); this.environment.seed = this.hunt.state.seed; }
-    if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: id === 'corporate-floor-practice' ? id : 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
+    this.seed = seed; this.withLobby = withLobby;
+    if (isHuntMap(id)) { this.hunt = this.newHunt(id); this.environment.seed = this.hunt.state.seed; }
+    if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: ffaMaps.find(m => m === id) ?? 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
   }
   setFfaSettings(id: string, settings: FfaSettingsChange) {
     if (!this.lobby?.ffa || this.lobby.phase !== 'lobby' || this.lobby.host !== id) return;
     const current = this.lobby.ffa.settings;
     this.lobby.ffa.settings = { mapId: settings.mapId ?? current.mapId, durationSeconds: settings.durationSeconds ?? current.durationSeconds, eliminationLimit: settings.eliminationLimit ?? current.eliminationLimit }; this.lobby.ready = [];
+  }
+  /** Prop Hunt: quien creó la sala cambia de mapa en la sala de espera; todos lo cargan antes de empezar. */
+  setHuntMap(id: string, mapId: typeof huntMaps[number]) {
+    if (!this.hunt || !this.lobby || this.lobby.phase !== 'lobby' || this.lobby.host !== id || this.map.id === mapId) return;
+    this.map = maps[mapId]; this.hunt.mapId = mapId; this.lobby.ready = [];
+    this.resetPlayers(); this.environment.seed = this.hunt.state.seed;
+  }
+  /** Quien creó la sala cambia entre Todos contra todos y Prop Hunt, conservando el lugar (edificio o balneario). */
+  setMode(id: string, mode: 'ffa' | 'prop-hunt') {
+    const lobby = this.lobby;
+    if (!lobby || lobby.phase !== 'lobby' || lobby.host !== id || (mode === 'prop-hunt') === !!this.hunt) return;
+    const balneario = isBalneario(this.hunt ? this.map.id : lobby.ffa?.settings.mapId ?? this.map.id);
+    lobby.ready = [];
+    for (const player of this.players.values()) { delete player.role; delete player.disguise; delete player.changes; delete player.noiseTick; delete player.found; }
+    if (mode === 'prop-hunt') {
+      this.map = maps[balneario ? 'balneario-props' : 'office-tower-props'];
+      delete lobby.ffa; this.hunt = this.newHunt(this.map.id);
+    } else {
+      const mapId = balneario ? 'balneario' : 'office-tower';
+      this.map = maps[mapId]; this.hunt = undefined;
+      lobby.ffa = { settings: { ...defaultFfaSettings, mapId }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
+    }
+    this.resetPlayers();
+    if (this.hunt) { this.hunt.reset([...this.players.values()]); this.environment.seed = this.hunt.state.seed; }
   }
   loaded(id: string, mapId: FfaSettings['mapId'], revision: number) {
     const ffa = this.lobby?.ffa;
@@ -63,8 +100,8 @@ export class ArenaSimulation {
   }
   /** En Prop Hunt no hay chalecos. */
   private resetVests() {
-    const none = !!this.hunt || this.map.id === 'office-tower-props';
-    for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isTower(this.map.id)));
+    const none = !!this.hunt || isHuntMap(this.map.id);
+    for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isArena(this.map.id)));
   }
   private resetPlayers() {
     this.environment = new MapRuntime(this.map.id); this.grenades.clear(); this.resetVests();
@@ -77,11 +114,11 @@ export class ArenaSimulation {
   }
   private chooseSpawn(solids: readonly BoxCollider[], others: readonly ArenaPlayer[], id: string): Vec3 | undefined {
     // El piso de práctica conserva sus posiciones de prueba. El edificio reparte entre sus seis pisos.
-    if (!isTower(this.map.id)) return this.map.spawns.find(p => canOccupy(p, movementConfig.standingHeight, solids));
+    if (!isArena(this.map.id)) return this.map.spawns.find(p => canOccupy(p, movementConfig.standingHeight, solids));
     return this.spawnSelector.pick(this.map.spawns, solids, others.map(p => p.state.position), this.lastSpawns.get(id));
   }
   private placePlayers(players: readonly ArenaPlayer[], tick: number) {
-    if (!isTower(this.map.id)) return;
+    if (!isArena(this.map.id)) return;
     if (this.hunt) this.environment.seed = this.hunt.state.seed;
     const placed: ArenaPlayer[] = [], plan: { player: ArenaPlayer; position: Vec3 }[] = [];
     for (const player of [...players].sort((a, b) => a.slot - b.slot)) {
@@ -212,7 +249,7 @@ export class ArenaSimulation {
     // En la sala de espera y en el podio nadie se mueve ni dispara.
     if (this.lobby && this.lobby.phase !== 'playing') {
       for (const [id, input] of inputs) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
-      this.grenades.clear();
+      this.grenades.clear(); this.waterBullets = [];
       return;
     }
     this.environment.update(this.tick, [...this.players.values()]);
@@ -222,7 +259,7 @@ export class ArenaSimulation {
       if (finished && this.lobby) {
         const players = [...this.players.values()];
         if (this.lobby.round < this.lobby.settings.rounds && players.filter(p => p.connected).length >= huntConfig.minPlayers) {
-          this.lobby.round++; this.grenades.clear();
+          this.lobby.round++; this.grenades.clear(); this.waterBullets = [];
           this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed;
         } else {
           const best = Math.max(0, ...players.map(p => p.points ?? 0));
@@ -254,20 +291,39 @@ export class ArenaSimulation {
       if (input) this.environment.use(player, input, this.tick, [...this.players.values()]);
       const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
       if (input) this.hunt?.use(player, input, solids);
-      if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight);
+      if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight, this.map.water);
+      this.breathe(player);
       if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; }
     }
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       if (!this.hunt) regenerate(player, this.tick);
       this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
-      stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+      stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt,
+        this.map.water && { water: this.map.water, launch: (bullet) => this.waterBullets.push(bullet) });
       if (this.ffaLimit()) return;
     }
+    if (this.waterBullets.length) this.waterBullets = stepWaterBullets(this.waterBullets, [...this.players.values()], this.map.water ?? [], !!this.hunt,
+      (bullet, target) => { strike(this.players.get(bullet.ownerId), target, bullet.damage, bullet.origin, this.tick, this.hunt); });
+    if (this.ffaLimit()) return;
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
     for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.step([...this.players.values()], this.tick);
     for (const player of this.players.values()) this.grenades.recharge(player, this.tick);
     this.ffaLimit();
+  }
+  /** Bajo el agua se gasta el aire; sin aire se pierde vida (el chaleco no ayuda). En Prop Hunt no llega a matar. */
+  private breathe(player: ArenaPlayer) {
+    const c = player.combat, water = this.map.water;
+    if (!water) return;
+    if (player.disguise || !headUnderWater(player.state.position, player.state.crouched, water)) { c.air = Math.min(airTicks(), c.air + waterConfig.recoverRate); return; }
+    if (c.air > 0) { c.air--; return; }
+    if (this.tick % airTicks(waterConfig.drownSeconds) !== 0) return;
+    const damage = Math.min(waterConfig.drownDamage, this.hunt ? c.health - 1 : c.health);
+    if (damage <= 0) return;
+    c.health -= damage; c.lastDamage = { tick: this.tick, origin: { ...player.state.position }, amount: damage };
+    if (c.health > 0) return;
+    c.alive = false; c.deaths++; c.state = 'Empty'; c.respawnTick = this.tick + airTicks(combatConfig.respawnSeconds);
+    c.lastElimination = { tick: this.tick, byId: player.id, byName: player.name, cause: 'drown' };
   }
   snapshot(): ArenaPlayer[] { return structuredClone([...this.players.values()]); }
 }

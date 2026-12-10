@@ -1,4 +1,5 @@
-import { maps, mapIds, isTower, towerData } from '@office/game-config/maps';
+import { defaultHuntSettings } from '@office/game-config/prop-hunt';
+import { maps, mapIds, isTower, isBalneario, isHuntMap, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
 
@@ -40,7 +41,7 @@ import { localNetworkStatus } from '../network/network-status';
 
 import type { NetworkStatus } from '../network/network-status';
 
-import { hasPlayableCharacter, readPlayerName } from '../assets/character-catalog';
+import { hasPlayableCharacter, readPlayerName, readCharacterLook } from '../assets/character-catalog';
 import { weaponAssets, initialWeaponAssetId } from '@office/game-config/weapon-assets';
 
 const connectionLabels = { local: 'Práctica local', connecting: 'Conectando…', connected: 'En sala', reconnecting: 'Reconectando…', disconnected: 'Sin conexión' } as const;
@@ -60,7 +61,8 @@ export function App() {
   const [selectedMap, setSelectedMap] = useState<MapId>(initialMap);
   const [loadedMap, setLoadedMap] = useState<MapId | null>(null);
   const [sceneAttempt, setSceneAttempt] = useState(0);
-  const inTower = isTower(selectedMap), propHunt = selectedMap === 'office-tower-props';
+  const inTower = isTower(selectedMap), propHunt = isHuntMap(selectedMap);
+  const flatArea = isBalneario(selectedMap) ? 'Alberca y palapas' : 'Piso corporativo';
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -93,6 +95,7 @@ export function App() {
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
 
   const [settings, setSettings] = useState<ViewSettings>(readViewSettings);
+  const [underwater, setUnderwater] = useState(false);
   // Cuenta: undefined mientras se pregunta al servidor; null si no responde.
   const [account, setAccount] = useState<SessionState | null | undefined>(undefined);
   const [guest, setGuestMode] = useState(isGuest);
@@ -110,7 +113,8 @@ export function App() {
   const [mode, setMode] = useState<'solo' | 'group'>(params.get('entrada') === 'grupo' ? 'group' : 'solo');
   const [step, setStep] = useState<'home' | 'modes' | 'setup'>(startedInSetup ? 'setup' : 'home');
   // La práctica es local; cualquier otro modo se juega en una sala.
-  useEffect(() => { if (step === 'setup') setMode(selectedMap === 'corporate-floor-practice' ? 'solo' : 'group'); }, [step, selectedMap]);
+  // Se decide al llegar a esta pantalla; cambiar de mapa jugando solo no te manda a una sala.
+  useEffect(() => { if (step === 'setup' && network.phase === 'local') setMode(params.get('entrada') === 'solo' || selectedMap === 'corporate-floor-practice' ? 'solo' : 'group'); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [lookRevision, setLookRevision] = useState(0);
   // La colección tal como estaba al abrir el creador (al guardar, el creador ya pisó las claves del godín activo).
@@ -130,7 +134,7 @@ export function App() {
   }, [connection]);
   useEffect(() => {
     const ffa = network.lobby?.ffa;
-    if (network.phase === 'connected' && network.lobby?.phase === 'loading' && ffa && loadedMap && loadedMap === network.mapId && loadedMap !== 'office-tower-props') connection.sendLobby({ type: 'loaded', revision: ffa.revision, mapId: loadedMap });
+    if (network.phase === 'connected' && network.lobby?.phase === 'loading' && ffa && loadedMap && loadedMap === network.mapId && loadedMap !== 'office-tower-props' && loadedMap !== 'balneario-props') connection.sendLobby({ type: 'loaded', revision: ffa.revision, mapId: loadedMap });
   }, [connection, loadedMap, network.phase, network.mapId, network.lobby?.phase, network.lobby?.ffa?.revision]);
 
   useEffect(() => {
@@ -148,6 +152,7 @@ export function App() {
 
       onArea: (value) => { if (!disposed) setArea(value); },
       onCombat: (value) => { if (!disposed) setCombat(value); },
+      onUnderwater: (value) => { if (!disposed) setUnderwater(value); },
       onHunt: (value) => { if (!disposed) setHunt(value); },
 
       onLock: (value) => { if (!disposed) { setLocked(value); if (value) { setStarted(true); setError(''); } } },
@@ -219,6 +224,13 @@ export function App() {
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up); };
   }, [locked]);
 
+  /** Jugando solo: otro modo o mapa se carga aquí mismo, sin salir de la pantalla. */
+  function chooseSolo(id: MapId) {
+    const url = new URL(location.href);
+    url.searchParams.set('map', id); url.searchParams.set('entrada', 'solo'); history.replaceState(null, '', url);
+    connection.mapId = id; setReady(false); setSelectedMap(id);
+  }
+
   async function enter() {
 
     setError('');
@@ -237,6 +249,16 @@ export function App() {
   const mainMenu = !locked && !inLobby && !inResults && !preparing && !paused;
   // La entrada (Google o invitado) sale en el menú principal; los enlaces directos y las pruebas la omiten.
   const loginOpen = mainMenu && account !== undefined && !account?.account && (askLogin || (!startedInSetup && !navigator.webdriver && !guest));
+  // En grupo se entra directo a la sala, sin un botón de por medio. Una sola vez: al salir o si falla, no reintenta solo.
+  const joinedAlready = useRef(false);
+  useEffect(() => {
+    // Las pruebas automáticas siguen pulsando el botón, como con la intro.
+    if (navigator.webdriver || joinedAlready.current || !ready || step !== 'setup' || mode !== 'group' || network.phase !== 'local' || !hasCharacter) return;
+    joinedAlready.current = true; void enter();
+  }, [ready, step, mode, network.phase, hasCharacter]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Jugar solo tiene su propia sala de espera, con modo y mapa.
+  const soloLobby = mainMenu && step === 'setup' && mode === 'solo' && network.phase === 'local';
+  const homeScreen = mainMenu && !soloLobby;
   useEffect(() => { session.current?.setMenuView(mainMenu); }, [mainMenu, ready]);
   useEffect(() => { session.current?.setMenuAside(creatingCharacter); }, [creatingCharacter, ready]);
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
@@ -246,9 +268,10 @@ export function App() {
 
   async function leave() { try { await connection.leave(); session.current?.reset(); setMode('solo'); setStep('home'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
 
-  return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''} ${mainMenu ? 'is-home' : ''} ${mainMenu && step === 'setup' ? 'is-setup' : ''}`}>
+  return <main className={`arena ${locked ? 'is-playing' : ''} ${propHunt ? 'is-hunt' : ''} ${homeScreen ? 'is-home' : ''} ${homeScreen && step === 'setup' ? 'is-setup' : ''}`}>
 
     <div ref={canvasRef} className="game-view" />
+    {underwater && <div className="underwater-veil" aria-hidden="true" />}
     {healing && !inLobby && !preparing && (inRoom || locked) && <div className="heal-feedback" data-testid="heal-feedback" aria-hidden="true"><div className="heal-vignette" /></div>}
     {combat?.damage && !inLobby && !preparing && (inRoom || locked) && <DamageOverlay damage={combat.damage} />}
     {error && (inLobby || inResults || preparing) && <div className="room-error" role="alert">{error}{fatal && <button type="button" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar el mapa</button>}</div>}
@@ -260,7 +283,7 @@ export function App() {
 
       <a className="wordmark" href="/" aria-label="Office Warfare, volver al inicio">OW<span>OFFICE<br />WARFARE</span></a>
 
-      <div className="map-tag"><i />{maps[selectedMap].name}<span>{inTower ? towerData.pisos[area]?.nombre : 'ARENA DE PRÁCTICA'}</span></div>
+      <div className="map-tag"><i />{maps[selectedMap].name}<span>{inTower ? towerData.pisos[area]?.nombre : isBalneario(selectedMap) ? 'TEAM BUILDING' : 'ARENA DE PRÁCTICA'}</span></div>
 
       <div className="build-tag">{connectionLabels[network.phase]} <span>{mode === 'group' ? (propHunt ? 'PROP HUNT' : 'TODOS CONTRA TODOS') : 'PRÁCTICA'}</span></div>
 
@@ -271,6 +294,10 @@ export function App() {
       {propHunt && hunt && <HuntOverlay hunt={hunt} />}
 
       {combat && <>
+
+        {(underwater || combat.air < 1) && <div className={`air-meter ${combat.air <= 0.25 ? 'is-low' : ''}`} role="meter" aria-label="Aire" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(combat.air * 100)}>
+          <strong>{combat.air > 0 ? 'AIRE' : '¡SIN AIRE!'}</strong><span><i style={{ width: `${combat.air * 100}%` }} /></span><small>Espacio: subir · C: hundirte</small>
+        </div>}
 
         {!(propHunt && hunt?.role === 'hidden') && <>
           <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />
@@ -288,7 +315,7 @@ export function App() {
 
       </>}
 
-      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <HudCrosshair />}
+      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <HudCrosshair hit={!!combat?.hit} />}
 
     </>}
 
@@ -298,7 +325,12 @@ export function App() {
 
     {inResults && !network.lobby?.ffa && <Podium network={network} onAgain={() => session.current?.playAgain()} onLeave={() => { void leave(); }} />}
 
-    {inLobby && <Lobby onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
+    {soloLobby && <Lobby network={{ ...network, roomId: '', mapId: selectedMap, sessionId: 'solo', players: [{ id: 'solo', name: guestName, appearance: readCharacterLook(), connected: true }] as unknown as NetworkStatus['players'], lobby: { phase: 'lobby', host: 'solo', ready: [], round: 0, settings: { ...defaultHuntSettings } } }}
+      propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'} solo={{ canEnter: ready && !pending && loadedMap === selectedMap, onMap: chooseSolo }}
+      onMode={(next) => chooseSolo(next === 'prop-hunt' ? (isBalneario(selectedMap) ? 'balneario-props' : 'office-tower-props') : (isBalneario(selectedMap) ? 'balneario' : 'office-tower'))}
+      onStart={() => { void enter(); }} onLeave={() => setStep('home')} onReady={() => {}} onSettings={() => {}} onFfaSettings={() => {}} onHuntMap={() => {}} onLoadout={() => {}} />}
+
+    {inLobby && <Lobby onMode={(next) => connection.sendLobby({ type: 'mode', mode: next })} onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} onHuntMap={(mapId) => connection.sendLobby({ type: 'hunt-map', mapId })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
       onLoadout={(weapons) => connection.sendLobby({ type: 'loadout', weapons })} onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
 
     {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
@@ -322,19 +354,15 @@ export function App() {
 
     {mainMenu && step !== 'setup' && error && <div className="room-error" role="alert">{error}{fatal && <button onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar la oficina</button>}</div>}
 
-    {mainMenu && step === 'setup' && <div className="setup-tools" inert={showOptions}>
+    {homeScreen && step === 'setup' && <div className="setup-tools" inert={showOptions}>
       <button type="button" aria-label={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} title={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} onClick={() => setCreatingCharacter(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg></button>
       <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button>
     </div>}
 
-    {mainMenu && <HomeMenu blocked={showOptions || loginOpen} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : 'Piso corporativo'} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)}>
+    {homeScreen && <HomeMenu blocked={showOptions || loginOpen} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : flatArea} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)}>
       {step === 'setup' && <div className="office-preparation">
-        <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>{propHunt ? 'Prop Hunt' : selectedMap === 'corporate-floor-practice' ? 'Práctica' : 'Todos contra todos'}</h2></div>
-        <p>{propHunt ? 'Escóndete como objeto o sal a cazar.' : mode === 'group' ? 'En la sala elegirán mapa, tiempo y eliminaciones.' : 'Recorre la oficina y prueba tus armas.'}</p>
-        {import.meta.env.DEV && <div className="mode-choice" aria-label="Tipo de recorrido (solo desarrollo)">
-          <button aria-pressed={mode === 'solo'} disabled={inRoom || pending} onClick={() => { if (network.phase !== 'local') void leave(); else setMode('solo'); }}>Explorar solo</button>
-          <button aria-pressed={mode === 'group'} disabled={inRoom || pending} onClick={() => setMode('group')}>Oficina en grupo</button>
-        </div>}
+        <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>En grupo</h2></div>
+        <p>{error ? 'No se pudo entrar. Inténtalo otra vez.' : !hasCharacter ? 'Primero crea tu godín.' : 'Entrando a la sala…'}</p>
         {error && <p role="alert" className="error-message">{error}</p>}
         {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
         <p className="setup-help">W A S D: moverte · Mouse: mirar<br />C: agacharte · Esc: pausa</p>
@@ -344,7 +372,7 @@ export function App() {
 
     <footer className="bottom-bar">
 
-      <div className="floor-label"><span>{inTower ? String(area+1).padStart(2,'0') : '01'} /</span> {inTower ? towerData.pisos[area]?.nombre.toUpperCase() : 'PISO CORPORATIVO'}</div>
+      <div className="floor-label"><span>{inTower ? String(area+1).padStart(2,'0') : '01'} /</span> {inTower ? towerData.pisos[area]?.nombre.toUpperCase() : flatArea.toUpperCase()}</div>
 
       <div className="performance" aria-label="Rendimiento" aria-live="off">
 

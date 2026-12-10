@@ -68,6 +68,10 @@
 .hud-crosshair b:nth-of-type(1) { left: -22px; }
 .hud-crosshair b:nth-of-type(2) { right: -22px; }
 .hud-crosshair u { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; }
+/* Le diste a alguien: la mira se pone roja y da un saltito. */
+.hud-crosshair.is-hit { transform: scale(1.18); }
+.hud-crosshair.is-hit i, .hud-crosshair.is-hit b { border-color: #ff3b30; }
+.hud-crosshair.is-hit u { background: #ff3b30; }
 
 /* Post-it de eliminaciones: papel amarillo con franja adhesiva arriba, borde inferior levantado y letra a mano con bolígrafo azul. */
 .hud-score-note { position: absolute; right: 24px; top: 24px; z-index: 3; width: clamp(138px, 12.5vw, 176px); display: grid; gap: 1px; padding: 24px 16px 16px; border-radius: 1px 1px 4px 60px / 1px 1px 4px 9px; background: linear-gradient(174deg, #fff27f 0%, #ffe958 55%, #f4d53c 100%); color: #243a8a; font-family: 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive; box-shadow: 0 1px 1px #0000003d, 7px 14px 14px -5px #00000066; transform: rotate(2.5deg); }

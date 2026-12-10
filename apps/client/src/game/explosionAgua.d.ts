@@ -1,1 +1,1 @@
-export function explosionAgua(babylon: Record<string, unknown>, scene: unknown, posicion: unknown, opciones?: { radio?: number; suelo?: number }): { terminado: boolean; update(dt: number): void; dispose(): void };
+export function explosionAgua(babylon: Record<string, unknown>, scene: unknown, posicion: unknown, opciones?: { radio?: number; suelo?: number; paredes?: unknown }): { terminado: boolean; update(dt: number): void; dispose(): void };

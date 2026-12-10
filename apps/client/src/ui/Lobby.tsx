@@ -1,3 +1,4 @@
+import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
 import { networkConfig } from '@office/game-config';
 import { huntConfig, huntSettingChoices } from '@office/game-config/prop-hunt';
@@ -5,7 +6,7 @@ import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
-import { ffaChoices, ffaMaps, ffaConfig } from '@office/game-config/ffa';
+import { ffaChoices, ffaMaps, huntMaps, ffaConfig } from '@office/game-config/ffa';
 import type { FfaSettings } from '@office/game-config/ffa';
 import { maps } from '@office/game-config/maps';
 import type { WeaponId } from '@office/game-config';
@@ -14,7 +15,9 @@ import { LoadoutPicker } from './LoadoutPicker';
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
   onReady(ready: boolean): void; onStart(): void; onLeave(): void; onSettings(settings: HuntSettings): void;
-  onFfaSettings(settings: Partial<FfaSettings>): void; onLoadout(weapons: WeaponId[]): void;
+  onFfaSettings(settings: Partial<FfaSettings>): void; onHuntMap(mapId: typeof huntMaps[number]): void; onMode(mode: 'ffa' | 'prop-hunt'): void;
+  /** Jugando solo: misma sala, con modo y mapa, sin compañeros ni ajustes de partida. */
+  solo?: { canEnter: boolean; onMap(mapId: MapId): void } | undefined; onLoadout(weapons: WeaponId[]): void;
 }
 const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
   { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
@@ -22,7 +25,7 @@ const fields: { key: keyof HuntSettings; label: string; text(value: number): str
   { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
 ];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onLoadout }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onHuntMap, onMode, solo, onLoadout }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -58,18 +61,32 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
 
   const me = members.find((p) => p.id === network.sessionId);
 
+  const modeField = <label>Modo<select aria-label="Modo" value={propHunt ? 'prop-hunt' : 'ffa'} onChange={e => onMode(e.target.value as 'ffa' | 'prop-hunt')}>
+    <option value="ffa">Todos contra todos</option><option value="prop-hunt">Prop Hunt</option></select></label>;
+
   return <section className="lobby" aria-label="Sala de espera">
-    <header><div><p className="eyebrow">SALA DE ESPERA</p><h2>{title}</h2></div>
-      <p>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</p></header>
-    {propHunt && <fieldset className="lobby-settings" disabled={!isHost}>
+    <header><div><p className="eyebrow">{solo ? 'JUGANDO SOLO' : 'SALA DE ESPERA'}</p><h2>{title}</h2></div>
+      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</>}</p></header>
+    {solo && <fieldset className="lobby-settings">
+      <legend>Elige qué recorrer</legend>
+      {modeField}
+      <label>Mapa<select aria-label="Mapa" value={network.mapId} onChange={e => solo.onMap(e.target.value as MapId)}>
+        {(propHunt ? huntMaps : ffaMaps).map(id => <option key={id} value={id}>{maps[id].name.replace('Prop Hunt · ', '')}</option>)}</select></label>
+      <p>{propHunt ? 'Recorre el mapa con los objetos repartidos y prueba disfraces.' : 'Recorre el mapa y prueba tus armas.'}</p>
+    </fieldset>}
+    {!solo && propHunt && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
+      {modeField}
+      <label>Mapa<select aria-label="Mapa" value={network.mapId} onChange={e => onHuntMap(e.target.value as typeof huntMaps[number])}>
+        {huntMaps.map(id => <option key={id} value={id}>{maps[id].name.replace('Prop Hunt · ', '')}</option>)}</select></label>
       {fields.map(({ key, label, text }) => <label key={key}>{label}
         <select value={lobby.settings[key]} onChange={(event) => onSettings({ ...lobby.settings, [key]: Number(event.target.value) })}>
           {huntSettingChoices[key].map((value) => <option key={value} value={value}>{text(value)}</option>)}
         </select></label>)}
     </fieldset>}
-    {lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
+    {!solo && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
+      {modeField}
       <label>Mapa<select aria-label="Mapa" value={lobby.ffa.settings.mapId} onChange={e => onFfaSettings({ mapId: e.target.value as FfaSettings['mapId'] })}>
         {ffaMaps.map(id => <option key={id} value={id}>{maps[id].name}</option>)}</select></label>
       <label>Duración<select aria-label="Duración" value={lobby.ffa.settings.durationSeconds} onChange={e => onFfaSettings({ durationSeconds: Number(e.target.value) })}>
@@ -78,22 +95,24 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
         {ffaChoices.eliminationLimit.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
     </fieldset>}
-    <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />
+    {!solo && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
     <div className="lobby-stage">
       <div ref={host} className="lobby-view" />
       {failed && <p role="alert">No se pudieron mostrar los personajes.</p>}
       <ul className="lobby-members" style={{ ['--lobby-column' as string]: `${100 / Math.max(4, members.length)}%` }}>
         {members.map((player) => {
-          const state = !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
+          const state = solo ? 'Listo para recorrer' : !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
           return <li key={player.id} className={lobby.ready.includes(player.id) || player.id === lobby.host ? 'is-ready' : ''}>
             <strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}</small></li>;
         })}
       </ul>
     </div>
     <footer>
-      <button type="button" className="text-button" onClick={onLeave}>Salir de la sala</button>
-      <p role="status" data-testid="lobby-status">{status}</p>
-      {isHost
+      <button type="button" className="text-button" onClick={onLeave}>{solo ? 'Volver al menú' : 'Salir de la sala'}</button>
+      <p role="status" data-testid="lobby-status">{solo ? (solo.canEnter ? 'Todo listo' : 'Preparando el mapa…') : status}</p>
+      {solo
+        ? <button type="button" className="primary" disabled={!solo.canEnter} onClick={onStart}>Entrar <span>▶</span></button>
+        : isHost
         ? <button type="button" className="primary" disabled={tooFew || missing > 0} onClick={onStart}>Iniciar partida <span>▶</span></button>
         : <button type="button" className="primary" aria-pressed={ready} onClick={() => onReady(!ready)}>{ready ? 'Ya no estoy listo' : 'Estoy listo'} <span>{ready ? '✕' : '✓'}</span></button>}
     </footer>

@@ -221,3 +221,12 @@
 .reward-note p { margin: 8px 0; font-size: 14px; }
 .reward-note button { padding: 8px 18px; border: 2px solid #d9a93a; border-radius: 8px; background: #fff2d8; color: #563a24; font: 800 13px 'Trebuchet MS', sans-serif; cursor: pointer; }
 .account-coins { margin-left: 8px; font-style: normal; color: #7a5a10; }
+
+/* Buceo */
+.underwater-veil { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgb(40 160 200 / 0.18), rgb(6 52 86 / 0.55)); }
+.air-meter { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); width: 15rem; display: grid; gap: 0.3rem; justify-items: center; padding: 0.5rem 0.9rem; border-radius: 0.7rem; background: rgb(8 34 52 / 0.8); color: #dff6ff; pointer-events: none; }
+.air-meter span { width: 100%; height: 0.7rem; border-radius: 1rem; background: rgb(255 255 255 / 0.18); overflow: hidden; }
+.air-meter i { display: block; height: 100%; background: #6fd3f5; }
+.air-meter.is-low i { background: #ff6b5e; }
+.air-meter.is-low strong { color: #ff9a90; }
+.air-meter small { opacity: 0.75; }

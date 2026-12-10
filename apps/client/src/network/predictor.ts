@@ -3,6 +3,7 @@ import type { MovementState } from '@office/simulation';
 import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
 import { networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
+import type { WaterVolume } from '@office/game-config/maps';
 export class MovementPredictor {
   private pending: PlayerInput[] = [];
   state: MovementState;
@@ -12,7 +13,9 @@ export class MovementPredictor {
   /** Disfraz y fase actuales: cambian el tamaño y la velocidad igual que en el servidor. */
   rule: { player: Pick<ArenaPlayer, 'role' | 'disguise'>; phase: HuntState['phase'] | undefined } = { player: {}, phase: undefined };
   /** `ride` = altura de la cabina si va dentro de ella: se mueve dentro, sin chocar con el edificio. */
-  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight); }
+  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight, this.water); }
+  /** Albercas del mapa actual. */
+  water: readonly WaterVolume[] = [];
   constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
   predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {

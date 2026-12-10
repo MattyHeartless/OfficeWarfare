@@ -9,6 +9,7 @@ import { createCombatState } from './combat';
 import { createMovementState } from './movement';
 import { aimedProp, maxHealthOf } from './hunt-rules';
 import { propBody, propHalf, seededRandom } from './prop-layout';
+import type { MapId } from '@office/game-config/maps';
 
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 
@@ -20,6 +21,8 @@ export class PropHunt {
   private hunterTurns = new Map<string, number>();
 
   /** Con sala de espera, cada ronda la inicia el anfitrión. */
+  /** De qué mapa salen los objetos que se pueden imitar. */
+  mapId: MapId = 'office-tower-props';
   constructor(private readonly baseSeed: number, private readonly manual = false, private readonly placePlayers?: (tick: number, players: readonly ArenaPlayer[]) => void) {
     this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null };
   }
@@ -108,7 +111,7 @@ export class PropHunt {
     const heal = () => { player.combat.health = Math.max(1, Math.round(maxHealthOf(player) * fraction)); };
     const limited = this.state.phase === 'hunting';
     if (input.transform && !before.transform) {
-      const target = aimedProp(player, input.yaw, input.pitch, this.state.seed, solids);
+      const target = aimedProp(player, input.yaw, input.pitch, this.state.seed, solids, this.mapId);
       if (!target || (limited && (player.changes ?? 0) >= config.maxChanges)) return;
       const { height } = propBody(target.prop), half = propHalf(target.prop, target.yaw);
       const lifted = { ...player.state.position, y: player.state.position.y + fpsConfig.groundTolerance * 2 };

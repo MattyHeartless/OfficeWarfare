@@ -29,3 +29,17 @@ Actualizar objetivo, alcance, decisiones, archivos, implementación, pruebas, re
 - Los invitados juegan con todo abierto y no ganan clips. La práctica deja todas las armas.
 - Las migraciones de `accounts/store.ts` no se editan una vez publicadas: se agrega otra.
 
+## Mapas y salas
+
+- Dos mapas: el edificio (`office-tower`) y el balneario (`balneario`), cada uno con su versión vacía `-props` para Prop Hunt. `isTower` es solo el edificio (puertas y ascensor); `isArena`, cualquier mapa que no sea la oficina de práctica.
+- El balneario se genera con `art/scripts/balneario_build.py` (Blender por línea de comandos) y se importa con `tools/asset-pipeline/import_balneario.py`. No edites `balneario-data.ts` a mano.
+- El menú solo pregunta Solo o En grupo. Modo y mapa se eligen en la sala; el servidor tiene una sola sala abierta y quien la creó cambia el modo (`setMode`).
+- Agua: `waterConfig` y `ArenaMap.water`. Se nada con más de 1.2 m; Espacio sube (y saca por la orilla), C hunde. 12 s de aire y luego daño; en Prop Hunt no llega a matar y los disfrazados no gastan aire y flotan.
+- Sonidos en `assets/optimized/effects/agua/`; cuándo suena cada uno lo decide `water-sounds.ts`.
+- Balas: si la trayectoria toca agua avanzan a `waterConfig.bulletSpeed` (`water-bullets.ts`) y se pueden esquivar; en seco son instantáneas.
+- El nado de los demás es por código (`poseSwim` en `remote-avatars.ts`), el personaje no trae ese clip.
+- Mira roja: la enciende `combat.hitTick`, que pone el servidor al hacer daño con bala, golpe o taza.
+
+## Relevo
+
+Antes de continuar, lee `docs/RELEVO.md`: qué está hecho, qué falta probar y qué corregir.

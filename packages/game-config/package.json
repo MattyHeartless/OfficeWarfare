@@ -1,1 +1,22 @@
-{"name": "@office/game-config", "version": "0.0.0", "private": true, "type": "module", "exports": {".": "./src/index.ts", "./practice-map": "./src/practice-map.ts", "./weapon-assets": "./src/weapon-assets.ts", "./characters": "./src/characters.ts", "./maps": "./src/maps.ts", "./prop-hunt": "./src/prop-hunt.ts", "./prop-hunt-data": "./src/prop-hunt-data.ts", "./door-swing": "./src/door-swing.ts", "./ffa": "./src/ffa.ts", "./shop": "./src/shop.ts"}, "dependencies": {"@office/shared": "workspace:*"}}
+{
+  "name": "@office/game-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./practice-map": "./src/practice-map.ts",
+    "./weapon-assets": "./src/weapon-assets.ts",
+    "./characters": "./src/characters.ts",
+    "./maps": "./src/maps.ts",
+    "./prop-hunt": "./src/prop-hunt.ts",
+    "./prop-hunt-data": "./src/prop-hunt-data.ts",
+    "./door-swing": "./src/door-swing.ts",
+    "./ffa": "./src/ffa.ts",
+    "./shop": "./src/shop.ts",
+    "./balneario-data": "./src/balneario-data.ts"
+  },
+  "dependencies": {
+    "@office/shared": "workspace:*"
+  }
+}

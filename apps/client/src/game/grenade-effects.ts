@@ -10,6 +10,9 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { grenadeConfig } from '@office/game-config';
+import type { BoxCollider } from '@office/game-config';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { blastWalls, crossesWall, freeDistance, awayFromWalls, vertexLimits, clippedPositions } from './blast-walls';
 import type { GrenadeState } from '@office/protocol';
 import { mugModelUrl } from '../assets/weapon-resources';
 type Point = { x: number; y: number; z: number };
@@ -17,12 +20,12 @@ type Point = { x: number; y: number; z: number };
 /** La taza real mide 11 cm; se agranda para que se vea al volar. */
 const mugScale = 2.5, dropPool = 96, dropsPerBlast = 60, puddlePool = 6, puddleSeconds = 4;
 interface Visual { pivot: TransformNode; explode: AnimationGroup | null; position: Vector3; velocity: Vector3; bounces: number; exploded: boolean; spin: Vector3; id: number; free: boolean; age: number; restore: () => void }
-interface Drop { mesh: Mesh; velocity: Vector3; life: number; landed: boolean; floorY: number }
-interface Puddle { mesh: Mesh; age: number; active: boolean }
+interface Drop { mesh: Mesh; velocity: Vector3; life: number; landed: boolean; floorY: number; walls: readonly BoxCollider[] }
+interface Puddle { mesh: Mesh; unit: number[]; age: number; active: boolean }
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Presentación pura de las tazas granada: vuelo, rebote y explosión de café. El daño lo decide el servidor. */
-export async function createGrenadeEffects(scene: Scene, emit: (name: string, source: Point) => void) {
+export async function createGrenadeEffects(scene: Scene, emit: (name: string, source: Point) => void, solids: () => readonly BoxCollider[] = () => []) {
   registerBuiltInLoaders();
   const container = await LoadAssetContainerAsync(mugModelUrl, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
   const visuals: Visual[] = [];
@@ -42,16 +45,18 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
   const coffee = new StandardMaterial('virtual-coffee', scene); coffee.diffuseColor = new Color3(0.23, 0.12, 0.05); coffee.specularColor = new Color3(0.3, 0.2, 0.1);
   const drops: Drop[] = Array.from({ length: dropPool }, (_, i) => {
     const mesh = MeshBuilder.CreateSphere(`virtual-coffee-drop-${i}`, { diameter: 0.07, segments: 5 }, scene);
-    mesh.material = coffee; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, velocity: Vector3.Zero(), life: 0, landed: false, floorY: 0 };
+    mesh.material = coffee; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, velocity: Vector3.Zero(), life: 0, landed: false, floorY: 0, walls: [] };
   });
   let dropCursor = 0;
   // Onda de la explosión: esfera de café que crece hasta ~60 % del radio de daño y se desvanece, más un aro en el piso.
   const blastMaterial = new StandardMaterial('virtual-blast', scene); blastMaterial.emissiveColor = new Color3(1, 0.62, 0.25); blastMaterial.disableLighting = true; blastMaterial.backFaceCulling = false;
   const ringMaterial = new StandardMaterial('virtual-blast-ring', scene); ringMaterial.emissiveColor = new Color3(0.55, 0.32, 0.14); ringMaterial.disableLighting = true; ringMaterial.backFaceCulling = false;
   const blasts = Array.from({ length: 6 }, (_, i) => {
-    const sphere = MeshBuilder.CreateSphere(`virtual-blast-${i}`, { diameter: 2, segments: 12 }, scene); sphere.material = blastMaterial.clone(`virtual-blast-m-${i}`); sphere.isPickable = false; sphere.setEnabled(false);
-    const ring = MeshBuilder.CreateDisc(`virtual-blast-ring-${i}`, { radius: 1, tessellation: 40 }, scene); ring.rotation.x = Math.PI / 2; ring.material = ringMaterial.clone(`virtual-blast-ring-m-${i}`); ring.isPickable = false; ring.setEnabled(false);
-    return { sphere, ring, age: 0, active: false };
+    const sphere = MeshBuilder.CreateSphere(`virtual-blast-${i}`, { diameter: 2, segments: 12, updatable: true }, scene); sphere.alwaysSelectAsActiveMesh = true; sphere.material = blastMaterial.clone(`virtual-blast-m-${i}`); sphere.isPickable = false; sphere.setEnabled(false);
+    // El disco se acuesta en los propios vértices, para recortarlos en coordenadas del mapa.
+    const ring = MeshBuilder.CreateDisc(`virtual-blast-ring-${i}`, { radius: 1, tessellation: 40, updatable: true }, scene); ring.rotation.x = Math.PI / 2; ring.bakeCurrentTransformIntoVertices(); ring.alwaysSelectAsActiveMesh = true; ring.material = ringMaterial.clone(`virtual-blast-ring-m-${i}`); ring.isPickable = false; ring.setEnabled(false);
+    const shape = (mesh: Mesh) => { const unit = Array.from(mesh.getVerticesData(VertexBuffer.PositionKind)!); return { mesh, unit, limits: [] as number[], out: new Float32Array(unit.length) }; };
+    return { sphere, ring, ball: shape(sphere), floor: shape(ring), age: 0, active: false };
   });
   let blastCursor = 0; const blastSeconds = 0.45, blastReach = grenadeConfig.blastRadius * 0.6;
   // Charco: mancha irregular que crece y se desvanece.
@@ -65,8 +70,8 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
   const puddleMaterial = new StandardMaterial('virtual-puddle', scene);
   puddleMaterial.diffuseTexture = texture; puddleMaterial.useAlphaFromDiffuseTexture = true; puddleMaterial.specularColor = Color3.Black(); puddleMaterial.zOffset = -2; puddleMaterial.backFaceCulling = false;
   const puddles: Puddle[] = Array.from({ length: puddlePool }, (_, i) => {
-    const mesh = MeshBuilder.CreateGround(`virtual-puddle-${i}`, { width: 2.4, height: 2.4 }, scene);
-    mesh.material = puddleMaterial; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, age: 0, active: false };
+    const mesh = MeshBuilder.CreateGround(`virtual-puddle-${i}`, { width: 2.4, height: 2.4, subdivisions: 12, updatable: true }, scene);
+    mesh.material = puddleMaterial; mesh.isPickable = false; mesh.setEnabled(false); return { mesh, unit: Array.from(mesh.getVerticesData(VertexBuffer.PositionKind)!), age: 0, active: false };
   });
   let puddleCursor = 0;
 
@@ -74,17 +79,29 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
   const blast = (v: Visual) => {
     v.exploded = true; exploded++; v.velocity.setAll(0);
     const p = v.position, floorY = p.y - grenadeConfig.radius;
-    v.pivot.rotation.set(0, v.pivot.rotation.y, 0); v.pivot.position.set(p.x, floorY + 0.055 * mugScale, p.z);
+    // Nada del estallido cruza paredes, puertas ni losas.
+    const walls = blastWalls(p, solids(), grenadeConfig.blastRadius + 1);
+    const shown = awayFromWalls({ x: p.x, y: p.y + 0.2, z: p.z }, walls, 0.3);
+    v.pivot.rotation.set(0, v.pivot.rotation.y, 0); v.pivot.position.set(shown.x, floorY + 0.055 * mugScale, shown.z);
     if (v.explode) v.explode.start(false);
     for (let i = 0; i < dropsPerBlast; i++) {
       const drop = drops[dropCursor++ % dropPool]!, a = rand(0, Math.PI * 2), speed = rand(3, 11);
       drop.mesh.position.set(p.x, floorY + 0.15, p.z); drop.mesh.scaling.setAll(rand(0.7, 1.6));
-      drop.velocity.set(Math.cos(a) * speed, rand(3, 8), Math.sin(a) * speed); drop.life = 0; drop.landed = false; drop.floorY = floorY + 0.03; drop.mesh.setEnabled(true);
+      drop.velocity.set(Math.cos(a) * speed, rand(3, 8), Math.sin(a) * speed); drop.life = 0; drop.landed = false; drop.floorY = floorY + 0.03; drop.walls = walls; drop.mesh.setEnabled(true);
     }
     const wave = blasts[blastCursor++ % blasts.length]!;
-    wave.sphere.position.set(p.x, floorY + 0.6, p.z); wave.ring.position.set(p.x, floorY + 0.03, p.z); wave.age = 0; wave.active = true; wave.sphere.setEnabled(true); wave.ring.setEnabled(true);
+    const middle = p.y + freeDistance(p, { x: 0, y: 1, z: 0 }, walls, 0.6 - grenadeConfig.radius);
+    wave.sphere.position.set(p.x, middle, p.z); wave.ring.position.set(p.x, floorY + 0.03, p.z);
+    wave.ball.limits = vertexLimits({ x: p.x, y: middle, z: p.z }, wave.ball.unit, walls, blastReach, false);
+    wave.floor.limits = vertexLimits({ x: p.x, y: middle, z: p.z }, wave.floor.unit, walls, grenadeConfig.blastRadius, true);
+ wave.age = 0; wave.active = true; wave.sphere.setEnabled(true); wave.ring.setEnabled(true);
     const puddle = puddles[puddleCursor++ % puddlePool]!;
-    puddle.mesh.position.set(p.x, floorY + 0.012, p.z); puddle.mesh.rotation.y = rand(0, Math.PI * 2); puddle.mesh.scaling.setAll(0.05);
+    puddle.mesh.position.set(p.x, floorY + 0.012, p.z); puddle.mesh.scaling.setAll(0.05);
+    // La mancha gira al azar y se recorta contra las paredes.
+    const turn = rand(0, Math.PI * 2), turned = puddle.unit.slice();
+    for (let i = 0; i < turned.length; i += 3) { const x = puddle.unit[i]!, z = puddle.unit[i + 2]!; turned[i] = x * Math.cos(turn) + z * Math.sin(turn); turned[i + 2] = z * Math.cos(turn) - x * Math.sin(turn); }
+    const limits = vertexLimits({ x: p.x, y: p.y + 0.2, z: p.z }, turned, walls, 2, true);
+    puddle.mesh.updateVerticesData(VertexBuffer.PositionKind, clippedPositions(turned, limits, 1, true, new Float32Array(turned.length)));
     puddle.mesh.visibility = 1; puddle.age = 0; puddle.active = true; puddle.mesh.setEnabled(true);
     emit('explode', { x: p.x, y: p.y, z: p.z });
   };
@@ -125,7 +142,11 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
         if (!drop.mesh.isEnabled()) continue;
         drop.life += dt;
         if (!drop.landed) {
-          drop.velocity.y -= 14 * dt; drop.mesh.position.addInPlace(drop.velocity.scale(dt));
+          drop.velocity.y -= 14 * dt;
+          const next = drop.mesh.position.add(drop.velocity.scale(dt));
+          // Al chocar con una pared la gota se queda de este lado y cae.
+          if (crossesWall(drop.mesh.position, next, drop.walls)) { drop.velocity.x = 0; drop.velocity.z = 0; drop.velocity.y = Math.min(0, drop.velocity.y); }
+          else drop.mesh.position.copyFrom(next);
           if (drop.velocity.y < 0 && drop.mesh.position.y <= drop.floorY) { drop.landed = true; drop.mesh.position.y = drop.floorY; drop.mesh.scaling.y *= 0.25; drop.life = 1.5; }
           else if (drop.life > 2) drop.mesh.setEnabled(false);
         } else if (drop.life > 3.2) drop.mesh.setEnabled(false);
@@ -134,8 +155,8 @@ export async function createGrenadeEffects(scene: Scene, emit: (name: string, so
         if (!wave.active) continue;
         wave.age += dt; const k = Math.min(1, wave.age / blastSeconds), grow = 1 - (1 - k) ** 3;
         if (k >= 1) { wave.active = false; wave.sphere.setEnabled(false); wave.ring.setEnabled(false); continue; }
-        wave.sphere.scaling.setAll(0.3 + grow * (blastReach - 0.3)); wave.sphere.visibility = 0.55 * (1 - k) ** 1.5;
-        wave.ring.scaling.setAll(0.3 + grow * (grenadeConfig.blastRadius - 0.3)); wave.ring.visibility = 0.6 * (1 - k);
+        wave.sphere.updateVerticesData(VertexBuffer.PositionKind, clippedPositions(wave.ball.unit, wave.ball.limits, 0.3 + grow * (blastReach - 0.3), false, wave.ball.out)); wave.sphere.visibility = 0.55 * (1 - k) ** 1.5;
+        wave.ring.updateVerticesData(VertexBuffer.PositionKind, clippedPositions(wave.floor.unit, wave.floor.limits, 0.3 + grow * (grenadeConfig.blastRadius - 0.3), true, wave.floor.out)); wave.ring.visibility = 0.6 * (1 - k);
       }
       for (const puddle of puddles) {
         if (!puddle.active) continue;

@@ -1,4 +1,6 @@
-import { towerData, sourceBox, mapInteractionConfig } from '@office/game-config/maps';
+import { towerData, sourceBox, mapInteractionConfig, maps, isBalneario } from '@office/game-config/maps';
+import type { MapId } from '@office/game-config/maps';
+import { balnearioData } from '@office/game-config/balneario-data';
 import { propData, propHuntColliders } from '@office/game-config/prop-hunt-data';
 import type { PropType } from '@office/game-config/prop-hunt-data';
 import { movementConfig } from '@office/game-config';
@@ -8,7 +10,7 @@ import type { Vec3 } from '@office/shared';
 /** Objeto puesto en el edificio, en coordenadas del juego. */
 export interface PlacedProp { readonly prop: string; readonly floor: number; readonly position: Vec3; readonly yaw: number; readonly box: BoxCollider }
 
-export const propTypes: ReadonlyMap<string, PropType> = new Map(propData.props.map(p => [p.id, p]));
+export const propTypes: ReadonlyMap<string, PropType> = new Map([...propData.props, ...balnearioData.props].map(p => [p.id, p]));
 const typeOf = (id: string) => { const type = propTypes.get(id); if (!type) throw new Error(`Objeto desconocido: ${id}`); return type; };
 
 /** Generador repetible (mulberry32): la misma semilla produce lo mismo en todos los equipos. */
@@ -139,15 +141,49 @@ function layoutFloor(floor: number, random: () => number, out: PlacedProp[]) {
   }
 }
 
-const cache = new Map<number, readonly PlacedProp[]>();
-export function layoutProps(seed: number): readonly PlacedProp[] {
-  let layout = cache.get(seed);
+/** Balneario: cada zona tiene sus objetos y cuántos caben. Lo que flota va a ras de agua. */
+function layoutBalneario(random: () => number, out: PlacedProp[]) {
+  const fixed = maps['balneario-props'].solids;
+  const keepOut = [...balnearioData.libres.map(([x, z, r]) => ({ x: x!, z: -z!, r: r! })), ...maps['balneario-props'].spawns.map(p => ({ x: p.x, z: p.z, r: 0.8 }))];
+  const placed: BoxCollider[] = [];
+  const touches = (a: BoxCollider, b: BoxCollider, gap: number) => a.min.x - gap < b.max.x && a.max.x + gap > b.min.x && a.min.z - gap < b.max.z && a.max.z + gap > b.min.z;
+  for (const zone of balnearioData.zonas) {
+    const [x0, sz0, x1, sz1] = zone.caja as [number, number, number, number], z0 = -sz1, z1 = -sz0, y = zone.y;
+    const walls = fixed.filter(c => c.max.y > y + 0.05 && c.min.y < y + 1.9);
+    const weights = Object.entries(zone.pesos), total = weights.reduce((sum, [, w]) => sum + w, 0);
+    const draw = () => { let v = random() * total; for (const [id, w] of weights) if ((v -= w) <= 0) return id; return weights[0]![0]; };
+    const goal = zone.cantidad - 1 + Math.floor(random() * 3);
+    for (let attempt = 0, count = 0; count < goal && attempt < goal * 3; attempt++) {
+      const id = draw(), hanging = typeOf(id).lugar === 'colgado';
+      for (let tryIndex = 0; tryIndex < 30; tryIndex++) {
+        const yaw = Math.floor(random() * 4) * (Math.PI / 2), size = propBox(id, { x: 0, y: 0, z: 0 }, yaw);
+        const hx = size.max.x, hz = size.max.z;
+        if (x1 - x0 < hx * 2 || z1 - z0 < hz * 2) continue;
+        const position = { x: Math.round((x0 + hx + random() * (x1 - x0 - hx * 2)) * 100) / 100, y, z: Math.round((z0 + hz + random() * (z1 - z0 - hz * 2)) * 100) / 100 };
+        const box = propBox(id, position, yaw, `prop-${out.length}`);
+        if (walls.some(w => touches(box, w, 0.08)) || placed.some(p => Math.abs(p.min.y - box.min.y) < 1.2 && touches(box, p, 0.35))) continue;
+        if (keepOut.some(k => touches(box, { id: '', min: { x: k.x, y: 0, z: k.z }, max: { x: k.x, y: 0, z: k.z } }, k.r))) continue;
+        placed.push(box);
+        // Lo colgado no debe estorbar la cabeza de quien pasa por debajo.
+        const solid = hanging ? { ...box, min: { ...box.min, y: Math.max(box.min.y, y + movementConfig.standingHeight + 0.02) } } : box;
+        out.push({ prop: id, floor: 0, position, yaw, box: solid });
+        count++; break;
+      }
+    }
+  }
+}
+
+const cache = new Map<string, readonly PlacedProp[]>();
+export function layoutProps(seed: number, mapId: MapId = 'office-tower-props'): readonly PlacedProp[] {
+  const key = `${mapId}:${seed}`;
+  let layout = cache.get(key);
   if (!layout) {
     const random = seededRandom(seed), out: PlacedProp[] = [];
-    for (let floor = 0; floor < towerData.pisos.length; floor++) layoutFloor(floor, random, out);
+    if (isBalneario(mapId)) layoutBalneario(random, out);
+    else for (let floor = 0; floor < towerData.pisos.length; floor++) layoutFloor(floor, random, out);
     layout = out;
     if (cache.size > 16) cache.delete(cache.keys().next().value!);
-    cache.set(seed, layout);
+    cache.set(key, layout);
   }
   return layout;
 }

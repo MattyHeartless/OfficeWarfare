@@ -143,6 +143,7 @@ export class GrenadeSystem {
       let damage = Math.round(grenadeConfig.minDamage + (grenadeConfig.maxDamage - grenadeConfig.minDamage) * falloff);
       if (isOwner) damage = Math.round(damage * grenadeConfig.selfDamageFactor);
       if (applyDamage(target, damage, tick, center) <= 0) continue;
+      if (owner && !isOwner) owner.combat.hitTick = tick;
       if (target.combat.health > 0) continue;
       target.combat.alive = false; target.combat.deaths++; target.combat.state = 'Empty';
       target.combat.lastElimination = owner ? { tick, byId: owner.id, byName: owner.name, cause: 'grenade' } : null;

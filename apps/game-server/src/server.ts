@@ -21,6 +21,8 @@ export function createGameServer(options: ServerOptions = {}): Server {
     }
   });
   const server = new Server({ transport, gracefullyShutdown: false });
-  server.define(roomConfig.name, ConfiguredArenaRoom).filterBy(options.lobby === false ? ['mapId'] : ['mode']);
+  // Con sala de espera todos entran a la misma sala abierta; modo y mapa se eligen dentro.
+  const room = server.define(roomConfig.name, ConfiguredArenaRoom);
+  if (options.lobby === false) room.filterBy(['mapId']);
   return server;
 }

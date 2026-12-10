@@ -182,7 +182,7 @@ export async function createBulletEffects(scene: Scene) {
 
   return {
     /** `hitPlayer` es true si el disparo pegó en un jugador; entonces no queda marca. */
-    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId) {
+    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId, speed?: number) {
       const profile = weaponEffects[weapon].projectile, pool = pools[profile.model], slot = pool.free.pop();
       if (slot === undefined) return;
       const d = new Vector3(point.x - origin.x, point.y - origin.y, point.z - origin.z), total = d.length();
@@ -197,7 +197,7 @@ export async function createBulletEffects(scene: Scene) {
       const item = pool.items[slot]!, trailSlot = profile.trail ? freeTrails.pop() ?? -1 : -1;
       const trail = trailSlot >= 0 ? trails[trailSlot]! : null;
       const flight: Flight = { pivot: item.pivot, models: item.models, model: profile.model, slot, trail, trailSlot, trailMax: profile.trail?.maxLength ?? 0, spin: profile.spin, weapon,
-        start, end, direction: end.subtract(start).normalize(), length: travel, startedAt: now, duration: Math.max(0.03, travel / profile.speed) * 1000, solid: !hitPlayer, hit: point, shot: { x: d.x, y: d.y, z: d.z } };
+        start, end, direction: end.subtract(start).normalize(), length: travel, startedAt: now, duration: Math.max(0.03, travel / (speed ?? profile.speed)) * 1000, solid: !hitPlayer, hit: point, shot: { x: d.x, y: d.y, z: d.z } };
       flight.pivot.scaling.setAll(profile.scale); for (const model of item.models) model.rotation.z = Math.random() * Math.PI * 2;
       flight.pivot.position.copyFrom(start); flight.pivot.lookAt(end); flight.pivot.setEnabled(true);
       if (trail && profile.trail) {

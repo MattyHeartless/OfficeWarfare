@@ -3,6 +3,7 @@ import { huntConfig } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState } from '@office/protocol';
 import { aimedProp, maxHealthOf, propTypes } from '@office/simulation';
 import type { BoxCollider } from '@office/game-config';
+import type { MapId } from '@office/game-config/maps';
 
 const files = import.meta.glob('../../../../assets/optimized/environments/prop-hunt/sonidos/*.wav', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
@@ -23,7 +24,7 @@ export class HuntPresentation {
   private audio = Array.from({ length: 4 }, () => new Audio());
   private cursor = 0;
   private enabled = false;
-  constructor(private readonly publish: (hud: HuntHUD) => void) {}
+  constructor(private readonly publish: (hud: HuntHUD) => void, private readonly mapId: MapId = 'office-tower-props') {}
   enableAudio() { this.enabled = true; }
 
   private play(name: string, volume: number) {
@@ -55,7 +56,7 @@ export class HuntPresentation {
     const changesLeft = hunt.phase === 'hunting' && role === 'hidden' ? Math.max(0, huntConfig.maxChanges - (own.changes ?? 0)) : null;
     let hint = '';
     if (role === 'hidden' && own.combat.alive && hunt.phase !== 'ended') {
-      const target = aimedProp(own, yaw, pitch, hunt.seed, solids());
+      const target = aimedProp(own, yaw, pitch, hunt.seed, solids(), this.mapId);
       if (target) hint = changesLeft === 0 ? 'Ya no te quedan cambios' : `F: convertirte en ${propTypes.get(target.prop)!.nombre.toLowerCase()}`;
     }
     const found = players.filter(p => p.found).length;

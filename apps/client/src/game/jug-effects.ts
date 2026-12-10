@@ -18,6 +18,8 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { grenadeConfig, jugConfig } from '@office/game-config';
 import type { GrenadeState } from '@office/protocol';
+import type { BoxCollider } from '@office/game-config';
+import { blastWalls, crossesWall, clearance, awayFromWalls, vertexLimits, clippedPositions } from './blast-walls';
 import { crearAguaGarrafon } from './aguaGarrafon.js';
 import { explosionAgua } from './explosionAgua.js';
 import { crearPantallaMojada } from './pantallaMojada.js';
@@ -27,7 +29,7 @@ type Point = { x: number; y: number; z: number };
 const scale = 0.8, pool = 4;
 
 /** Presentación del garrafón: vuelo con agua dentro, salpicadura y pantalla mojada. Quién queda mojado lo decide el servidor. */
-export async function createJugEffects(scene: Scene, camera: Camera, emit: (name: string, source: Point) => void) {
+export async function createJugEffects(scene: Scene, camera: Camera, emit: (name: string, source: Point) => void, solids: () => readonly BoxCollider[] = () => []) {
   registerBuiltInLoaders();
   const container = await LoadAssetContainerAsync(jugUrl, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
   const visuals = Array.from({ length: pool }, (_, i) => {
@@ -72,9 +74,18 @@ export async function createJugEffects(scene: Scene, camera: Camera, emit: (name
           v.pivot.scaling.setAll(scale);
           v.exploded = true;
           const floor = g.position.y - grenadeConfig.radius;
-          v.pivot.rotation.setAll(0); v.pivot.position.set(g.position.x, floor + 0.22 * scale, g.position.z);
+          // Ni los pedazos ni el agua cruzan paredes, puertas o losas.
+          const walls = blastWalls(g.position, solids(), jugConfig.blastRadius + 2);
+          const shown = awayFromWalls({ x: g.position.x, y: g.position.y + 0.2, z: g.position.z }, walls, 0.55);
+          v.pivot.rotation.setAll(0); v.pivot.position.set(shown.x, floor + 0.22 * scale, shown.z);
+          const limits = {
+            choca: (from: Point, to: Point) => crossesWall(from, to, walls),
+            libre: (point: Point, max: number) => clearance(point, walls, max),
+            recorte: (center: Point, unit: ArrayLike<number>, reach: number) => vertexLimits({ x: center.x, y: center.y + 0.4, z: center.z }, unit, walls, reach, true),
+            recortar: clippedPositions
+          };
           v.broken?.setEnabled(true); v.explode?.start(false);
-          splashes.push(explosionAgua({ StandardMaterial, MeshBuilder, DynamicTexture, Mesh, Color3, Vector3 }, scene, new Vector3(g.position.x, g.position.y, g.position.z), { radio: jugConfig.blastRadius, suelo: floor }));
+          splashes.push(explosionAgua({ StandardMaterial, MeshBuilder, DynamicTexture, Mesh, Color3, Vector3, VertexBuffer }, scene, new Vector3(shown.x, g.position.y, shown.z), { radio: jugConfig.blastRadius, suelo: floor, paredes: limits }));
           emit('jug_explode', g.position);
           continue;
         }

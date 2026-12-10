@@ -7,13 +7,17 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ArenaPlayer } from '@office/protocol';
 import { layoutProps, propTypes } from '@office/simulation';
-import modelUrl from '../../../../assets/optimized/environments/prop-hunt/props.glb?url';
+import { isBalneario } from '@office/game-config/maps';
+import type { MapId } from '@office/game-config/maps';
+import towerUrl from '../../../../assets/optimized/environments/prop-hunt/props.glb?url';
+import balnearioUrl from '../../../../assets/optimized/environments/balneario/props.glb?url';
 
 interface Part { mesh: Mesh; position: Vector3; rotation: Quaternion; scaling: Vector3 }
 interface Disguised { prop: string; root: TransformNode }
 
 /** Objetos repartidos y disfraces. Todos salen de la misma plantilla, así que se ven idénticos. */
-export async function createPropView(scene: Scene) {
+export async function createPropView(scene: Scene, mapId: MapId = 'office-tower-props') {
+  const balneario = isBalneario(mapId), modelUrl = balneario ? balnearioUrl : towerUrl;
   registerBuiltInLoaders();
   const container = await LoadAssetContainerAsync(modelUrl, scene, { pluginExtension: '.glb' });
   container.addAllToScene();
@@ -22,6 +26,7 @@ export async function createPropView(scene: Scene) {
   const nodes = [...container.transformNodes, ...container.meshes];
   const templates = new Map<string, Part[]>();
   for (const type of propTypes.values()) {
+    if (type.id.startsWith('b_') !== balneario) continue;
     const node = nodes.find(n => n.name === type.nodo);
     if (!node) throw new Error(`Falta el objeto ${type.nombre}.`);
     const meshes = [node, ...node.getChildMeshes()].filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
@@ -56,7 +61,7 @@ export async function createPropView(scene: Scene) {
       if (next === seed) return;
       seed = next;
       for (const node of placed) destroy(node);
-      placed = layoutProps(next).map((item, index) => {
+      placed = layoutProps(next, mapId).map((item, index) => {
         const root = create(item.prop, `placed-${index}`);
         root.parent = floors[item.floor]!;
         root.position.set(item.position.x, item.position.y, item.position.z);

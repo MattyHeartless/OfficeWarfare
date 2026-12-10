@@ -1,4 +1,4 @@
-import { maps, isTower, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
+import { maps, isTower, isHuntMap, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { fpsConfig, movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
@@ -17,7 +17,7 @@ export function createMapState(id: MapId): MapState {
     lift: { floor: 0, y: 0, target: null, fromY: 0, startedTick: 0, arriveTick: 0, queue: [], riders: [] } };
 }
 export function mapSolids(id: MapId, state: MapState, tick: number, seed?: number): BoxCollider[] {
-  const props = id === 'office-tower-props' && seed !== undefined ? layoutProps(seed).map(p => p.box) : [];
+  const props = isHuntMap(id) && seed !== undefined ? layoutProps(seed, id).map(p => p.box) : [];
   return [...maps[id].solids, ...props, ...(isTower(id) ? towerData.puertas.flatMap((door, i) => {
     const d = state.doors[i]!;
     return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];

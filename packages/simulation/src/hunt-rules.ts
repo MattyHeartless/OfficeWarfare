@@ -1,5 +1,6 @@
 import { combatConfig, fpsConfig, movementConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
+import type { MapId, WaterVolume } from '@office/game-config/maps';
 import { huntConfig } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
@@ -11,13 +12,13 @@ import type { MovementInput, MovementState } from './movement';
 
 /** Reglas que comparten el servidor y la predicción del cliente. */
 export function movePlayer(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: HuntState['phase'] | undefined,
-  state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight: number): MovementState {
+  state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight: number, water: readonly WaterVolume[] = []): MovementState {
   // Los cazadores esperan quietos mientras los demás se esconden.
   if (phase === 'hiding' && player.role === 'hunter') input = { ...input, moveX: 0, moveZ: 0, jump: false };
-  if (!player.disguise) return stepMovement(state, input, solids, stepHeight);
+  if (!player.disguise) return stepMovement(state, input, solids, stepHeight, undefined, water);
   if (player.disguise.frozen) return { ...state, velocity: { x: 0, y: 0, z: 0 }, jumpHeld: input.jump };
   const { height } = propBody(player.disguise.prop), radius = propHalf(player.disguise.prop, player.disguise.yaw);
-  return stepMovement(state, input, solids, stepHeight, { radius, height, speed: input.sprint ? huntConfig.propSprintSpeed : huntConfig.propSpeed });
+  return stepMovement(state, input, solids, stepHeight, { radius, height, speed: input.sprint ? huntConfig.propSprintSpeed : huntConfig.propSpeed }, water);
 }
 
 export function bodyHeight(player: Pick<ArenaPlayer, 'state' | 'disguise'>) {
@@ -40,14 +41,14 @@ export function aimOrigin(player: Pick<ArenaPlayer, 'state' | 'disguise'>): Vec3
 }
 
 /** Objeto bajo la mira, sin atravesar muros ni puertas. */
-export function aimedProp(player: Pick<ArenaPlayer, 'state' | 'disguise'>, yaw: number, pitch: number, seed: number, solids: readonly BoxCollider[]): PlacedProp | null {
+export function aimedProp(player: Pick<ArenaPlayer, 'state' | 'disguise'>, yaw: number, pitch: number, seed: number, solids: readonly BoxCollider[], mapId: MapId = 'office-tower-props'): PlacedProp | null {
   const origin = aimOrigin(player), direction = lookDirection(yaw, pitch);
   let distance: number = huntConfig.reach, id = '';
   for (const solid of solids) {
     const hit = rayBox(origin, direction, solid, distance);
     if (hit !== null && hit < distance) { distance = hit; id = solid.id; }
   }
-  return id.startsWith('prop-') ? layoutProps(seed)[Number(id.slice(5))] ?? null : null;
+  return id.startsWith('prop-') ? layoutProps(seed, mapId)[Number(id.slice(5))] ?? null : null;
 }
 
 export const maxHealthOf = (player: Pick<ArenaPlayer, 'disguise'>) => player.disguise ? propBody(player.disguise.prop).health : combatConfig.maxHealth;

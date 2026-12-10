@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { isHuntMap } from '@office/game-config/maps';
 import { Room, ServerError } from '@colyseus/core';
 import type { Client, AuthContext } from '@colyseus/core';
 import { ArenaSimulation } from '@office/simulation';
@@ -46,6 +47,8 @@ export class ArenaRoom extends Room {
       else if (message.type === 'loaded') this.simulation.loaded(client.sessionId, message.mapId, message.revision);
       else if (message.type === 'ready') this.simulation.setReady(client.sessionId, message.ready);
       else if (message.type === 'settings') this.simulation.setSettings(client.sessionId, message.settings);
+      else if (message.type === 'mode') this.simulation.setMode(client.sessionId, message.mode);
+      else if (message.type === 'hunt-map') this.simulation.setHuntMap(client.sessionId, message.mapId);
       else if (message.type === 'loadout') this.simulation.setLoadout(client.sessionId, message.weapons);
       else if (message.type === 'again') { this.simulation.again(client.sessionId); if (this.simulation.lobby?.phase === 'lobby') void this.unlock(); }
       else if (this.simulation.start(client.sessionId) && this.simulation.lobby?.ffa) void this.lock();
@@ -84,9 +87,10 @@ export class ArenaRoom extends Room {
   onAuth(client: Client, options: unknown, context: AuthContext): Guest {
     const parsed = guestSchema.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'Elige un nombre de 1 a 20 letras, números, espacios o guiones y una versión compatible.');
-    if ((!this.useLobby || this.simulation.hunt) && parsed.data.mapId !== this.simulation.map.id) throw new ServerError(400, 'Esta sala usa otro mapa.');
+    if (!this.useLobby && parsed.data.mapId !== this.simulation.map.id) throw new ServerError(400, 'Esta sala usa otro mapa.');
     if (this.simulation.lobby?.ffa && this.simulation.lobby.phase !== 'lobby') throw new ServerError(400, 'La partida ya comenzó. Espera a la siguiente.');
-    if ((parsed.data.mode ?? (parsed.data.mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa')) !== (this.simulation.hunt ? 'prop-hunt' : 'ffa')) throw new ServerError(400, 'Esta sala usa otro modo de juego.');
+    // En una sala con espera el modo se elige dentro, así que quien entra no necesita acertarlo.
+    if (!this.useLobby && (parsed.data.mode ?? (isHuntMap(parsed.data.mapId) ? 'prop-hunt' : 'ffa')) !== (this.simulation.hunt ? 'prop-hunt' : 'ffa')) throw new ServerError(400, 'Esta sala usa otro modo de juego.');
     // La cookie de sesión viaja con la conexión: así se sabe a qué cuenta pagarle, sin confiar en lo que mande el cliente.
     const headers = context?.headers as unknown as { get?: (name: string) => string | null; cookie?: string } | undefined;
     const account = this.accounts?.accountFor(sessionToken(headers?.get ? headers.get('cookie') : headers?.cookie));

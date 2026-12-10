@@ -1,3 +1,7 @@
+import type { WaterVolume } from '@office/game-config/maps';
+import { crossesWater } from './water-bullets';
+import type { WaterBullet } from './water-bullets';
+import { airTicks } from './water';
 import type { WeaponStats } from '@office/game-config';
 import { combatConfig, grenadeConfig, fpsConfig, movementConfig, networkConfig, regenConfig, weaponSlots, weaponStats } from '@office/game-config';
 import { rayBox, lookDirection } from './geometry';
@@ -9,7 +13,7 @@ import type { ArenaPlayer, CombatState, PlayerInput } from '@office/protocol';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createCombatState(tick = 0): CombatState {
   const first = weaponStats[weaponSlots[0]];
-  return { health: combatConfig.maxHealth, armor: 0, mugs: 1, held: null, jugs: 0, wet: null, swingTick: 0, alive: true, ammo: first.magazineSize, weapon: first.id,
+  return { health: combatConfig.maxHealth, hitTick: 0, air: airTicks(), armor: 0, mugs: 1, held: null, jugs: 0, wet: null, swingTick: 0, alive: true, ammo: first.magazineSize, weapon: first.id,
     stash: Object.fromEntries(weaponSlots.map((id) => [id, { ammo: weaponStats[id].magazineSize, reserve: weaponStats[id].reserveAmmo }])) as CombatState['stash'],
     reserve: first.reserveAmmo, state: 'Equipping', readyTick: tick + ticks(first.equipSeconds),
     respawnTick: 0, protectedUntilTick: tick + ticks(combatConfig.spawnProtectionSeconds), fireHeld: false, grenadeReadyTick: tick + ticks(grenadeConfig.cooldownSeconds),
@@ -65,21 +69,26 @@ function resolveSwing(player: ArenaPlayer, players: readonly ArenaPlayer[], soli
     point = { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance };
   }
   if (!hit) return;
-  let damage = 0;
-  if (target && (hunt || tick >= target.combat.protectedUntilTick)) {
-    damage = applyDamage(target, c.ammo > 0 ? w.damage : melee.emptyDamage, tick, origin);
-    if (target.combat.health === 0) {
-      target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
-      target.combat.lastElimination = { tick, byId: player.id, byName: player.name, cause: 'shot' };
-      target.combat.state = 'Empty'; player.combat.eliminations++;
-      hunt?.found(target, player, tick);
-    }
-  }
+  const damage = target ? strike(player, target, c.ammo > 0 ? w.damage : melee.emptyDamage, origin, tick, hunt) : 0;
   c.ammo = Math.max(0, c.ammo - melee.keysPerHit);
   c.lastShot = { tick, origin, point, targetId: target?.id ?? null, damage };
 }
+/** Daño de un jugador a otro por bala o golpe. Devuelve cuánto entró (0 si el otro está protegido). */
+export function strike(player: ArenaPlayer | undefined, target: ArenaPlayer, amount: number, origin: { x: number; y: number; z: number }, tick: number, hunt?: PropHunt) {
+  if (!hunt && tick < target.combat.protectedUntilTick) return 0;
+  const damage = applyDamage(target, amount, tick, origin);
+  if (damage > 0 && player) player.combat.hitTick = tick;
+  if (target.combat.health === 0 && target.combat.alive) {
+    target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
+    target.combat.lastElimination = player ? { tick, byId: player.id, byName: player.name, cause: 'shot' } : null;
+    target.combat.state = 'Empty';
+    if (player) { player.combat.eliminations++; hunt?.found(target, player, tick); }
+  }
+  return damage;
+}
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
-export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
+export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt,
+  pools?: { water: readonly WaterVolume[]; launch(bullet: WaterBullet): void }) {
   const c = player.combat;
   if (!c.alive) return;
   // En Prop Hunt solo disparan los cazadores, y solo durante la cacería.
@@ -130,20 +139,17 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   const direction = lookDirection(player.yaw, player.pitch);
   let distance: number = w.range, target: ArenaPlayer | null = null;
   for (const solid of solids) { const hit = rayBox(origin, direction, solid, distance); if (hit !== null && hit < distance) distance = hit; }
+  const end = () => ({ x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance });
+  if (pools && crossesWater(origin, direction, distance, pools.water)) {
+    pools.launch({ ownerId: player.id, damage: w.damage, origin, direction, position: origin, remaining: distance });
+    c.lastShot = { tick, origin, point: end(), targetId: null, damage: 0, wet: true };
+    return;
+  }
   for (const other of players) {
     if (other.id === player.id || !other.connected || !other.combat.alive || (hunt && other.role !== 'hidden')) continue;
     const hit = rayBox(origin, direction, hitBox(other), distance);
     if (hit !== null && hit < distance) { distance = hit; target = other; }
   }
-  let damage = 0;
-  if (target && (hunt || tick >= target.combat.protectedUntilTick)) {
-    damage = applyDamage(target, w.damage, tick, origin);
-    if (target.combat.health === 0) {
-      target.combat.alive = false; target.combat.deaths++; target.combat.respawnTick = tick + ticks(combatConfig.respawnSeconds);
-      target.combat.lastElimination = { tick, byId: player.id, byName: player.name, cause: 'shot' };
-      target.combat.state = 'Empty'; player.combat.eliminations++;
-      hunt?.found(target, player, tick);
-    }
-  }
-  c.lastShot = { tick, origin, point: { x: origin.x+direction.x*distance, y: origin.y+direction.y*distance, z: origin.z+direction.z*distance }, targetId: target?.id ?? null, damage };
+  const damage = target ? strike(player, target, w.damage, origin, tick, hunt) : 0;
+  c.lastShot = { tick, origin, point: end(), targetId: target?.id ?? null, damage };
 }

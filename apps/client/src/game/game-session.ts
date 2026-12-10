@@ -1,3 +1,7 @@
+import { WaterSounds, isWet } from './water-sounds';
+import { waterSurface } from '@office/simulation';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell, pickupSpots } from '@office/simulation';
 import { createPickupEffects } from './pickup-effects';
@@ -11,17 +15,18 @@ import type { PickupKind } from '@office/game-config';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
-import { isTower } from '@office/game-config/maps';
+import { isTower, isArena, isBalneario, isHuntMap } from '@office/game-config/maps';
 import type { HuntSettings } from '@office/game-config/prop-hunt';
 import type { FfaSettings } from '@office/game-config/ffa';
 import type { MovementState } from '@office/simulation';
-import { defaultViewSettings, fpsConfig, grenadeConfig } from '@office/game-config';
+import { defaultViewSettings, fpsConfig, grenadeConfig, pickupConfig } from '@office/game-config';
 import type { ViewSettings, WeaponId } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { maps } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { createBuildingScene } from './building-scene';
+import { createBalnearioScene } from './balneario-scene';
 import { createRenderEngine } from './render-engine';
 import { createPracticeScene } from './practice-scene';
 import { CameraController } from './camera-controller';
@@ -40,12 +45,14 @@ import { neutralInput } from '@office/protocol';
 import type { CombatState } from '@office/protocol';
 import { CombatAudio } from './combat-audio';
 import { createGrenadeEffects } from './grenade-effects';
-import { soundBlocked } from './sound-occlusion';
+import { blastWalls, clearance } from './blast-walls';
+import { soundBlocked, wallsBetween } from './sound-occlusion';
+import { Footsteps, gaits, surfaceAt } from './footsteps';
 import type { GrenadeEffects } from './grenade-effects';
 import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
-export interface SessionCallbacks { onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
+export interface SessionCallbacks { onUnderwater(under: boolean): void; onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
 export interface DebugSnapshot { mug: ReturnType<GrenadeEffects['stats']>; state: MovementState; intent: ReturnType<InputManager['read']>; effects: ReturnType<BulletEffects['stats']>; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
 export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower', sharedNetwork?: NetworkManager) {
@@ -53,18 +60,18 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   const { engine, backend, fallback, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', `Arena ${map.name}`);
   try {
-    const world = isTower(mapId) ? await createBuildingScene(engine, mapId === 'office-tower-props') : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
+    const world = isTower(mapId) ? await createBuildingScene(engine, isHuntMap(mapId)) : isBalneario(mapId) ? await createBalnearioScene(engine, isHuntMap(mapId)) : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
     // El edificio tiene cielo y ciudad a lo lejos: hay que ver más allá de los 100 m.
-    if (isTower(mapId)) camera.camera.maxZ = 1500;
+    if (isArena(mapId)) camera.camera.maxZ = 1500;
     // Cámara de presentación: nunca modifica la posición de la simulación.
     const vista = map.spawns[Math.floor(Math.random() * map.spawns.length)] ?? map.spawn;
     const menuCamera = new FreeCamera('menu-camera', new Vector3(vista.x, vista.y + 1.7, vista.z), world.scene);
     menuCamera.maxZ = 1500;
-    menuCamera.setTarget(new Vector3(0, vista.y + 1.45, isTower(mapId) ? 0 : 3));
+    menuCamera.setTarget(new Vector3(0, vista.y + 1.45, isArena(mapId) ? 0 : 3));
     let menuView = false;
     // Con el creador abierto la cámara del menú mira hacia otro lado de la oficina, para que no se vea otro personaje detrás.
-    const menuTarget = new Vector3(0, vista.y + 1.45, isTower(mapId) ? 0 : 3);
+    const menuTarget = new Vector3(0, vista.y + 1.45, isArena(mapId) ? 0 : 3);
     const setMenuAside = (aside: boolean) => {
       const dx = menuTarget.x - vista.x, dz = menuTarget.z - vista.z, turn = aside ? 2.2 : 0;
       menuCamera.setTarget(new Vector3(vista.x + dx * Math.cos(turn) - dz * Math.sin(turn), menuTarget.y, vista.z + dx * Math.sin(turn) + dz * Math.cos(turn)));
@@ -80,25 +87,32 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       return { x: eye.x + right.x * m[0] * k + up.x * m[1] * k + forward.x * distance, y: eye.y + right.y * m[0] * k + up.y * m[1] * k + forward.y * distance, z: eye.z + right.z * m[0] * k + up.z * m[1] * k + forward.z * distance };
     };
     const weapon = await createWeaponArsenal(engine);
-    const props = mapId === 'office-tower-props' ? await createPropView(world.scene) : null;
-    const huntView = new HuntPresentation(callbacks.onHunt);
+    const props = isHuntMap(mapId) ? await createPropView(world.scene, mapId) : null;
+    const huntView = new HuntPresentation(callbacks.onHunt, mapId);
     const local = new ArenaSimulation(mapId, Math.floor(Math.random() * 2 ** 31));
     let localPlayer = local.addPlayer('local', 'Invitado');
     const combatAudio = await CombatAudio.load();
     const bulletEffects = await createBulletEffects(world.scene);
     // Todo sonido que viene de un punto del mundo se oye según dónde estás: más bajo si está lejos, del lado
     // donde queda y apagado si hay un muro en medio.
+    const footsteps = new Footsteps();
+    const waterSounds = new WaterSounds();
     const earPosition = () => ({ x: current.position.x, y: current.position.y + 1.6, z: current.position.z });
     const worldSolids = () => network.active ? network.solids() : local.environment.solids(local.tick);
     const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
     let deathStart: number | null = null; const deathRoll = (Math.random() < 0.5 ? -1 : 1) * 1.1;
     const pickupEffects = await createPickupEffects(world.scene);
+    const pickupSeen: Partial<Record<PickupKind, boolean[]>> = {};
     let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [], jug: [] };
     const grenadeEffects = await createGrenadeEffects(world.scene, (name, source) => {
       emitSound(name, source);
       // La taza al explotar deja una mancha de café en el piso.
-      if (name === 'explode') bulletEffects.splat('coffee', { x: source.x, y: source.y - grenadeConfig.radius + 0.01, z: source.z }, { x: 0, y: 1, z: 0 }, 1.8, performance.now());
-    });
+      if (name === 'explode') {
+        // La mancha se achica junto a una pared para no asomar del otro lado.
+        const near = clearance({ x: source.x, y: source.y + 0.2, z: source.z }, blastWalls(source, worldSolids(), 2), 0.9);
+        bulletEffects.splat('coffee', { x: source.x, y: source.y - grenadeConfig.radius + 0.01, z: source.z }, { x: 0, y: 1, z: 0 }, Math.max(0.3, 2 * near), performance.now());
+      }
+    }, worldSolids);
     const emitNearest = (name: string, sources: { x: number; y: number; z: number }[]) => {
       const ear = earPosition(); let best = sources[0]; let bestD = Infinity;
       for (const s of sources) { const d = Math.hypot(s.x - ear.x, s.y - ear.y, s.z - ear.z); if (d < bestD) { bestD = d; best = s; } }
@@ -113,7 +127,9 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       suelo: (pos) => isTower(mapId) ? Math.max(0, Math.floor((pos.y + 0.05) / 3.6)) * 3.6 : 0,
       alRebotar: (weaponId, pos) => { const ear = earPosition(), at = { x: pos.x, y: pos.y, z: pos.z }; combatAudio.ejection(weaponId === 'ow-m4' ? 'casing_rifle' : weaponId === 'ow-engrapadora' ? 'casing_staple' : 'casing_pistol', at, ear, input.yaw, soundBlocked(ear, at, worldSolids())); }
     });
-    const jugEffects = await createJugEffects(world.scene, camera.camera, emitSound);
+    const jugEffects = await createJugEffects(world.scene, camera.camera, emitSound, worldSolids);
+    let underwater = false;
+    const dryFog = { mode: world.scene.fogMode, color: world.scene.fogColor.clone(), density: world.scene.fogDensity };
     const combatView = new CombatPresentation(world.scene, weapon, callbacks.onCombat, combatAudio, bulletEffects);
     // Tus propios residuos también caen al piso del mundo: salen a la altura de la cadera, a la derecha.
     combatView.onOwnShot = (player) => {
@@ -210,11 +226,25 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       grenadeEffects.update(thrown.filter((g) => g.kind !== 'jug'), network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), hand);
       // Chalecos del piso: los puntos salen del mapa; cuáles están en su lugar, del servidor (o de la simulación local).
       const pickupMap = network.active ? network.mapId : mapId;
-      if (pickupMapKey !== pickupMap) { pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit', 'jug'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isTower(pickupMap)); }
+      if (pickupMapKey !== pickupMap) { delete pickupSeen.vest; delete pickupSeen.mug; delete pickupSeen.jug; delete pickupSeen.medkit; pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit', 'jug'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isArena(pickupMap)); }
       pickupEffects.update('vest', pickupPositions.vest, network.active ? network.vests : local.vests.list(), now);
       pickupEffects.update('mug', pickupPositions.mug, network.active ? network.mugs : local.mugs.list(), now);
       pickupEffects.update('medkit', pickupPositions.medkit, network.active ? network.medkits : local.medkits.list(), now);
       pickupEffects.update('jug', pickupPositions.jug, network.active ? network.jugs : local.jugs.list(), now);
+      // Suena cuando un recogible desaparece porque alguien lo tomó (tú o quien esté cerca de ti).
+      const onFloor = { vest: network.active ? network.vests : local.vests.list(), mug: network.active ? network.mugs : local.mugs.list(), jug: network.active ? network.jugs : local.jugs.list(), medkit: network.active ? network.medkits : local.medkits.list() };
+      for (const kind of ['vest', 'mug', 'jug', 'medkit'] as const) {
+        const before = pickupSeen[kind];
+        pickupSeen[kind] = [...onFloor[kind]];
+        before?.forEach((was, index) => {
+          const spot = pickupPositions[kind][index];
+          if (!was || onFloor[kind][index] || !spot) return;
+          // Al reiniciar la partida también cambian de lugar: solo cuenta si hay alguien encima.
+          const takers = [current.position, ...network.buffer.sample(now).filter((p) => p.combat.alive).map((p) => p.state.position)];
+          if (!takers.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < pickupConfig[kind].pickupRadius + 0.8 && Math.abs(p.y - spot.y) < 2)) return;
+          emitSound(kind === 'vest' ? `chaleco_${1 + Math.floor(Math.random() * 2)}` : kind === 'mug' ? 'taza_toma' : kind === 'medkit' ? 'botiquin' : 'jug_slosh', { x: spot.x, y: spot.y + 1, z: spot.z });
+        });
+      }
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
       const hunt = network.active ? network.hunt : local.hunt?.state;
       const disguised = own.disguise && own.combat.alive;
@@ -233,7 +263,30 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       if (!input.locked && now - lastRender < 1000 / fpsConfig.menuRenderHz) return;
       const renderElapsedMs = now - lastRender; lastRender = now;
       const sampled = network.buffer.sample(now), ownId = network.status().sessionId;
-      avatars.update(sampled, ownId, now / 1000);
+      avatars.update(sampled, ownId, now / 1000, maps[network.active ? network.mapId ?? map.id : map.id].water);
+      if (!menuView) {
+        const ear = earPosition(), mapId = network.active ? network.mapId ?? map.id : map.id;
+        const walk = (id: string, state: typeof current, mine: boolean) => {
+          const gait = footsteps.update(id, state.position, state.grounded, state.crouched, now / 1000);
+          // En el agua no hay pisadas secas: suenan las brazadas.
+          if (!gait || isWet(state.position, maps[mapId].water)) return;
+          // El oído y el origen van a media altura para que un escritorio bajo no cuente como muro.
+          const from = { x: state.position.x, y: state.position.y + 1, z: state.position.z };
+          combatAudio.step(surfaceAt(mapId, state.position), gaits[gait].volume, from, ear, input.yaw, mine ? 0 : wallsBetween(ear, from, worldSolids()), mine);
+        };
+        const pools = maps[mapId].water;
+        const swim = (id: string, state: typeof current, combat: typeof own.combat, mine: boolean) => {
+          const from = { x: state.position.x, y: state.position.y + 1, z: state.position.z };
+          for (const { sound, volume } of waterSounds.update(id, { position: state.position, crouched: state.crouched, air: combat.air, health: combat.health }, pools!, now / 1000))
+            combatAudio.spatial(sound, mine ? ear : from, ear, input.yaw, !mine && soundBlocked(ear, from, worldSolids()), volume);
+        };
+        // También quien acaba de ahogarse: su último gorgoteo suena aunque ya no esté vivo.
+        if (pools && !own.disguise) swim('yo', current, own.combat, true);
+        if (pools) for (const other of sampled) if (other.id !== ownId && other.connected && !other.disguise) swim(other.id, other.state, other.combat, false);
+        if (own.combat.alive && !own.disguise) walk('yo', current, true);
+        // Un objeto disfrazado (Prop Hunt) no hace ruido al moverse: delataría al escondido.
+        for (const other of sampled) if (other.id !== ownId && other.connected && other.combat.alive && !other.disguise) walk(other.id, other.state, false);
+      }
       worldEjections.update(Math.min(renderElapsedMs / 1000, fpsConfig.maxFrameSeconds));
       if (props && hunt) {
         props.layout(hunt.seed); props.showFloors(menuView ? vista.y : current.position.y);
@@ -242,6 +295,16 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         props.disguises([...sampled.filter(p => p.id !== ownId), { ...own, state: { ...current, position } }]);
       }
       world.setDynamicShadows(avatars.count > 0);
+      // Vista y oído bajo el agua: niebla azul, sin agudos y un velo en la pantalla.
+      const pools = maps[network.active ? network.mapId ?? map.id : map.id].water;
+      const submerged = !menuView && !!pools && waterSurface(camera.camera.position, pools) !== null;
+      if (submerged !== underwater) {
+        underwater = submerged;
+        world.scene.fogMode = submerged ? Scene.FOGMODE_EXP2 : dryFog.mode;
+        world.scene.fogColor = submerged ? Color3.FromHexString('#1f7f9e') : dryFog.color;
+        world.scene.fogDensity = submerged ? 0.11 : dryFog.density;
+        combatAudio.setUnderwater(submerged); callbacks.onUnderwater(submerged);
+      }
       world.scene.activeCamera = menuView ? menuCamera : camera.camera;
       world.update?.(menuView ? vista.y : current.position.y, mapNow, liftTick, liftY);
       world.scene.render();

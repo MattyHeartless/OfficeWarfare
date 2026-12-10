@@ -3,21 +3,30 @@ import type { BoxCollider } from './index';
 import { practiceMap } from './practice-map';
 import { towerData } from './office-tower-data';
 import { propHuntColliders } from './prop-hunt-data';
+import { balnearioData } from './balneario-data';
 export { towerData };
-export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props'] as const;
+export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props'] as const;
 export type MapId = typeof mapIds[number];
 /** Distancia preferida a jugadores vivos al aparecer; si no cabe, se usa el punto libre más lejano. */
 export const spawnConfig = Object.freeze({ preferredDistance: 6, floorTolerance: 1.8 });
 export interface ArenaMap {
   id: MapId; name: string; spawn: Vec3; spawnYaw: number; spawns: readonly Vec3[];
   solids: readonly BoxCollider[]; stepHeight: number;
+  water?: readonly WaterVolume[];
 }
 /** Mapas del edificio de seis pisos: comparten puertas, ascensor y apariciones. */
-export const isTower = (id: MapId) => id !== 'corporate-floor-practice';
+export const isTower = (id: MapId) => id.startsWith('office-tower');
+export const isBalneario = (id: MapId) => id.startsWith('balneario');
+/** Versiones sin muebles para Prop Hunt: los objetos se reparten en cada ronda. */
+export const isHuntMap = (id: MapId) => id.endsWith('-props');
+/** Mapas de verdad (no la oficina de práctica): apariciones repartidas, recogibles y paisaje. */
+export const isArena = (id: MapId) => id !== 'corporate-floor-practice';
+export interface WaterVolume { readonly box: BoxCollider; readonly surface: number }
 export function sourcePoint(v: readonly number[]): Vec3 { return { x: v[0]!, y: v[1]!, z: -v[2]! }; }
 export function sourceBox(v: readonly number[], id: string): BoxCollider {
   return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };
 }
+const balnearioWater: readonly WaterVolume[] = balnearioData.agua.map(a => ({ box: sourceBox(a.caja, a.nombre), surface: a.superficie }));
 export const maps: Record<MapId, ArenaMap> = {
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
@@ -27,7 +36,15 @@ export const maps: Record<MapId, ArenaMap> = {
   'office-tower-props': { id: 'office-tower-props', name: 'Prop Hunt · Edificio',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: towerData.apariciones.map(s => sourcePoint(s.pos)),
-    solids: propHuntColliders.map((box, i) => sourceBox(box, `tower-solid-${i}`)), stepHeight: 0.22 }
+    solids: propHuntColliders.map((box, i) => sourceBox(box, `tower-solid-${i}`)), stepHeight: 0.22 },
+  balneario: { id: 'balneario', name: 'Balneario Los Godines',
+    spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
+    spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),
+    solids: balnearioData.colisiones.map((box, i) => sourceBox(box, `balneario-solid-${i}`)), stepHeight: 0.22, water: balnearioWater },
+  'balneario-props': { id: 'balneario-props', name: 'Prop Hunt · Balneario',
+    spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
+    spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),
+    solids: balnearioData.colisionesVacio.map((box, i) => sourceBox(box, `balneario-solid-${i}`)), stepHeight: 0.22, water: balnearioWater }
 };
 export const mapInteractionConfig = { reach: 2.2, buttonReach: 3, doorSeconds: 0.7,
   elevatorPauseSeconds: 0.8, elevatorSecondsPerFloor: 1.5, elevatorBaseSeconds: 0.8, floorHeight: 3.6 } as const;

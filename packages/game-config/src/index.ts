@@ -1,11 +1,23 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 20, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 23, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
   snapshotBufferSize: 32, snapshotTimeoutMs: 3000,
   reconnectMinDelayMs: 300, reconnectMaxDelayMs: 2000,
   reconnectRetries: 20, maxInvalidMessages: 5
+});
+/** Nado y buceo. Las profundidades se miden desde la superficie hasta los pies. */
+export const waterConfig = Object.freeze({
+  // Con más de `swimDepth` se nada; flotando los ojos quedan apenas fuera del agua.
+  swimDepth: 1.2, floatDepth: 1.35, swimSpeed: 3, swimSprintSpeed: 4.2, verticalSpeed: 2.4,
+  // Caminando con el agua hasta aquí se pierde esta fracción de velocidad.
+  wadeDepth: 1.1, wadeSlow: 0.4,
+  // Al nadar se sube un escalón más alto; y con espacio contra la orilla se sale de un impulso.
+  climbStep: 0.45, leapSpeed: 9.5,
+  airSeconds: 12, recoverRate: 4, drownDamage: 10, drownSeconds: 1,
+  // Metros por segundo de una bala dentro del agua (fuera pega al instante).
+  bulletSpeed: 25
 });
 export const movementConfig = Object.freeze({ walkSpeed: 4.5, sprintSpeed: 7, crouchSpeed: 2.5, acceleration: 28, deceleration: 32, gravity: -24, jumpSpeed: 8, standingHeight: 1.8, crouchingHeight: 1.1, radius: 0.35 });
 export const fpsConfig = Object.freeze({

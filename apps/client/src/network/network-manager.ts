@@ -6,7 +6,7 @@ import type { ArenaSnapshot, LobbyMessage, PlayerInput } from '@office/protocol'
 import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { networkConfig, roomConfig } from '@office/game-config';
-import { maps } from '@office/game-config/maps';
+import { maps, isHuntMap } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MovementPredictor } from './predictor';
 import { SnapshotBuffer } from './snapshot-buffer';
@@ -40,7 +40,7 @@ export class NetworkManager {
   private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || (import.meta.env.DEV
     ? `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`
     : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`);
-  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
+  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.predictor.water = maps[mapId].water ?? []; this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
   private publish() { const status = this.status(); this.onStatus(status); this.listener?.(status); }
   private saveToken(token: string | null) {
     try { if (token) sessionStorage.setItem(this.storageKey, JSON.stringify({ endpoint: this.endpoint, token })); else sessionStorage.removeItem(this.storageKey); }
@@ -55,7 +55,7 @@ export class NetworkManager {
     await this.open(() => new Client(this.endpoint).reconnect(token));
   }
   async join(name: string) {
-    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: this.mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa' });
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: isHuntMap(this.mapId) ? 'prop-hunt' : 'ffa' });
     if (!parsed.success) throw new Error('Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
     await this.open(() => new Client(this.endpoint).joinOrCreate(roomConfig.name, parsed.data));
   }
@@ -90,7 +90,9 @@ export class NetworkManager {
           const own = data.players.find((player) => player.id === room.sessionId);
           if (!own) return;
           const mapChanged = data.mapId !== this.mapId;
-          if (mapChanged) { this.mapId = data.mapId; this.predictor.stepHeight = maps[data.mapId].stepHeight; this.buffer.clear(); }
+          if (mapChanged) { this.mapId = data.mapId; this.buffer.clear(); }
+          // Siempre: en solo se puede cambiar de mapa antes de conectarse.
+          this.predictor.stepHeight = maps[data.mapId].stepHeight; this.predictor.water = maps[data.mapId].water ?? [];
           const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);

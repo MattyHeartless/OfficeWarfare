@@ -6,6 +6,9 @@
 // Se usa junto con el clip "Explode" del GLB (pedazos, corona y charco chico).
 
 export function explosionAgua(B, scene, posicion, opciones = {}) {
+  // `paredes` (opcional) evita que el agua se dibuje del otro lado: choca(desde, hasta), libre(punto, max),
+  // recorte(centro, vertices, alcance) y recortar(vertices, limites, tamano, plano, salida).
+  const paredes = opciones.paredes ?? null;
   const radio = opciones.radio ?? 5, suelo = opciones.suelo ?? posicion.y, cantidad = opciones.gotas ?? 260;
   const azar = (a, b) => a + Math.random() * (b - a);
 
@@ -23,7 +26,8 @@ export function explosionAgua(B, scene, posicion, opciones = {}) {
 
   // aro de agua que corre por el piso
   const matAro = mat.clone('agua-aro'); matAro.backFaceCulling = false;
-  const aro = B.MeshBuilder.CreateTorus('agua-aro', { diameter: 2, thickness: 0.09, tessellation: 48 }, scene);
+  const aro = B.MeshBuilder.CreateTorus('agua-aro', { diameter: 2, thickness: 0.09, tessellation: 48, updatable: true }, scene);
+  aro.alwaysSelectAsActiveMesh = true;
   aro.material = matAro; aro.isPickable = false; aro.position.set(posicion.x, suelo + 0.04, posicion.z);
 
   // brisa: nubecitas que se inflan y desaparecen
@@ -43,6 +47,10 @@ export function explosionAgua(B, scene, posicion, opciones = {}) {
     return { p, vx: Math.cos(a) * v, vy: azar(0.2, 1.6), vz: Math.sin(a) * v, tam: azar(0.7, 1.6) };
   });
 
+  const forma = paredes ? Array.from(aro.getVerticesData(B.VertexBuffer.PositionKind)) : null;
+  const limites = forma ? paredes.recorte(aro.position, forma, radio + 0.4) : null;
+  const salida = forma ? new Float32Array(forma.length) : null;
+
   let t = 0;
   const fx = {
     terminado: false,
@@ -52,7 +60,9 @@ export function explosionAgua(B, scene, posicion, opciones = {}) {
         d.vida += dt;
         if (!d.caida) {
           d.vel.y -= 13 * dt;
-          d.m.position.addInPlaceFromFloats(d.vel.x * dt, d.vel.y * dt, d.vel.z * dt);
+          const sigue = d.m.position.add(d.vel.scale(dt));
+          if (paredes?.choca(d.m.position, sigue)) { d.vel.x = 0; d.vel.z = 0; d.vel.y = Math.min(0, d.vel.y); }
+          else d.m.position.copyFrom(sigue);
           const largo = 1 + d.vel.length() * 0.09;
           d.m.scaling.set(d.tam, d.tam * largo, d.tam);
           if (d.vel.y < 0 && d.m.position.y <= suelo + 0.02) {
@@ -61,14 +71,20 @@ export function explosionAgua(B, scene, posicion, opciones = {}) {
         } else if (d.vida > 2.2) { const k = Math.max(0, 1 - (d.vida - 2.2)); d.m.scaling.x = d.m.scaling.z = d.tam * 2.4 * k; }
       }
       const k = Math.min(1, t / 0.5), crece = 1 - (1 - k) ** 3;
-      aro.scaling.set(0.2 + crece * radio, 1 + 2 * (1 - k), 0.2 + crece * radio);
+      if (forma) {
+        aro.updateVerticesData(B.VertexBuffer.PositionKind, paredes.recortar(forma, limites, 0.2 + crece * radio, true, salida));
+        aro.scaling.set(1, 1 + 2 * (1 - k), 1);
+      } else aro.scaling.set(0.2 + crece * radio, 1 + 2 * (1 - k), 0.2 + crece * radio);
       matAro.alpha = 0.8 * (1 - k);
       const kb = Math.min(1, t / 1.1);
       for (const b of brisas) {
         const freno = Math.exp(-3 * dt);
         b.vx *= freno; b.vy *= freno; b.vz *= freno;
-        b.p.position.addInPlaceFromFloats(b.vx * dt, b.vy * dt, b.vz * dt);
-        b.p.scaling.setAll(b.tam * (0.4 + 1.6 * kb));
+        const nube = new B.Vector3(b.p.position.x + b.vx * dt, b.p.position.y + b.vy * dt, b.p.position.z + b.vz * dt);
+        if (!paredes?.choca(b.p.position, nube)) b.p.position.copyFrom(nube);
+        // La nube no crece más de lo que cabe antes de la pared.
+        const tam = b.tam * (0.4 + 1.6 * kb);
+        b.p.scaling.setAll(paredes ? Math.min(tam, 2 * paredes.libre(b.p.position, tam / 2)) : tam);
         b.p.visibility = (1 - kb) * 0.85;
       }
       fx.terminado = t > 3.6;

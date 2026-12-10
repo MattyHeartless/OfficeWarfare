@@ -146,6 +146,28 @@
       "sha256": "c0b9852b251440ad7e2425ed922dea38bb02778fb89ea0aea409c754e924fed1"
     },
     {
+      "id": "pasos",
+      "type": "footstep-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Sonidos generados con IA (falta confirmar herramienta y licencia). paso_1/2 y alfombra_1/2 son recortes de step1, step2 y stepalfombra.",
+      "source": "assets/optimized/effects/pasos/paso_1.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "202fd5ab42d980d4d994ba7db770d52f8baa1cac8212f463ef139b1b416581f6"
+    },
+    {
+      "id": "recoger",
+      "type": "pickup-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "chaleco_1/2: sonidos generados con IA (falta confirmar herramienta y licencia), de antibalas1/2 con el volumen subido. taza_toma es copia de weapons/taza/bounce.wav. botiquin: generado con IA (falta confirmar herramienta y licencia).",
+      "source": "assets/optimized/effects/recoger/chaleco_1.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "d7cb39eea092efea30ef8eb4d08fd29e7799c4efea19f71fe29b70ea8e075da8"
+    },
+    {
       "id": "ow-teclado",
       "type": "weapon-model-and-audio",
       "providedBy": "Persona usuaria del proyecto",
@@ -155,6 +177,17 @@
       "source": "assets/optimized/weapons/ow-teclado/ow-teclado.glb",
       "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
       "sha256": "4ee644612003951bdd905b46e5874d87f0e6eca18629c6a270152243085e8b9a"
+    },
+    {
+      "id": "agua",
+      "type": "water-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Generados con IA (falta confirmar herramienta y licencia) a partir de chapuzon, respirar1, respira2, sinaire1, brazada1, brazada 2, bajodelagua y bajodelagua2: recortados, nivelados y unidos en un bucle.",
+      "source": "assets/optimized/effects/agua/chapuzon.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "fca60940df9f64a501339cf79b8adfd78c77d0e548eea2f217c6417e33324702"
     }
   ]
 }

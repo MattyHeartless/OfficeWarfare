@@ -1,0 +1,131 @@
+# Relevo: dónde está Office Warfare
+
+Actualizado el 9 de diciembre de 2026 · protocolo 23 · rama `main`.
+
+Léelo antes de seguir. Resume todo lo hecho desde el inicio de sesión con Google, lo que falta y lo que hay que corregir. Los detalles técnicos cortos están en `AGENTS.md`.
+
+## 1. Cómo arrancarlo
+
+```bash
+git pull
+pnpm install
+pnpm dev
+```
+
+Sin `pnpm`, en dos terminales:
+
+```bash
+cd apps/game-server && ../../node_modules/.bin/tsx src/main.ts
+```
+
+```bash
+cd apps/client && ../../node_modules/.bin/vite --port 5173 --strictPort
+```
+
+- Se juega en `http://localhost:5173`. El servidor de salas usa el puerto 2567 y el de cuentas el 2575.
+- Se necesita Node 24 o más nuevo (la base de datos usa `node:sqlite`).
+- **Servidor y navegador deben tener la misma versión.** Después de bajar cambios, reinicia el servidor y recarga la página.
+- **Google:** copia `.env.example` a `.env` y pon `GOOGLE_CLIENT_ID` (pídeselo en privado a quien creó el proyecto en Google; el repositorio es público y no debe llevar claves). Sin él se juega como invitado.
+- **La base de datos no se sube.** Vive en `data/` de la computadora que corre el servidor. Cada servidor tiene sus propias cuentas y clips.
+- Google solo deja entrar desde direcciones registradas (hoy `localhost`). Quien se conecte por red a otra computadora entra como invitado.
+- Acordado por ahora: la Mac es el servidor oficial; el otro equipo es para desarrollar.
+
+Comprobar que todo sigue bien:
+
+```bash
+node_modules/.bin/tsc --noEmit
+```
+
+```bash
+node_modules/.bin/vitest run
+```
+
+## 2. Lo que ya está hecho
+
+### Cuentas, clips y tienda
+- **Inicio de sesión** con Google o como invitado, con el mismo diseño de la pantalla principal. Base SQLite en el servidor.
+- **Varios godines por cuenta**, con el botón "Cambiar godín".
+- **Clips** (📎) son la moneda. En el código se llaman `coins`. Solo los calcula el servidor, al terminar partidas en sala: eliminación 10, terminar 20, ganar 50, objeto encontrado 15, ronda sobrevivida 40.
+- **Tesorería** (la tienda): armas y piezas de ropa ("Lockers"), con imágenes de los modelos. Piezas: común 150, rara 300, legendaria 600. De inicio solo hay pistola y taza; con cuenta hay 2 o 3 piezas básicas por parte.
+- **La Tanda** (la ruleta): 100 clips por tiro, el primero gratis, una repetida devuelve 50. Gira sola hasta que das clic, frena suave, suena la aguja y la música, muestra probabilidades por categoría, y al ganar sale una ventana con festejo según el premio. Reglas y probabilidades en `packages/game-config/src/shop.ts`.
+- **Archivero** (en la sala de espera): eliges 2 armas de rango, 1 de golpe y la taza, entre lo que tienes. El garrafón se recoge en el mapa.
+
+### Armas y combate
+- **Garrafón** arrojable (moja la pantalla), **teclado** cuerpo a cuerpo y casquillos/expulsiones por arma.
+- Teclado: las teclas saltan al pegar y al recargar regresan solo las que faltan.
+- Los arrojables se ven en la mano (G taza, H garrafón) y se lanzan con clic, sin cortes en la animación.
+- Cambiar de arma cancela la recarga; hay animación al cambiar.
+- La explosión de la taza y del garrafón ya no se ve del otro lado de las paredes.
+- **Mira en rojo** cuando le haces daño a alguien (bala, golpe o taza).
+
+### Sonidos
+- **Pisadas** propias y de los demás: bajan con la distancia y las paredes; piso duro y alfombra; los disfrazados no suenan.
+- **Al recoger:** chaleco (2 variantes), taza, garrafón y botiquín.
+- **Agua:** chapuzón, 8 brazadas, ambiente bajo el agua, bocanada y ahogo.
+
+### Mapa nuevo: Balneario Los Godines
+- Modelado con Blender por código: alberca baja y honda, río lento, chapoteadero, escenario, toboganes, palapas, asadores, fuente de sodas, voleibol, vestidores, entrada y autobús.
+- Sirve para Todos contra todos y para Prop Hunt (51 tipos de objetos que se reparten al azar, también flotando).
+- **Nado y buceo:** se nada donde no se hace pie; Espacio sube (y saca por la orilla), C hunde. 12 s de aire y luego 10 de daño por segundo. En Prop Hunt el agua no mata y los disfrazados flotan sin gastar aire.
+- Bajo el agua: vista azul, sonido apagado y barra de aire.
+- **Balas en el agua:** avanzan a 25 m/s y se pueden esquivar. En seco pegan al instante.
+- Los demás jugadores se ven nadando.
+
+### Menú y salas
+- El menú solo pregunta **Solo** o **En grupo** y entra directo a una sala.
+- En la sala se elige **modo** (Todos contra todos o Prop Hunt) y **mapa**, además de tiempos y límites. Solo quien la creó puede cambiarlos.
+- El servidor tiene **una sola sala abierta**: todos caen en la misma.
+- "Solo" también tiene su sala, para recorrer mapas y probar disfraces.
+
+## 3. Lo que falta probar
+
+Las pruebas automáticas de reglas pasan (217), pero esto **no se ha jugado entre dos personas** en computadoras distintas:
+
+- [ ] Partida completa en el balneario, en los dos modos.
+- [ ] Prop Hunt en el balneario: escondites flotando y disfraces en el agua.
+- [ ] Cómo se ve el nado de otro jugador (solo se revisó con muñecos de prueba).
+- [ ] Mira roja y balas lentas contra una persona real.
+- [ ] Cambiar de modo y mapa con varias personas en la sala.
+- [ ] Volumen de las pisadas y de los sonidos de agua.
+
+## 4. Lo que falta corregir
+
+- [ ] **Pruebas de navegador (`tests/e2e`, `ffa`, `multiplayer`, `production`) desactualizadas y sin correr:** todavía buscan botones del menú anterior.
+- [ ] **Garrafón demasiado frecuente:** se dejó en 3 a la vez cada 15 s para probar. El valor pensado es 1 cada 45 s (`pickupConfig.jug`).
+- [ ] **Licencias de sonidos:** los hechos con IA no tienen herramienta ni licencia confirmadas (`assets/LICENSES.json`).
+- [ ] **Música del menú:** es el tema de *The Office*, sin licencia. Cambiarla antes de publicar el juego (ver `docs/KNOWN_ISSUES.md`, AUD-01).
+- [ ] Nadando en horizontal, la caja donde pegan las balas sigue siendo vertical: la cabeza y los pies pueden quedar un poco fuera.
+- [ ] Una bala lenta que acierta a alguien dibuja su estela hasta la pared del fondo.
+- [ ] Tamaño de las armas vistas en otros jugadores y balance de daño.
+- [ ] Los objetos del piso usan los puntos de aparición de jugadores; conviene darles lugares propios.
+
+## 5. Ideas y siguientes pasos
+
+- **Fase 5:** subir el juego a un servidor con dirección fija, para que todos puedan entrar con su cuenta de Google. Antes: límites por IP (`docs/KNOWN_ISSUES.md`, NET-01) y respaldo de la base de datos.
+- Más armas cuerpo a cuerpo y elegir una de inicio.
+- Algo que recoger en el fondo de la alberca.
+- Salas separadas o privadas, si dos grupos quieren jugar a la vez.
+
+## 6. Dónde está cada cosa
+
+| Tema | Lugar |
+|---|---|
+| Cuentas y base de datos | `apps/game-server/src/accounts/` |
+| Tienda, ruleta y piezas | `packages/game-config/src/shop.ts`, `apps/client/src/ui/Treasury.tsx`, `Tanda.tsx` |
+| Reglas de juego (las decide el servidor) | `packages/simulation/src/` |
+| Mensajes entre navegador y servidor | `packages/protocol/` (subir `protocolVersion` si cambian) |
+| Sala de espera y menú | `apps/client/src/ui/Lobby.tsx`, `App.tsx`, `HomeMenu.tsx` |
+| Agua | `water.ts` y `water-bullets.ts` (reglas); `water-sounds.ts` y `remote-avatars.ts` (presentación) |
+| Balneario en Blender | `art/scripts/balneario_build.py` y `balneario_props.py` |
+
+Para cambiar el balneario (no edites `balneario-data.ts` a mano):
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P art/scripts/balneario_build.py
+```
+
+```bash
+python3 -I tools/asset-pipeline/import_balneario.py
+```
+
+Las migraciones de la base de datos ya publicadas no se editan: se agrega una nueva.

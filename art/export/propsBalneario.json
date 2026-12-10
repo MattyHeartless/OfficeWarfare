@@ -1,0 +1,1294 @@
+{
+ "props": [
+  {
+   "id": "dona_rosa",
+   "nombre": "Dona inflable rosa",
+   "nodo": "Prop_dona_rosa",
+   "lugar": "flota",
+   "tam": [
+    1.24,
+    0.34,
+    1.221
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "dona_amarilla",
+   "nombre": "Dona inflable amarilla",
+   "nodo": "Prop_dona_amarilla",
+   "lugar": "flota",
+   "tam": [
+    1.24,
+    0.34,
+    1.221
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "salvavidas",
+   "nombre": "Salvavidas",
+   "nodo": "Prop_salvavidas",
+   "lugar": "flota",
+   "tam": [
+    1.24,
+    0.34,
+    1.221
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "flamingo",
+   "nombre": "Flamingo inflable",
+   "nodo": "Prop_flamingo",
+   "lugar": "flota",
+   "tam": [
+    1.18,
+    1.27,
+    1.162
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "cocodrilo",
+   "nombre": "Cocodrilo inflable",
+   "nodo": "Prop_cocodrilo",
+   "lugar": "flota",
+   "tam": [
+    1.02,
+    0.43,
+    2.58
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "colchoneta",
+   "nombre": "Colchoneta",
+   "nodo": "Prop_colchoneta",
+   "lugar": "flota",
+   "tam": [
+    0.91,
+    0.294,
+    1.88
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pelota",
+   "nombre": "Pelota de playa",
+   "nodo": "Prop_pelota",
+   "lugar": "libre",
+   "tam": [
+    0.63,
+    0.6,
+    0.617
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "poste_salvavidas",
+   "nombre": "Poste salvavidas",
+   "nodo": "Prop_poste_salvavidas",
+   "lugar": "libre",
+   "tam": [
+    0.9,
+    1.36,
+    0.189
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "camastro_azul",
+   "nombre": "Camastro azul",
+   "nodo": "Prop_camastro_azul",
+   "lugar": "libre",
+   "tam": [
+    0.71,
+    0.792,
+    1.764
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "camastro_naranja",
+   "nombre": "Camastro naranja",
+   "nodo": "Prop_camastro_naranja",
+   "lugar": "libre",
+   "tam": [
+    0.71,
+    0.792,
+    1.764
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "silla_blanca",
+   "nombre": "Silla de plástico blanca",
+   "nodo": "Prop_silla_blanca",
+   "lugar": "libre",
+   "tam": [
+    0.59,
+    0.931,
+    0.565
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "silla_roja",
+   "nombre": "Silla de plástico roja",
+   "nodo": "Prop_silla_roja",
+   "lugar": "libre",
+   "tam": [
+    0.59,
+    0.931,
+    0.565
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "mesa_plastico",
+   "nombre": "Mesa de plástico",
+   "nodo": "Prop_mesa_plastico",
+   "lugar": "libre",
+   "tam": [
+    1.1,
+    0.91,
+    1.1
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sombrilla_roja",
+   "nombre": "Sombrilla roja",
+   "nodo": "Prop_sombrilla_roja",
+   "lugar": "libre",
+   "tam": [
+    2.107,
+    2.309,
+    2.004
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "sombrilla_azul",
+   "nombre": "Sombrilla azul",
+   "nodo": "Prop_sombrilla_azul",
+   "lugar": "libre",
+   "tam": [
+    2.107,
+    2.309,
+    2.004
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "tendedero",
+   "nombre": "Tendedero con toallas",
+   "nodo": "Prop_tendedero",
+   "lugar": "libre",
+   "tam": [
+    1.3,
+    1.186,
+    0.547
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "toallas",
+   "nombre": "Torre de toallas",
+   "nodo": "Prop_toallas",
+   "lugar": "libre",
+   "tam": [
+    0.675,
+    0.535,
+    0.493
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "mochilas",
+   "nombre": "Montón de mochilas",
+   "nodo": "Prop_mochilas",
+   "lugar": "libre",
+   "tam": [
+    0.981,
+    0.82,
+    0.456
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "maleta",
+   "nombre": "Maleta",
+   "nodo": "Prop_maleta",
+   "lugar": "libre",
+   "tam": [
+    0.55,
+    1.08,
+    0.32
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "hielera_azul",
+   "nombre": "Hielera azul",
+   "nodo": "Prop_hielera_azul",
+   "lugar": "libre",
+   "tam": [
+    0.87,
+    0.52,
+    0.49
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "hielera_roja",
+   "nombre": "Hielera roja",
+   "nodo": "Prop_hielera_roja",
+   "lugar": "libre",
+   "tam": [
+    0.87,
+    0.52,
+    0.49
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "asador",
+   "nombre": "Asador portátil",
+   "nodo": "Prop_asador",
+   "lugar": "libre",
+   "tam": [
+    0.8,
+    1.177,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "carrito_paletas",
+   "nombre": "Carrito de paletas",
+   "nodo": "Prop_carrito_paletas",
+   "lugar": "libre",
+   "tam": [
+    1.794,
+    2.22,
+    1.5
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "carrito_elotes",
+   "nombre": "Carrito de elotes",
+   "nodo": "Prop_carrito_elotes",
+   "lugar": "libre",
+   "tam": [
+    1.24,
+    1.18,
+    0.675
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "refrescos",
+   "nombre": "Rejas de refresco",
+   "nodo": "Prop_refrescos",
+   "lugar": "libre",
+   "tam": [
+    0.56,
+    0.84,
+    0.38
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "mesa_fruta",
+   "nombre": "Mesa de fruta",
+   "nodo": "Prop_mesa_fruta",
+   "lugar": "libre",
+   "tam": [
+    1.22,
+    1.13,
+    0.72
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "tanque_gas",
+   "nombre": "Tanque de gas",
+   "nodo": "Prop_tanque_gas",
+   "lugar": "libre",
+   "tam": [
+    0.4,
+    0.86,
+    0.39
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "garrafon",
+   "nombre": "Garrafón",
+   "nodo": "Prop_garrafon",
+   "lugar": "libre",
+   "tam": [
+    0.4,
+    1.48,
+    0.43
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "bote_verde",
+   "nombre": "Bote verde",
+   "nodo": "Prop_bote_verde",
+   "lugar": "libre",
+   "tam": [
+    0.68,
+    0.978,
+    0.68
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "bote_azul",
+   "nombre": "Bote azul",
+   "nodo": "Prop_bote_azul",
+   "lugar": "libre",
+   "tam": [
+    0.68,
+    0.978,
+    0.68
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "piso_mojado",
+   "nombre": "Piso mojado",
+   "nodo": "Prop_piso_mojado",
+   "lugar": "libre",
+   "tam": [
+    0.36,
+    0.645,
+    0.4
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "trapeador",
+   "nombre": "Cubeta y trapeador",
+   "nodo": "Prop_trapeador",
+   "lugar": "libre",
+   "tam": [
+    0.584,
+    1.455,
+    0.468
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "manguera",
+   "nombre": "Manguera",
+   "nodo": "Prop_manguera",
+   "lugar": "libre",
+   "tam": [
+    1.01,
+    0.279,
+    0.76
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "escalera",
+   "nombre": "Escalera de mano",
+   "nodo": "Prop_escalera",
+   "lugar": "libre",
+   "tam": [
+    0.628,
+    1.565,
+    0.766
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "canasta_balones",
+   "nombre": "Canasta de balones",
+   "nodo": "Prop_canasta_balones",
+   "lugar": "libre",
+   "tam": [
+    0.84,
+    1.06,
+    0.819
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "castillo",
+   "nombre": "Castillo de arena",
+   "nodo": "Prop_castillo",
+   "lugar": "libre",
+   "tam": [
+    0.88,
+    0.98,
+    0.866
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "cubeta_pala",
+   "nombre": "Cubeta y pala",
+   "nodo": "Prop_cubeta_pala",
+   "lugar": "libre",
+   "tam": [
+    0.66,
+    0.53,
+    0.429
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "costales",
+   "nombre": "Costales de carrera",
+   "nodo": "Prop_costales",
+   "lugar": "libre",
+   "tam": [
+    1.03,
+    0.563,
+    0.86
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "conos",
+   "nombre": "Conos",
+   "nodo": "Prop_conos",
+   "lugar": "libre",
+   "tam": [
+    0.99,
+    0.45,
+    0.63
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "llantas",
+   "nombre": "Llantas",
+   "nodo": "Prop_llantas",
+   "lugar": "libre",
+   "tam": [
+    0.955,
+    0.62,
+    0.885
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "podio",
+   "nombre": "Podio",
+   "nodo": "Prop_podio",
+   "lugar": "libre",
+   "tam": [
+    1.64,
+    0.8,
+    0.61
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "trofeo",
+   "nombre": "Trofeo del mes",
+   "nodo": "Prop_trofeo",
+   "lugar": "libre",
+   "tam": [
+    0.588,
+    1.09,
+    0.555
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "rotafolio",
+   "nombre": "Rotafolio",
+   "nodo": "Prop_rotafolio",
+   "lugar": "libre",
+   "tam": [
+    0.808,
+    1.759,
+    0.677
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "bocina",
+   "nombre": "Bocina",
+   "nodo": "Prop_bocina",
+   "lugar": "libre",
+   "tam": [
+    0.52,
+    0.98,
+    0.43
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "regalos",
+   "nombre": "Regalos de la rifa",
+   "nodo": "Prop_regalos",
+   "lugar": "libre",
+   "tam": [
+    0.928,
+    0.783,
+    0.49
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "pinata",
+   "nombre": "Piñata",
+   "nodo": "Prop_pinata",
+   "lugar": "colgado",
+   "tam": [
+    1.038,
+    1.203,
+    0.746
+   ],
+   "base": 1.697
+  },
+  {
+   "id": "maceta_palma",
+   "nombre": "Maceta con palmita",
+   "nodo": "Prop_maceta_palma",
+   "lugar": "libre",
+   "tam": [
+    1.145,
+    1.183,
+    1.174
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "cactus",
+   "nombre": "Cactus",
+   "nodo": "Prop_cactus",
+   "lugar": "libre",
+   "tam": [
+    0.61,
+    1.17,
+    0.52
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "flamingo_jardin",
+   "nombre": "Flamingo de jardín",
+   "nodo": "Prop_flamingo_jardin",
+   "lugar": "libre",
+   "tam": [
+    0.4,
+    1.34,
+    0.56
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "antorcha",
+   "nombre": "Antorcha tiki",
+   "nodo": "Prop_antorcha",
+   "lugar": "libre",
+   "tam": [
+    0.4,
+    1.81,
+    0.4
+   ],
+   "base": 0.0
+  },
+  {
+   "id": "cajas",
+   "nombre": "Cajas",
+   "nodo": "Prop_cajas",
+   "lugar": "libre",
+   "tam": [
+    0.693,
+    0.927,
+    0.66
+   ],
+   "base": 0.0
+  }
+ ],
+ "zonas": [
+  {
+   "nombre": "palapas_sur",
+   "caja": [
+    -24.3,
+    -4.0,
+    -15.9,
+    6.6
+   ],
+   "y": 0.0,
+   "cantidad": 17,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "camastro_azul": 5,
+    "camastro_naranja": 5,
+    "sombrilla_roja": 3,
+    "sombrilla_azul": 3,
+    "toallas": 2,
+    "tendedero": 2,
+    "hielera_roja": 2,
+    "mesa_plastico": 2,
+    "silla_roja": 2,
+    "bocina": 1,
+    "cactus": 1,
+    "flamingo_jardin": 2,
+    "antorcha": 2,
+    "maleta": 1
+   }
+  },
+  {
+   "nombre": "palapas_norte",
+   "caja": [
+    -24.3,
+    -17.3,
+    -15.9,
+    -4.0
+   ],
+   "y": 0.0,
+   "cantidad": 19,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "camastro_azul": 5,
+    "camastro_naranja": 5,
+    "sombrilla_roja": 3,
+    "sombrilla_azul": 3,
+    "toallas": 2,
+    "tendedero": 2,
+    "hielera_roja": 2,
+    "mesa_plastico": 2,
+    "silla_roja": 2,
+    "bocina": 1,
+    "cactus": 1,
+    "flamingo_jardin": 2,
+    "antorcha": 2,
+    "maleta": 1
+   }
+  },
+  {
+   "nombre": "orilla_oeste",
+   "caja": [
+    -15.5,
+    -9.4,
+    -14.4,
+    6.0
+   ],
+   "y": 0.0,
+   "cantidad": 6,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "camastro_azul": 3,
+    "camastro_naranja": 3,
+    "poste_salvavidas": 2,
+    "toallas": 3,
+    "piso_mojado": 2,
+    "sombrilla_azul": 2,
+    "cubeta_pala": 2
+   }
+  },
+  {
+   "nombre": "orilla_este",
+   "caja": [
+    10.5,
+    -4.0,
+    12.4,
+    5.0
+   ],
+   "y": 0.0,
+   "cantidad": 5,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "camastro_azul": 3,
+    "camastro_naranja": 3,
+    "poste_salvavidas": 2,
+    "toallas": 3,
+    "piso_mojado": 2,
+    "sombrilla_azul": 2,
+    "cubeta_pala": 2
+   }
+  },
+  {
+   "nombre": "orilla_sur",
+   "caja": [
+    -15.4,
+    6.6,
+    -7.6,
+    11.8
+   ],
+   "y": 0.0,
+   "cantidad": 9,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "camastro_azul": 3,
+    "camastro_naranja": 3,
+    "poste_salvavidas": 2,
+    "toallas": 3,
+    "piso_mojado": 2,
+    "sombrilla_azul": 2,
+    "cubeta_pala": 2
+   }
+  },
+  {
+   "nombre": "junto_escenario",
+   "caja": [
+    -3.2,
+    -17.4,
+    1.1,
+    -10.7
+   ],
+   "y": 0.0,
+   "cantidad": 5,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 4,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 2,
+    "pelota": 1,
+    "pinata": 2,
+    "rotafolio": 3,
+    "bocina": 4,
+    "regalos": 4,
+    "trofeo": 2,
+    "podio": 2,
+    "cajas": 2
+   }
+  },
+  {
+   "nombre": "escenario",
+   "caja": [
+    -1.0,
+    -16.2,
+    8.2,
+    -13.3
+   ],
+   "y": 0.8,
+   "cantidad": 10,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 4,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 2,
+    "pelota": 1,
+    "pinata": 2,
+    "rotafolio": 3,
+    "bocina": 4,
+    "regalos": 4,
+    "trofeo": 2,
+    "podio": 2,
+    "cajas": 2
+   }
+  },
+  {
+   "nombre": "pasto_toboganes",
+   "caja": [
+    11.6,
+    -12.2,
+    21.6,
+    -7.4
+   ],
+   "y": 0.0,
+   "cantidad": 12,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "canasta_balones": 3,
+    "costales": 4,
+    "conos": 4,
+    "llantas": 3,
+    "podio": 1,
+    "castillo": 1,
+    "poste_salvavidas": 1
+   }
+  },
+  {
+   "nombre": "bajo_la_torre",
+   "caja": [
+    12.5,
+    -17.4,
+    21.6,
+    -12.4
+   ],
+   "y": 0.0,
+   "cantidad": 7,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "canasta_balones": 3,
+    "costales": 4,
+    "conos": 4,
+    "llantas": 3,
+    "podio": 1,
+    "castillo": 1,
+    "poste_salvavidas": 1
+   }
+  },
+  {
+   "nombre": "asadores",
+   "caja": [
+    12.4,
+    -6.0,
+    20.8,
+    5.4
+   ],
+   "y": 0.0,
+   "cantidad": 22,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 4,
+    "hielera_azul": 3,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "asador": 3,
+    "hielera_roja": 3,
+    "silla_roja": 4,
+    "mesa_plastico": 3,
+    "refrescos": 3,
+    "mesa_fruta": 2,
+    "tanque_gas": 2,
+    "garrafon": 2,
+    "bote_azul": 2,
+    "carrito_elotes": 1,
+    "cajas": 2
+   }
+  },
+  {
+   "nombre": "fuente_de_sodas",
+   "caja": [
+    13.4,
+    8.5,
+    22.9,
+    10.4
+   ],
+   "y": 0.0,
+   "cantidad": 6,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 4,
+    "hielera_azul": 3,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "asador": 3,
+    "hielera_roja": 3,
+    "silla_roja": 4,
+    "mesa_plastico": 3,
+    "refrescos": 3,
+    "mesa_fruta": 2,
+    "tanque_gas": 2,
+    "garrafon": 2,
+    "bote_azul": 2,
+    "carrito_elotes": 1,
+    "cajas": 2
+   }
+  },
+  {
+   "nombre": "frente_sodas",
+   "caja": [
+    12.4,
+    11.9,
+    24.3,
+    12.4
+   ],
+   "y": 0.0,
+   "cantidad": 3,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 4,
+    "hielera_azul": 3,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "asador": 3,
+    "hielera_roja": 3,
+    "silla_roja": 4,
+    "mesa_plastico": 3,
+    "refrescos": 3,
+    "mesa_fruta": 2,
+    "tanque_gas": 2,
+    "garrafon": 2,
+    "bote_azul": 2,
+    "carrito_elotes": 1,
+    "cajas": 2
+   }
+  },
+  {
+   "nombre": "voleibol_norte",
+   "caja": [
+    12.4,
+    12.6,
+    23.8,
+    14.2
+   ],
+   "y": 0.0,
+   "cantidad": 6,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "castillo": 3,
+    "cubeta_pala": 3,
+    "canasta_balones": 2,
+    "sombrilla_roja": 2,
+    "camastro_naranja": 2
+   }
+  },
+  {
+   "nombre": "voleibol_sur",
+   "caja": [
+    12.4,
+    15.2,
+    23.8,
+    17.5
+   ],
+   "y": 0.0,
+   "cantidad": 8,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 1,
+    "maceta_palma": 1,
+    "pelota": 3,
+    "castillo": 3,
+    "cubeta_pala": 3,
+    "canasta_balones": 2,
+    "sombrilla_roja": 2,
+    "camastro_naranja": 2
+   }
+  },
+  {
+   "nombre": "vestidor_caballeros",
+   "caja": [
+    -22.6,
+    8.7,
+    -16.6,
+    13.8
+   ],
+   "y": 0.0,
+   "cantidad": 8,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 4,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "piso_mojado": 4,
+    "trapeador": 4,
+    "manguera": 2,
+    "escalera": 2,
+    "toallas": 4,
+    "maleta": 3,
+    "bote_azul": 2,
+    "tendedero": 2
+   }
+  },
+  {
+   "nombre": "vestidor_damas",
+   "caja": [
+    -16.0,
+    8.7,
+    -12.2,
+    13.8
+   ],
+   "y": 0.0,
+   "cantidad": 6,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 4,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "piso_mojado": 4,
+    "trapeador": 4,
+    "manguera": 2,
+    "escalera": 2,
+    "toallas": 4,
+    "maleta": 3,
+    "bote_azul": 2,
+    "tendedero": 2
+   }
+  },
+  {
+   "nombre": "entrada",
+   "caja": [
+    -8.0,
+    15.7,
+    -1.4,
+    17.4
+   ],
+   "y": 0.0,
+   "cantidad": 5,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 3,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "maleta": 4,
+    "cajas": 3,
+    "carrito_paletas": 2,
+    "carrito_elotes": 1,
+    "refrescos": 2,
+    "llantas": 1,
+    "cactus": 2
+   }
+  },
+  {
+   "nombre": "explanada",
+   "caja": [
+    -2.0,
+    12.2,
+    5.4,
+    14.4
+   ],
+   "y": 0.0,
+   "cantidad": 7,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 3,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "maleta": 4,
+    "cajas": 3,
+    "carrito_paletas": 2,
+    "carrito_elotes": 1,
+    "refrescos": 2,
+    "llantas": 1,
+    "cactus": 2
+   }
+  },
+  {
+   "nombre": "estacionamiento",
+   "caja": [
+    -8.3,
+    10.4,
+    -7.3,
+    12.8
+   ],
+   "y": 0.0,
+   "cantidad": 2,
+   "pesos": {
+    "bote_verde": 2,
+    "silla_blanca": 2,
+    "hielera_azul": 1,
+    "mochilas": 3,
+    "maceta_palma": 1,
+    "pelota": 1,
+    "maleta": 4,
+    "cajas": 3,
+    "carrito_paletas": 2,
+    "carrito_elotes": 1,
+    "refrescos": 2,
+    "llantas": 1,
+    "cactus": 2
+   }
+  },
+  {
+   "nombre": "alberca",
+   "caja": [
+    -11.5,
+    -7.6,
+    8.4,
+    2.8
+   ],
+   "y": -0.15,
+   "cantidad": 12,
+   "pesos": {
+    "dona_rosa": 3,
+    "dona_amarilla": 3,
+    "salvavidas": 2,
+    "flamingo": 2,
+    "cocodrilo": 1,
+    "colchoneta": 2
+   }
+  },
+  {
+   "nombre": "rio_oeste",
+   "caja": [
+    -5.4,
+    7.5,
+    0.4,
+    10.4
+   ],
+   "y": -0.15,
+   "cantidad": 3,
+   "pesos": {
+    "dona_rosa": 3,
+    "dona_amarilla": 3,
+    "salvavidas": 2,
+    "flamingo": 2,
+    "cocodrilo": 1,
+    "colchoneta": 2
+   }
+  },
+  {
+   "nombre": "rio_este",
+   "caja": [
+    3.8,
+    7.5,
+    8.4,
+    10.4
+   ],
+   "y": -0.15,
+   "cantidad": 2,
+   "pesos": {
+    "dona_rosa": 3,
+    "dona_amarilla": 3,
+    "salvavidas": 2,
+    "flamingo": 2,
+    "cocodrilo": 1,
+    "colchoneta": 2
+   }
+  },
+  {
+   "nombre": "chapoteadero",
+   "caja": [
+    -13.4,
+    -16.0,
+    -10.4,
+    -11.4
+   ],
+   "y": -0.08,
+   "cantidad": 3,
+   "pesos": {
+    "dona_rosa": 3,
+    "dona_amarilla": 3,
+    "salvavidas": 2,
+    "flamingo": 2,
+    "cocodrilo": 1,
+    "colchoneta": 2
+   }
+  }
+ ],
+ "libres": [
+  [
+   -20.6,
+   8.4,
+   1.3
+  ],
+  [
+   -12.4,
+   8.4,
+   1.3
+  ],
+  [
+   -8.4,
+   12.8,
+   1.3
+  ],
+  [
+   -16.3,
+   9.9,
+   1.1
+  ],
+  [
+   -4.7,
+   12.8,
+   1.2
+  ],
+  [
+   22.3,
+   7.4,
+   1.3
+  ],
+  [
+   23.0,
+   -8.4,
+   1.4
+  ],
+  [
+   3.5,
+   -10.6,
+   1.4
+  ],
+  [
+   -14.7,
+   4.5,
+   1.3
+  ],
+  [
+   10.8,
+   5.0,
+   1.3
+  ],
+  [
+   -7.8,
+   9.0,
+   1.3
+  ],
+  [
+   10.8,
+   9.0,
+   1.3
+  ],
+  [
+   2.1,
+   6.8,
+   1.4
+  ],
+  [
+   2.1,
+   11.4,
+   1.4
+  ],
+  [
+   -13.4,
+   6.4,
+   1.2
+  ],
+  [
+   8.5,
+   6.4,
+   1.2
+  ]
+ ]
+}

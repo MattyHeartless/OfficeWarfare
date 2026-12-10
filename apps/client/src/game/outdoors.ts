@@ -23,7 +23,8 @@ function flat(scene: Scene, name: string, map: Texture, opts: { alpha?: boolean;
   return m;
 }
 
-export function createOutdoors(scene: Scene, sunDirection: Vector3) {
+/** `claro`: rectángulo (medio ancho, medio fondo) sin suelo, para un mapa a cielo abierto con albercas bajo el nivel del piso. En ese caso no hay plaza, calle ni ciudad. */
+export function createOutdoors(scene: Scene, sunDirection: Vector3, claro?: { x: number; z: number }) {
   const random = rng(20261209), nodes: TransformNode[] = [], toDispose: { dispose(): void }[] = [];
   const root = new TransformNode('outdoors', scene); nodes.push(root);
   scene.clearColor = new Color4(horizon.r, horizon.g, horizon.b, 1);
@@ -75,6 +76,16 @@ export function createOutdoors(scene: Scene, sunDirection: Vector3) {
   grassTexture.wrapU = grassTexture.wrapV = Texture.WRAP_ADDRESSMODE; grassTexture.uScale = grassTexture.vScale = 150;
   const ground = MeshBuilder.CreateGround('outdoor-grass', { width: 1500, height: 1500 }, scene);
   ground.position.y = -0.3; ground.material = flat(scene, 'grass', grassTexture); ground.isPickable = false; ground.receiveShadows = false; toDispose.push(ground, ground.material, grassTexture);
+  if (claro) {
+    // El pasto de afuera rodea el mapa en cuatro franjas.
+    ground.setEnabled(false);
+    const far = 750;
+    for (const [x, z, width, height] of [[0, (far + claro.z) / 2, far * 2, far - claro.z], [0, -(far + claro.z) / 2, far * 2, far - claro.z],
+      [(far + claro.x) / 2, 0, far - claro.x, claro.z * 2], [-(far + claro.x) / 2, 0, far - claro.x, claro.z * 2]] as const) {
+      const strip = MeshBuilder.CreateGround('outdoor-grass-strip', { width, height }, scene);
+      strip.position.set(x, -0.05, z); strip.material = ground.material; strip.isPickable = false; toDispose.push(strip);
+    }
+  }
   const concreteTexture = texture(scene, 'concrete', 128, 128, (c, w, h) => {
     c.fillStyle = '#b9bcbf'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) { const v = 170 + random() * 40; c.fillStyle = `rgb(${v},${v},${v + 4})`; c.fillRect(random() * w, random() * h, 3, 3); }
@@ -82,7 +93,7 @@ export function createOutdoors(scene: Scene, sunDirection: Vector3) {
   });
   concreteTexture.wrapU = concreteTexture.wrapV = Texture.WRAP_ADDRESSMODE; concreteTexture.uScale = 26; concreteTexture.vScale = 18;
   const plaza = MeshBuilder.CreateGround('outdoor-plaza', { width: 78, height: 54 }, scene);
-  plaza.position.y = -0.27; plaza.material = flat(scene, 'concrete', concreteTexture); plaza.isPickable = false; toDispose.push(plaza, plaza.material, concreteTexture);
+  plaza.setEnabled(!claro); plaza.position.y = -0.27; plaza.material = flat(scene, 'concrete', concreteTexture); plaza.isPickable = false; toDispose.push(plaza, plaza.material, concreteTexture);
   const roadTexture = texture(scene, 'road', 256, 64, (c, w, h) => {
     c.fillStyle = '#3b3e42'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 600; i++) { const v = 50 + random() * 20; c.fillStyle = `rgb(${v},${v},${v + 3})`; c.fillRect(random() * w, random() * h, 2, 2); }
@@ -90,7 +101,7 @@ export function createOutdoors(scene: Scene, sunDirection: Vector3) {
   });
   roadTexture.wrapU = Texture.WRAP_ADDRESSMODE; roadTexture.uScale = 24;
   const road = MeshBuilder.CreateGround('outdoor-road', { width: 1500, height: 16 }, scene);
-  road.position.set(0, -0.25, 52); road.material = flat(scene, 'road', roadTexture); road.isPickable = false; toDispose.push(road, road.material, roadTexture);
+  road.setEnabled(!claro); road.position.set(0, -0.25, 52); road.material = flat(scene, 'road', roadTexture); road.isPickable = false; toDispose.push(road, road.material, roadTexture);
 
   // Árboles: tronco y copa, instanciados.
   const trunk = MeshBuilder.CreateCylinder('tree-trunk', { diameterTop: 0.35, diameterBottom: 0.5, height: 3.2, tessellation: 8 }, scene);
@@ -112,7 +123,7 @@ export function createOutdoors(scene: Scene, sunDirection: Vector3) {
     for (let y = 4; y < h; y += 8) for (let x = 4; x < w; x += 8) { c.fillStyle = random() > 0.2 ? 'rgba(170,205,235,0.85)' : 'rgba(90,110,130,0.9)'; c.fillRect(x, y, 4, 5); }
   });
   const skylineMaterials = ['#8a97a6', '#9aa5b3', '#7f8c9b'].map((tint, i) => { const t = windowTexture(tint); const m = flat(scene, `skyline-${i}`, t); toDispose.push(m, t); return m; });
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < (claro ? 0 : 90); i++) {
     const angle = (i / 90) * Math.PI * 2 + random() * 0.05, distance = 170 + random() * 260, height = 18 + Math.pow(random(), 1.7) * 150, width = 14 + random() * 26;
     const x = Math.cos(angle) * distance, z = Math.sin(angle) * distance;
     if (Math.abs(z - 52) < 12) continue; // la calle

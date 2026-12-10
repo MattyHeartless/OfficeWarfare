@@ -1,7 +1,7 @@
 import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
-import { ffaMaps, ffaChoices } from '@office/game-config/ffa';
+import { ffaMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { networkConfig, weaponSlots } from '@office/game-config';
@@ -39,6 +39,10 @@ export const movementStateSchema = z.strictObject({ position: vectorSchema, velo
 const ammoSchema = z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() });
 export const combatStateSchema = z.strictObject({
   health: z.number().int().min(0).max(160), alive: z.boolean(),
+  // Último paso en que este jugador le hizo daño a alguien: enciende la mira en rojo.
+  hitTick: z.number().int().nonnegative(),
+  // Aire que queda al bucear, en pasos de simulación.
+  air: z.number().int().min(0).max(3600),
   // Armadura del chaleco: recibe el daño antes que la vida.
   armor: z.number().int().min(0).max(50),
   // Tazas granada en el inventario (máximo 4).
@@ -62,9 +66,9 @@ export const combatStateSchema = z.strictObject({
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
   lastDamage: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, amount: z.number().positive().max(160) }).nullable(),
   lastElimination: z.strictObject({ tick: z.number().int().nonnegative(), byId: z.string().min(1).max(64), byName: guestSchema.shape.name,
-    cause: z.enum(['shot', 'grenade']) }).nullable(),
+    cause: z.enum(['shot', 'grenade', 'drown']) }).nullable(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
-    targetId: z.string().nullable(), damage: z.number().nonnegative() }).nullable()
+    targetId: z.string().nullable(), damage: z.number().nonnegative(), wet: z.boolean().optional() }).nullable()
 });
 export type CombatState = z.infer<typeof combatStateSchema>;
 export const disguiseSchema = z.strictObject({
@@ -107,6 +111,8 @@ export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),
   z.strictObject({ type: z.literal('again') }),
+  z.strictObject({ type: z.literal('mode'), mode: z.enum(['ffa', 'prop-hunt']) }),
+  z.strictObject({ type: z.literal('hunt-map'), mapId: z.enum(huntMaps) }),
   z.strictObject({ type: z.literal('loadout'), weapons: z.array(z.enum(weaponSlots)).max(weaponSlots.length) })
 ]);
 export type LobbyMessage = z.infer<typeof lobbyMessageSchema>;

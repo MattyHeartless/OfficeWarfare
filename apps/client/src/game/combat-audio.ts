@@ -3,7 +3,7 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
@@ -12,6 +12,11 @@ const effectProfile: Record<string, { base: number; reference: number; maximum: 
   jug_slosh: { base: 0.6, reference: 2, maximum: 25 }, jug_throw: { base: 0.7, reference: 3, maximum: 40 }, jug_bounce: { base: 0.7, reference: 3, maximum: 35 }, jug_explode: { base: 0.9, reference: 4, maximum: 60 },
   hit_1: { base: 0.8, reference: 2, maximum: 25 }, hit_2: { base: 0.8, reference: 2, maximum: 25 }, hit_3: { base: 0.8, reference: 2, maximum: 25 },
   keys_fall_1: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_2: { base: 0.5, reference: 2, maximum: 18 }, keys_fall_3: { base: 0.5, reference: 2, maximum: 18 },
+  chaleco_1: { base: 0.9, reference: 2, maximum: 15 }, chaleco_2: { base: 0.9, reference: 2, maximum: 15 }, taza_toma: { base: 0.7, reference: 2, maximum: 14 },
+  botiquin: { base: 0.8, reference: 2, maximum: 15 },
+  chapuzon: { base: 0.8, reference: 3, maximum: 30 }, sin_aire: { base: 0.8, reference: 2, maximum: 14 },
+  respiro_1: { base: 0.7, reference: 2, maximum: 16 }, respiro_2: { base: 0.7, reference: 2, maximum: 16 },
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`brazada_${i + 1}`, { base: 0.5, reference: 2, maximum: 16 }])),
   puerta_abrir: { base: 0.8, reference: 2, maximum: 18 }, puerta_cerrar: { base: 0.8, reference: 2, maximum: 18 },
   boton: { base: 0.7, reference: 1.5, maximum: 12 },
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
@@ -35,6 +40,29 @@ interface Voice { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPann
 /** Un buffer por arma, voces acotadas y AudioContext activado mediante gesto de entrada. */
 export class CombatAudio {
   private context: AudioContext | null = null;
+  /** Todo pasa por aquí: bajo el agua se le quitan los agudos. */
+  private muffler: BiquadFilterNode | null = null;
+  private submerged = false;
+  private output(context: AudioContext) {
+    if (!this.muffler) { this.muffler = context.createBiquadFilter(); this.muffler.type = 'lowpass'; this.muffler.connect(context.destination); this.setUnderwater(this.submerged); }
+    return this.muffler;
+  }
+  setUnderwater(under: boolean) {
+    this.submerged = under;
+    if (this.muffler) this.muffler.frequency.value = under ? 600 : 22000;
+    if (!under) { this.stopBubbles(); return; }
+    const context=this.context,buffer=this.effectBuffers.get('burbujas');
+    if (this.disposed || context?.state !== 'running' || !buffer || this.bubbles) return;
+    // El ambiente va directo a la salida: es lo único que no se apaga bajo el agua.
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=buffer;source.loop=true;gain.gain.value=0.45;source.connect(gain);gain.connect(context.destination);source.start();
+    this.bubbles={source,gain};
+  }
+  private bubbles: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private stopBubbles() {
+    const bubbles=this.bubbles;if(!bubbles)return;
+    this.bubbles=null;try{bubbles.source.stop();}catch{/* ya terminó */}bubbles.source.disconnect();bubbles.gain.disconnect();
+  }
   /** Variaciones del disparo de cada arma (una sola en la mayoría). */
   private buffers = new Map<WeaponAssetId, AudioBuffer[]>();
   private lastVariant = new Map<WeaponAssetId, number>();
@@ -73,7 +101,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {
@@ -104,7 +132,7 @@ export class CombatAudio {
     voice.source.buffer=buffer;if(variants.length>1)voice.source.playbackRate.value=0.97+Math.random()*0.06;voice.gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);voice.pan.pan.value=mix.pan;
     if(blocked){const filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=blockedCutoff;voice.source.connect(filter);filter.connect(voice.gain);}
     else voice.source.connect(voice.gain);
-    voice.gain.connect(voice.pan);voice.pan.connect(context.destination);
+    voice.gain.connect(voice.pan);voice.pan.connect(this.output(context));
     voice.source.onended=()=>this.release(voice);this.voices.add(voice);voice.source.start();this.started++;this.lastMix=mix;
   }
   private release(voice: Voice) {
@@ -131,7 +159,7 @@ export class CombatAudio {
       this.stopReload();
       const source=context.createBufferSource(),gain=context.createGain();
       source.buffer=buffer;gain.gain.value=config.reloadGain;
-      source.connect(gain);gain.connect(context.destination);
+      source.connect(gain);gain.connect(this.output(context));
       const voice={source,gain};this.reloadVoice=voice;
       source.onended=()=>{source.disconnect();gain.disconnect();if(this.reloadVoice===voice)this.reloadVoice=null;};
       source.start();this.reloadsStarted++;return;
@@ -139,7 +167,7 @@ export class CombatAudio {
     const oscillator=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
     oscillator.type='sine';oscillator.frequency.setValueAtTime(500,now);oscillator.frequency.exponentialRampToValueAtTime(240,now+0.09);
     gain.gain.setValueAtTime(0.025,now);gain.gain.exponentialRampToValueAtTime(0.001,now+0.11);
-    oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(now+0.12);
+    oscillator.connect(gain);gain.connect(this.output(context));oscillator.start();oscillator.stop(now+0.12);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   }
   /** Reproduce un buffer con volumen por distancia, paneo y, si hay un muro en medio, apagado de agudos. */
@@ -148,16 +176,29 @@ export class CombatAudio {
     const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();
     source.buffer=buffer;source.loop=loop;filter.type='lowpass';filter.frequency.value=blocked?blockedCutoff:20000;
     gain.gain.value=mix.gain*volume*(blocked?blockedGain:1);pan.pan.value=mix.pan;
-    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(context.destination);
+    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.output(context));
     const nodes={source,gain,pan,filter};
     if(!loop)source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
     source.start();return nodes;
   }
   /** Sonido del mundo (puertas, ascensor, taza) que viene de un punto: volumen por distancia, paneo y muros. */
-  spatial(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean) {
+  spatial(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean, volume = 1) {
     const buffer=this.effectBuffers.get(name),profile=effectProfile[name];
     if(this.disposed||this.context?.state!=='running'||!buffer||!profile)return;
-    this.emit(buffer,profile.base,shotMix(source,listener,yaw,false,profile.reference,profile.maximum),blocked);
+    this.emit(buffer,profile.base*volume,shotMix(source,listener,yaw,false,profile.reference,profile.maximum),blocked);
+  }
+  private stepTurn = 0;
+  /**
+   * Pisada de alguien. `walls` = cosas sólidas entre tú y esa persona: una apaga el sonido, dos lo dejan apenas
+   * audible y tres o más no dejan pasar nada. Las propias se oyen bajito y sin lado.
+   */
+  step(surface: 'alfombra' | 'paso', volume: number, source: Vec3, listener: Vec3, yaw: number, walls: number, own: boolean) {
+    const buffer=this.effectBuffers.get(`${surface}_${1+(this.stepTurn++%2)}`);
+    if(this.disposed||this.context?.state!=='running'||!buffer||walls>=3)return;
+    const mix=own?{gain:0.35,pan:0}:shotMix(source,listener,yaw,false,2.5,20);
+    // La alfombra amortigua.
+    const nodes=this.emit(buffer,volume*(surface==='alfombra'?0.6:0.85)*(walls>=2?0.35:1),mix,walls>0);
+    if(nodes)nodes.source.playbackRate.value=0.93+Math.random()*0.14;
   }
   private ejectionLast = new Map<string, number>();
   private inkTurn = 0;
@@ -199,7 +240,7 @@ export class CombatAudio {
     if(mix.gain<=0.005)return;
     const node=context.createBufferSource(),gain=context.createGain(),pan=context.createStereoPanner();
     node.buffer=buffer;gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);pan.pan.value=mix.pan;
-    node.connect(gain);gain.connect(pan);pan.connect(context.destination);
+    node.connect(gain);gain.connect(pan);pan.connect(this.output(context));
     node.onended=()=>{node.disconnect();gain.disconnect();pan.disconnect();};
     node.start(context.currentTime+(config.jamDelaySeconds??0));
   }
@@ -214,7 +255,7 @@ export class CombatAudio {
   snapshot() { return { reloadReady:this.reloadBuffers.has(this.id),reloadsStarted:this.reloadsStarted, id:this.id,state:this.context?.state??'locked',bufferReady:this.buffers.has(this.id),
     duration:this.buffers.get(this.id)?.[0]?.duration??0,variants:this.buffers.get(this.id)?.length??0,shotsStarted:this.started,activeVoices:this.voices.size,stolenVoices:this.stolen,lastMix:this.lastMix }; }
   dispose() {
-    this.disposed=true;this.stopReload();this.loopStop();for(const voice of [...this.voices]){voice.source.stop();this.release(voice);}
+    this.disposed=true;this.stopReload();this.loopStop();this.stopBubbles();for(const voice of [...this.voices]){voice.source.stop();this.release(voice);}
     if(this.context)void this.context.close().catch((error:unknown)=>console.warn('No se pudo cerrar audio.',error));
     this.buffers.clear();this.reloadBuffers.clear();
   }
