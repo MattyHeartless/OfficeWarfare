@@ -220,3 +220,13 @@ Los estorbos bajos del piso (cajas, botes, bases de 0.3 a 0.5 m) frenaban porque
 - Archivos en `assets/optimized/weapons/ow-te-sientas/` (modelo, `preview.webp`, tajos `fire*.wav`, golpes `golpe_*.wav`, `reload.wav`). Fuentes de Blender en el zip original (no se copiaron).
 - Sale sola en Tesorería, Archivero (cajón de golpe; cupo 1 de golpe) y La Tanda (sale de `weaponPrices`). Texto de baja: "con el Te Sientas".
 - Probado: tipos y 244 pruebas. NO probado en partida: el navegador del panel no permite capturar el ratón. Falta revisar a ojo el agarre en primera persona y en los demás jugadores (se usa el mismo agarre que el teclado).
+
+### Ajustes de interfaz y combate (después del protocolo 28)
+- **Entrar a una sala:** si la conexión ya está pero aún no llega el estado de la sala, no sale ningún menú: solo "Entrando a la sala…" (`joining` en `ui/App.tsx`). Antes salía un "Entrar a la sala" de más.
+- **Falla al unirse (por ejemplo, expulsado hace menos de 10 min):** el estado "desconectado" ya no atrapa en la pantalla de En grupo; se vuelve a ver la lista de salas con el error y "Volver" funciona.
+- **Carga en En grupo:** mientras la escena carga, en vez de botones bloqueados sale la tarjeta "Preparando la oficina…" (`room-loading`).
+- **Ayuda de controles** en la preparación: ahora en una línea, con teclas dibujadas (`kbd`) y un icono de ratón (`setup-help`, `home-menu.css`).
+- **Casquillos, tinta y chispas:** solo se ven los de tus propios disparos; los avatares de los demás no los sueltan (`game-session.ts`). Los sonidos de caída sí se oyen.
+- **Aviso de baja:** un solo letrero, el de papel con clip. Si te sacaron a ti dice "X te sacó de la junta con …"; si no, "X sacó de la junta a Y". Se quitó el cuadro oscuro (`elimination-notice`); las pruebas e2e (`tests/e2e/elimination.spec.ts`, `tests/ffa/match.spec.ts`) ahora buscan `.combat-feed` y NO se corrieron.
+- **Sin probar en navegador:** nada de este bloque se vio en pantalla (solo tipos y pruebas de unidad).
+- **Pendiente:** pose de llamar por teléfono del personaje en la vista principal (propuesta en código, sin empezar).
