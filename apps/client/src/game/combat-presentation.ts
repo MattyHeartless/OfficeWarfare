@@ -1,5 +1,6 @@
 import { waterConfig } from '@office/game-config';
-import { airTicks } from '@office/simulation';
+import { airTicks, wetLength } from '@office/simulation';
+import { maps } from '@office/game-config/maps';
 import { weaponCategory } from '@office/game-config';
 import { networkConfig, fpsConfig, movementConfig, weaponStats } from '@office/game-config';
 import { weaponAssets, weaponEffects } from '@office/game-config/weapon-assets';
@@ -72,7 +73,7 @@ export class CombatPresentation {
         if (player.id === own.id) {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
         }
-        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon, c.lastShot.wet ? waterConfig.bulletSpeed : undefined);
+        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon, c.lastShot.wet ? { length: this.wetPart(c.lastShot.origin, c.lastShot.point), speed: waterConfig.bulletSpeed } : undefined);
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
         item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
@@ -107,6 +108,11 @@ export class CombatPresentation {
       eliminations: c.eliminations, deaths: c.deaths, respawnSeconds: c.alive ? 0 : Math.max(0, Math.ceil((c.respawnTick - tick) / networkConfig.simulationHz)),
       hit: now < this.hitUntil, protected: tick < c.protectedUntilTick, feed: now < this.feedUntil ? this.feed : '', deathNotice: personalElimination(own, tick), damage: this.damageFeedback.update(own, tick, now, listenerYaw) };
     const key = JSON.stringify(hud); if (key !== this.previousHUD) { this.previousHUD = key; this.publish(hud); }
+  }
+  /** Cuánto del trayecto va bajo el agua. Solo los mapas con albercas mandan disparos mojados. */
+  private wetPart(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) {
+    const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, length = Math.hypot(d.x, d.y, d.z) || 1;
+    return wetLength(from, { x: d.x / length, y: d.y / length, z: d.z / length }, length, maps.balneario.water!);
   }
   reset() { this.damageFeedback.reset(); this.bullets.clear(); this.seen.clear(); this.previousHUD = ''; this.hitUntil = 0; this.feed = ''; this.feedUntil = 0; this.weapon.reset(); }
   dispose() { this.bullets.dispose(); for (const item of this.impacts) item.mesh.dispose(); this.material.dispose(); this.audio.dispose(); }

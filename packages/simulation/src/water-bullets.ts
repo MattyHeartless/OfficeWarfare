@@ -18,10 +18,11 @@ export interface WaterBullet {
 const stride = 0.25;
 const along = (from: Vec3, direction: Vec3, distance: number): Vec3 => ({ x: from.x + direction.x * distance, y: from.y + direction.y * distance, z: from.z + direction.z * distance });
 
-/** ¿La trayectoria toca agua en algún punto? Si no, el disparo es instantáneo como siempre. */
-export function crossesWater(origin: Vec3, direction: Vec3, length: number, water: readonly WaterVolume[]): boolean {
-  for (let d = 0; d <= length; d += stride) if (waterSurface(along(origin, direction, d), water) !== null) return true;
-  return false;
+/** Metros que la bala recorre dentro del agua antes de salir de ella (o llegar a su destino). */
+export function wetLength(origin: Vec3, direction: Vec3, length: number, water: readonly WaterVolume[]): number {
+  let d = 0;
+  while (d < length && waterSurface(along(origin, direction, d), water) !== null) d += stride;
+  return Math.min(d, length);
 }
 
 /** Avanza un paso de simulación. Solo gasta tiempo el tramo mojado. Devuelve las que siguen en vuelo. */

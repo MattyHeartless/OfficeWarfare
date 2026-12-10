@@ -1,5 +1,5 @@
 import type { WaterVolume } from '@office/game-config/maps';
-import { crossesWater } from './water-bullets';
+import { waterSurface } from './water';
 import type { WaterBullet } from './water-bullets';
 import { airTicks } from './water';
 import type { WeaponStats } from '@office/game-config';
@@ -140,7 +140,8 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   let distance: number = w.range, target: ArenaPlayer | null = null;
   for (const solid of solids) { const hit = rayBox(origin, direction, solid, distance); if (hit !== null && hit < distance) distance = hit; }
   const end = () => ({ x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance });
-  if (pools && crossesWater(origin, direction, distance, pools.water)) {
+  // Solo frena si disparas sumergido: desde fuera, apuntar al agua pega al instante como siempre.
+  if (pools && waterSurface(origin, pools.water) !== null) {
     pools.launch({ ownerId: player.id, damage: w.damage, origin, direction, position: origin, remaining: distance });
     c.lastShot = { tick, origin, point: end(), targetId: null, damage: 0, wet: true };
     return;

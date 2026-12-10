@@ -36,7 +36,7 @@ Actualizar objetivo, alcance, decisiones, archivos, implementación, pruebas, re
 - El menú solo pregunta Solo o En grupo. Modo y mapa se eligen en la sala; el servidor tiene una sola sala abierta y quien la creó cambia el modo (`setMode`).
 - Agua: `waterConfig` y `ArenaMap.water`. Se nada con más de 1.2 m; Espacio sube (y saca por la orilla), C hunde. 12 s de aire y luego daño; en Prop Hunt no llega a matar y los disfrazados no gastan aire y flotan.
 - Sonidos en `assets/optimized/effects/agua/`; cuándo suena cada uno lo decide `water-sounds.ts`.
-- Balas: si la trayectoria toca agua avanzan a `waterConfig.bulletSpeed` (`water-bullets.ts`) y se pueden esquivar; en seco son instantáneas.
+- Balas: solo si quien dispara tiene los ojos bajo el agua avanzan a `waterConfig.bulletSpeed` (`water-bullets.ts`) y se pueden esquivar; en seco son instantáneas.
 - El nado de los demás es por código (`poseSwim` en `remote-avatars.ts`), el personaje no trae ese clip.
 - Mira roja: la enciende `combat.hitTick`, que pone el servidor al hacer daño con bala, golpe o taza.
 

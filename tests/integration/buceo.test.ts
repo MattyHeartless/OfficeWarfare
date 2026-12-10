@@ -96,5 +96,22 @@ describe('buceo en el balneario', () => {
     expect(target.combat.health).toBeLessThan(100);
     expect(shooter.combat.hitTick).toBe(game.tick);
   });
+
+  it('desde fuera, apuntar al agua pega al instante', () => {
+    const game = new ArenaSimulation('balneario');
+    const shooter = game.addPlayer('a', 'Ana'), target = game.addPlayer('b', 'Beto');
+    // Ana en la orilla, Beto flotando con la cabeza fuera; la línea de tiro termina en la alberca.
+    const place = () => {
+      shooter.state = createMovementState({ x: 10.8, y: 0, z: 1 });
+      target.state = createMovementState({ x: 5, y: -1.5, z: 1 });
+      target.combat.protectedUntilTick = 0;
+    };
+    const yaw = -Math.PI / 2, pitch = Math.atan2(1.6 + 0.1, 10.8 - 5);
+    let sequence = 0;
+    for (let i = 0; i < 30; i++) { place(); game.step(new Map([['a', neutralInput(sequence++, yaw, pitch)]])); }
+    place(); game.step(new Map([['a', { ...neutralInput(sequence++, yaw, pitch), fire: true }]]));
+    expect(shooter.combat.lastShot?.wet).toBeUndefined();
+    expect(target.combat.health).toBeLessThan(100);
+  });
 });
 

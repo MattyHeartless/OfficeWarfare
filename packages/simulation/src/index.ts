@@ -35,3 +35,4 @@ export { rideMove, cabinShell } from './ride';
 
 export { MapRuntime, createMapState, mapSolids, insideLift, liftHeight } from './map-runtime';
 export { airTicks, headUnderWater, waterSurface } from './water';
+export { wetLength } from './water-bullets';

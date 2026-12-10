@@ -68,7 +68,7 @@ node_modules/.bin/vitest run
 - Sirve para Todos contra todos y para Prop Hunt (51 tipos de objetos que se reparten al azar, también flotando).
 - **Nado y buceo:** se nada donde no se hace pie; Espacio sube (y saca por la orilla), C hunde. 12 s de aire y luego 10 de daño por segundo. En Prop Hunt el agua no mata y los disfrazados flotan sin gastar aire.
 - Bajo el agua: vista azul, sonido apagado y barra de aire.
-- **Balas en el agua:** avanzan a 25 m/s y se pueden esquivar. En seco pegan al instante.
+- **Balas en el agua:** solo si disparas **sumergido** van a 25 m/s y se pueden esquivar. Desde fuera pegan al instante, aunque apuntes al agua.
 - Los demás jugadores se ven nadando.
 
 ### Menú y salas

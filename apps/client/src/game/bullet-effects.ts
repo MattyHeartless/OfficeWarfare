@@ -29,7 +29,9 @@ const modelIds = Object.keys(projectileModelUrls) as ProjectileModelId[];
 type MarkKind = keyof typeof markPool;
 
 interface Flight { pivot: TransformNode; models: TransformNode[]; model: ProjectileModelId; slot: number; trail: Mesh | null; trailSlot: number; trailMax: number; spin: number; weapon: WeaponAssetId;
-  start: Vector3; end: Vector3; direction: Vector3; length: number; startedAt: number; duration: number; solid: boolean; hit: Vec3 | null; shot: Vec3 }
+  start: Vector3; end: Vector3; direction: Vector3; length: number; startedAt: number; duration: number; solid: boolean;
+  /** Bala que sale desde abajo del agua: el primer tramo va lento y, al salir, a su velocidad normal. */
+  wet?: { length: number; speed: number; dry: number } | undefined; hit: Vec3 | null; shot: Vec3 }
 interface Timed { mesh: Mesh; material: StandardMaterial; born: number }
 interface Spark { mesh: Mesh; velocity: Vector3; born: number }
 
@@ -182,7 +184,7 @@ export async function createBulletEffects(scene: Scene) {
 
   return {
     /** `hitPlayer` es true si el disparo pegó en un jugador; entonces no queda marca. */
-    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId, speed?: number) {
+    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId, wet?: { length: number; speed: number }) {
       const profile = weaponEffects[weapon].projectile, pool = pools[profile.model], slot = pool.free.pop();
       if (slot === undefined) return;
       const d = new Vector3(point.x - origin.x, point.y - origin.y, point.z - origin.z), total = d.length();
@@ -197,7 +199,7 @@ export async function createBulletEffects(scene: Scene) {
       const item = pool.items[slot]!, trailSlot = profile.trail ? freeTrails.pop() ?? -1 : -1;
       const trail = trailSlot >= 0 ? trails[trailSlot]! : null;
       const flight: Flight = { pivot: item.pivot, models: item.models, model: profile.model, slot, trail, trailSlot, trailMax: profile.trail?.maxLength ?? 0, spin: profile.spin, weapon,
-        start, end, direction: end.subtract(start).normalize(), length: travel, startedAt: now, duration: Math.max(0.03, travel / (speed ?? profile.speed)) * 1000, solid: !hitPlayer, hit: point, shot: { x: d.x, y: d.y, z: d.z } };
+        start, end, direction: end.subtract(start).normalize(), length: travel, startedAt: now, duration: Math.max(0.03, wet ? Math.min(wet.length, travel) / wet.speed + Math.max(0, travel - wet.length) / profile.speed : travel / profile.speed) * 1000, wet: wet && { ...wet, dry: profile.speed }, solid: !hitPlayer, hit: point, shot: { x: d.x, y: d.y, z: d.z } };
       flight.pivot.scaling.setAll(profile.scale); for (const model of item.models) model.rotation.z = Math.random() * Math.PI * 2;
       flight.pivot.position.copyFrom(start); flight.pivot.lookAt(end); flight.pivot.setEnabled(true);
       if (trail && profile.trail) {
@@ -208,7 +210,12 @@ export async function createBulletEffects(scene: Scene) {
     },
     update(now: number, solids: readonly BoxCollider[]) {
       for (let i = flights.length - 1; i >= 0; i--) {
-        const f = flights[i]!, u = Math.min(1, (now - f.startedAt) / f.duration), travelled = f.length * u;
+        const f = flights[i]!, u = Math.min(1, (now - f.startedAt) / f.duration);
+        let travelled = f.length * u;
+        if (f.wet && u < 1) {
+          const seconds = (now - f.startedAt) / 1000, submerged = f.wet.length / f.wet.speed;
+          travelled = Math.min(f.length, seconds < submerged ? seconds * f.wet.speed : f.wet.length + (seconds - submerged) * f.wet.dry);
+        }
         const position = f.start.add(f.direction.scale(travelled));
         f.pivot.position.copyFrom(position);
         if (f.spin) for (const model of f.models) model.rotation.z += f.spin * Math.PI * 2 * 0.016;
