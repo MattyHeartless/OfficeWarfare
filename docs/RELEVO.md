@@ -104,9 +104,52 @@ Las pruebas automáticas de reglas pasan (217), pero esto **no se ha jugado entr
 - **Fase 5:** subir el juego a un servidor con dirección fija, para que todos puedan entrar con su cuenta de Google. Antes: límites por IP (`docs/KNOWN_ISSUES.md`, NET-01) y respaldo de la base de datos.
 - Más armas cuerpo a cuerpo y elegir una de inicio.
 - Algo que recoger en el fondo de la alberca.
-- Salas separadas o privadas, si dos grupos quieren jugar a la vez.
+- Salas con código y contraseña, y lista de salas (plan en la sección 6).
 
-## 6. Dónde está cada cosa
+## 6. Salas: crear, buscar y unirse (pendiente, se hará poco a poco)
+
+Hoy hay **una sola sala abierta**: todos caen en ella y modo y mapa se cambian dentro. Se quiere pasar a varias salas.
+
+### Lo que se quiere
+
+**Crear sala**, eligiendo desde el principio:
+- Nombre de la sala.
+- Modo de juego y mapa.
+- Todos los ajustes del modo: duración y límite de eliminaciones, o tiempo de cacería, tiempo para esconderse y rondas.
+- Cuántos jugadores caben (hoy el máximo es 8, `networkConfig.maxPlayers`).
+- **Pública** (sale en la lista) o **privada** (no sale; solo se entra con el código).
+- **Con contraseña o sin contraseña.**
+
+**Unirse**, de dos formas:
+- Escribiendo el **código** de la sala.
+- Desde una **lista de salas creadas**, que muestre nombre, modo, mapa, jugadores (por ejemplo 3/8), si está jugando o esperando, y un candado si pide contraseña.
+
+### Pasos sugeridos
+
+- [ ] 1. Varias salas a la vez: "Crear sala" y "Unirse" en vez de caer todos en la misma.
+- [ ] 2. Código corto y fácil de dictar (por ejemplo 5 letras), visible en la sala con botón para copiar.
+- [ ] 3. Unirse con código, con avisos claros: no existe, está llena o ya empezó.
+- [ ] 4. Pantalla "Crear sala" con modo, mapa, ajustes y número de jugadores.
+- [ ] 5. Sala pública o privada.
+- [ ] 6. Contraseña opcional.
+- [ ] 7. Lista de salas públicas que se actualice sola.
+
+### Por decidir
+
+- ¿Una sala privada necesita además contraseña, o basta el código?
+- ¿Se puede entrar a una partida ya empezada?
+- Si quien creó la sala se sale, ¿pasa el mando a otro jugador o se cierra?
+- ¿Desde la lista se puede cambiar la contraseña o los ajustes ya creada la sala? (Hoy modo y mapa se cambian dentro.)
+- ¿"Solo" sigue igual? (Lo natural es que sí.)
+
+### Notas para programarlo
+
+- Por dónde empezar: `apps/game-server/src/server.ts` (cómo se agrupan las salas), `arena-room.ts` (quién puede entrar), `apps/client/src/network/network-manager.ts` (hoy usa `joinOrCreate`) y `Lobby.tsx`.
+- La contraseña la revisa **siempre el servidor**. No se manda nunca en la lista de salas ni se guarda en registros, y conviene limitar los intentos.
+- Subir `protocolVersion` al cambiar mensajes.
+- Para jugar desde casas distintas hace falta además el servidor fijo (fase 5).
+
+## 7. Dónde está cada cosa
 
 | Tema | Lugar |
 |---|---|
