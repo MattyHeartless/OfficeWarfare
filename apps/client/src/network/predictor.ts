@@ -13,7 +13,9 @@ export class MovementPredictor {
   /** Disfraz y fase actuales: cambian el tamaño y la velocidad igual que en el servidor. */
   rule: { player: Pick<ArenaPlayer, 'role' | 'disguise'>; phase: HuntState['phase'] | undefined } = { player: {}, phase: undefined };
   /** `ride` = altura de la cabina si va dentro de ella: se mueve dentro, sin chocar con el edificio. */
-  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight, this.water); }
+  private move(state: MovementState, input: PlayerInput, solids: readonly BoxCollider[], ride?: number) { return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight, this.water, this.tiring); }
+  /** Stamina (solo «Corre por tu nómina»): igual que en el servidor. */
+  tiring = false;
   /** Albercas del mapa actual. */
   water: readonly WaterVolume[] = [];
   constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }

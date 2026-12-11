@@ -1,6 +1,7 @@
 import type { Vec3 } from '@office/shared';
 import { fpsConfig, movementConfig as config, waterConfig as wet } from '@office/game-config';
 import type { WaterVolume } from '@office/game-config/maps';
+import { staminaConfig } from '@office/game-config/payroll';
 import { waterSurface } from './water';
 import type { BoxCollider } from '@office/game-config';
 import { canOccupy, sweepAxis } from './collision';
@@ -9,14 +10,20 @@ export interface MovementInput { readonly moveX: number; readonly moveZ: number;
 export interface MovementState {
   readonly position: Vec3; readonly velocity: Vec3; readonly grounded: boolean;
   readonly crouched: boolean; readonly jumpHeld: boolean;
+  /** Solo «Corre por tu nómina»: 1 = llena. */
+  readonly stamina?: number | undefined; readonly tired?: boolean | undefined;
 }
 export function createMovementState(position: Vec3): MovementState {
   return { position: { ...position }, velocity: { x: 0, y: 0, z: 0 }, grounded: false, crouched: false, jumpHeld: false };
 }
 /** Paso puro. El tiempo siempre lo determina el loop, nunca un mensaje de cliente. */
 export interface MovementBody { readonly radius: Half; readonly height: number; readonly speed: number }
-export function stepMovement(state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight = 0, body?: MovementBody, water: readonly WaterVolume[] = []): MovementState {
+export function stepMovement(state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight = 0, body?: MovementBody, water: readonly WaterVolume[] = [], tiring = false): MovementState {
   const dt = fpsConfig.stepSeconds;
+  // Stamina (solo con `tiring`): agotado no se corre y se camina más lento hasta recuperar un poco.
+  let stamina = state.stamina ?? 1, tired = state.tired ?? false;
+  if (tiring && tired && stamina >= staminaConfig.recoverAt) tired = false;
+  const exhausted = tiring && tired;
   // Un disfraz usa su propio tamaño y no se agacha ni corre.
   const surface = water.length ? waterSurface(state.position, water) : null;
   const depth = surface === null ? 0 : surface - state.position.y;
@@ -30,7 +37,7 @@ export function stepMovement(state: MovementState, input: MovementInput, solids:
   const x = input.moveX / length, z = input.moveZ / length;
   const wade = 1 - wet.wadeSlow * Math.min(1, depth / wet.wadeDepth);
   const speed = swimming ? (input.sprint ? wet.swimSprintSpeed : wet.swimSpeed)
-    : wade * (body ? body.speed : (crouched ? config.crouchSpeed : input.sprint && !input.aim ? config.sprintSpeed : config.walkSpeed) * (input.aim ? fpsConfig.aimSpeedMultiplier : 1));
+    : wade * (body ? body.speed : (crouched ? config.crouchSpeed : input.sprint && !input.aim && !exhausted ? config.sprintSpeed : config.walkSpeed) * (input.aim ? fpsConfig.aimSpeedMultiplier : 1) * (exhausted ? staminaConfig.tiredSpeed : 1));
   const targetX = (x * Math.cos(input.yaw) + z * Math.sin(input.yaw)) * speed;
   const targetZ = (z * Math.cos(input.yaw) - x * Math.sin(input.yaw)) * speed;
   const dx = targetX - state.velocity.x, dz = targetZ - state.velocity.z;
@@ -74,5 +81,10 @@ export function stepMovement(state: MovementState, input: MovementInput, solids:
   const horizontalZ = horizontal(position, 'z', vz * dt);
   position = horizontalZ.position;
   if (horizontalZ.hit) vz = 0;
-  return { position, velocity: { x: vx, y: vy, z: vz }, grounded, crouched, jumpHeld: input.jump };
+  if (tiring) {
+    const moving = !!(input.moveX || input.moveZ), spending = input.sprint && !input.aim && !exhausted && moving && !crouched && !swimming;
+    stamina = spending ? Math.max(0, stamina - dt / staminaConfig.sprintSeconds) : Math.min(1, stamina + dt / (moving ? staminaConfig.walkRegenSeconds : staminaConfig.stillRegenSeconds));
+    if (stamina <= 0) tired = true;
+  }
+  return { position, velocity: { x: vx, y: vy, z: vz }, grounded, crouched, jumpHeld: input.jump, ...(tiring ? { stamina, tired } : {}) };
 }

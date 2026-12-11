@@ -4,7 +4,7 @@ import type { RoomInfo } from '@office/protocol';
 import { roomConfig } from '@office/game-config';
 
 /** Lo que cada sala publica de sí misma para la lista (lo escribe `ArenaRoom`). */
-export interface RoomListing { name: string; host: string; mode: 'ffa' | 'prop-hunt'; mapId: string; phase: string }
+export interface RoomListing { name: string; host: string; mode: 'ffa' | 'prop-hunt' | 'payroll'; mapId: string; phase: string }
 
 interface Cached { roomId: string; clients: number; maxClients: number; locked?: boolean; private?: boolean; metadata?: unknown }
 

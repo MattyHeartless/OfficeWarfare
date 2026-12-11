@@ -7,7 +7,7 @@ import type { ArenaSnapshot, ChatEntry, LobbyMessage, PlayerInput, RoomInfo } fr
 import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { chatConfig, networkConfig, roomConfig } from '@office/game-config';
-import { maps, isHuntMap } from '@office/game-config/maps';
+import { maps, isHuntMap, isPayroll } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MovementPredictor } from './predictor';
 import { SnapshotBuffer } from './snapshot-buffer';
@@ -15,7 +15,7 @@ import { connectionQuality } from './connection-quality';
 import type { ConnectionPhase, NetworkStatus } from './network-status';
 const storageKey = 'office-warfare.reconnection';
 /** A qué sala entrar: una de la lista, una nueva (con nombre opcional) o, sin indicar, la primera con lugar. */
-export type JoinTarget = { roomId: string } | { create: string | undefined };
+export type JoinTarget = { roomId: string } | { create: string | undefined; solo?: boolean };
 export class NetworkManager {
   /** Clips que el servidor acaba de pagar al terminar una partida. */
   onReward?: (reward: { total: number; balance: number; lines: { label: string; coins: number }[] }) => void;
@@ -71,7 +71,7 @@ export class NetworkManager {
   }
   async join(name: string, target?: JoinTarget) {
     const roomName = target && 'create' in target ? target.create : undefined;
-    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: isHuntMap(this.mapId) ? 'prop-hunt' : 'ffa', ...(roomName ? { roomName } : {}) });
+    const parsed = guestSchema.safeParse({ version: networkConfig.protocolVersion, name, appearance: readCharacterLook(), mapId: this.mapId, mode: isHuntMap(this.mapId) ? 'prop-hunt' : 'ffa', ...(roomName ? { roomName } : {}), ...(target && 'create' in target && target.solo ? { solo: true } : {}) });
     if (!parsed.success) throw new Error(roomName ? 'El nombre de la sala admite 1 a 24 letras, números, espacios o guiones.' : 'Escribe un nombre de 1 a 20 letras, números, espacios o guiones.');
     const client = new Client(this.endpoint);
     try {
@@ -116,7 +116,7 @@ export class NetworkManager {
           const mapChanged = data.mapId !== this.mapId;
           if (mapChanged) { this.mapId = data.mapId; this.buffer.clear(); }
           // Siempre: en solo se puede cambiar de mapa antes de conectarse.
-          this.predictor.stepHeight = maps[data.mapId].stepHeight; this.predictor.water = maps[data.mapId].water ?? [];
+          this.predictor.tiring = isPayroll(data.mapId); this.predictor.stepHeight = maps[data.mapId].stepHeight; this.predictor.water = maps[data.mapId].water ?? [];
           const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
@@ -129,7 +129,7 @@ export class NetworkManager {
             this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
           } else if (!own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids, data.mapState.lift.riders.includes(own.id) ? data.mapState.lift.y : undefined);
           this.previousAlive = own.combat.alive;
-          const roster = JSON.stringify([data.mapId, data.players.map((player) => [player.id, player.name, player.connected, player.combat.eliminations, player.combat.deaths]), data.lobby]);
+          const roster = JSON.stringify([data.mapId, data.players.map((player) => [player.id, player.name, player.connected, player.combat.eliminations, player.combat.deaths, player.combat.alive]), data.lobby, data.payroll?.phase, data.payroll?.cycle, data.payroll?.crossed.length]);
           if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
           clearTimeout(snapshotTimeout); resolve();
         });
@@ -190,6 +190,10 @@ export class NetworkManager {
   get players() { return this.snapshot?.players ?? []; }
   get localPlayer() { return this.snapshot?.players.find((player) => player.id === this.room?.sessionId); }
   get hunt() { return this.snapshot?.hunt; }
+  get payroll() { return this.snapshot?.payroll; }
+  /** Dónde está una persona según el último dato del servidor (para apuntarle desde los cañones). */
+  positionOf(id: string) { return this.snapshot?.players.find(p => p.id === id)?.state.position; }
+  get serverTick() { return this.snapshot?.tick ?? 0; }
   get grenades() { return this.snapshot?.grenades ?? []; }
   get vests() { return this.snapshot?.vests ?? []; }
   get mugs() { return this.snapshot?.mugs ?? []; }
@@ -230,7 +234,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, alive: combat.alive, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, payroll: this.snapshot?.payroll, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
       latencyMs: this.latencyMs, connection: this.connected ? connectionQuality(this.recentPings, this.buffer.delayMs, performance.now() - this.lastReceived) : null, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

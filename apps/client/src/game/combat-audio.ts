@@ -3,9 +3,10 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls, sniperSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
+  francotirador: { base: 1, reference: 30, maximum: 300 },
   throw: { base: 0.7, reference: 3, maximum: 40 }, bounce: { base: 0.7, reference: 3, maximum: 35 }, explode: { base: 0.9, reference: 4, maximum: 60 },
   casing_pistol: { base: 0.35, reference: 1.5, maximum: 14 }, casing_rifle: { base: 0.35, reference: 1.5, maximum: 14 }, casing_staple: { base: 0.3, reference: 1.5, maximum: 12 },
   ink_1: { base: 0.5, reference: 2, maximum: 20 }, ink_2: { base: 0.5, reference: 2, maximum: 20 }, ray_sparks: { base: 0.45, reference: 2, maximum: 22 },
@@ -160,7 +161,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls,...sniperSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {

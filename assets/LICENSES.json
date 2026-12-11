@@ -243,6 +243,51 @@
           "sha256": "2fc0fb85ef481ac3faa4fa8e134d5ce2d5d5c658f86e0e503e0d14a4df4fafc7"
         }
       ]
+    },
+    {
+      "id": "nomina-mino",
+      "type": "model",
+      "providedBy": "Creado en este proyecto",
+      "provenance": "Modelado en Blender con art/scripts/mino_build.py y exportado con art/scripts/mino_export.py (mantis religiosa con camisa y corbata, hecha desde cero, sin recursos de terceros).",
+      "projectPermission": "Obra propia del proyecto.",
+      "licenseDocument": null,
+      "redistributionTerms": "Sin restricciones externas.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/nomina/mino.glb",
+          "sha256": "c0e5b7e5cefaef24e998bfc2e1ee22e92ebce25ecc62b6a552ef7e0d6ad6d016"
+        }
+      ]
+    },
+    {
+      "id": "francotirador-disparo",
+      "type": "audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Archivo snipershot.wav entregado el 11 de diciembre de 2026; convertido a mono, 48 kHz, volumen igualado y fundido final. No se indicó con qué herramienta o fuente se obtuvo.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/effects/francotirador/francotirador.wav",
+          "sha256": "d16ebc1956ecc9e448f5bf665af3bb6da8b5ac5a8e7e2a9dd1de280233fdb14b"
+        }
+      ]
+    },
+    {
+      "id": "nomina-cancion",
+      "type": "audio",
+      "providedBy": "Persona usuaria del proyecto y su amigo",
+      "provenance": "Grabación propia «correportunomina.m4a» entregada el 11 de diciembre de 2026 (voz de las personas que hacen el juego). Se recortó, se le subió el tono y se le agregó zumbido de alas con un script del proyecto, sin recursos de terceros.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "Obra propia del proyecto.",
+      "files": [
+        {
+          "path": "assets/optimized/effects/nomina/cancion.wav",
+          "sha256": "7da8e0608ff243b4e38b17444ac47189cca7ea601be1e6e90c8135790cd3639d"
+        }
+      ]
     }
   ]
 }

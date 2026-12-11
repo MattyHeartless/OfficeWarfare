@@ -47,6 +47,7 @@ export class ArenaRoom extends Room {
     this.listingName = creator.roomName ?? `Sala de ${creator.name}`;
     this.metadata = this.listing();
     this.maxClients = this.simulation.lobby?.maxPlayers ?? networkConfig.defaultPlayers;
+    if (creator.solo && this.useLobby) { this.simulation.setSolo(); this.maxClients = 1; void this.setPrivate(true); }
     this.maxMessagesPerSecond = networkConfig.maxMessagesPerSecond;
     this.onMessage('input', (client, payload: unknown) => {
       const gate = this.gates.get(client.sessionId);
@@ -67,6 +68,7 @@ export class ArenaRoom extends Room {
       else if (message.type === 'hunt-map') this.simulation.setHuntMap(client.sessionId, message.mapId);
       else if (message.type === 'loadout') this.simulation.setLoadout(client.sessionId, message.weapons);
       else if (message.type === 'again') this.simulation.again(client.sessionId);
+      else if (message.type === 'stop') this.simulation.stop(client.sessionId);
       else if (message.type === 'max-players') { this.simulation.setMaxPlayers(client.sessionId, message.maxPlayers); this.maxClients = this.simulation.lobby?.maxPlayers ?? this.maxClients; }
       else this.simulation.start(client.sessionId);
     });
@@ -172,7 +174,7 @@ export class ArenaRoom extends Room {
   /** Lo que la lista de salas muestra de esta sala. */
   private listing(): RoomListing {
     const lobby = this.simulation.lobby;
-    return { name: this.listingName, host: lobby ? this.simulation.players.get(lobby.host)?.name ?? '' : '', mode: this.simulation.hunt ? 'prop-hunt' : 'ffa', mapId: this.simulation.map.id, phase: lobby?.phase ?? 'lobby' };
+    return { name: this.listingName, host: lobby ? this.simulation.players.get(lobby.host)?.name ?? '' : '', mode: this.simulation.hunt ? 'prop-hunt' : this.simulation.payroll ? 'payroll' : 'ffa', mapId: this.simulation.map.id, phase: lobby?.phase ?? 'lobby' };
   }
   private publishListing() {
     const next = this.listing(), text = JSON.stringify(next);
@@ -232,7 +234,7 @@ export class ArenaRoom extends Room {
   onLeave(client: Client) { this.simulation.removePlayer(client.sessionId); this.gates.delete(client.sessionId); this.signedIn.delete(client.sessionId); this.chatLimits.delete(client.sessionId); if (this.kick.poll) this.checkKick(); }
   onDispose() { this.gates.clear(); this.simulation.players.clear(); }
   snapshot(): ArenaSnapshot {
-    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), grenades: structuredClone(this.simulation.grenades.list), vests: this.simulation.vests.list(), mugs: this.simulation.mugs.list(), medkits: this.simulation.medkits.list(), jugs: this.simulation.jugs.list(), ...(this.simulation.hunt ? { hunt: { ...this.simulation.hunt.state } } : {}), ...(this.simulation.lobby ? { lobby: structuredClone(this.simulation.lobby) } : {}), players: this.simulation.snapshot(),
+    return { version: networkConfig.protocolVersion, tick: this.simulation.tick, mapId: this.simulation.map.id, mapState: structuredClone(this.simulation.environment.state), grenades: structuredClone(this.simulation.grenades.list), vests: this.simulation.vests.list(), mugs: this.simulation.mugs.list(), medkits: this.simulation.medkits.list(), jugs: this.simulation.jugs.list(), ...(this.simulation.hunt ? { hunt: { ...this.simulation.hunt.state } } : {}), ...(this.simulation.payroll ? { payroll: structuredClone(this.simulation.payroll.state) } : {}), ...(this.simulation.lobby ? { lobby: structuredClone(this.simulation.lobby) } : {}), players: this.simulation.snapshot(),
       metrics: { simulationMs: this.simulationMs, tickRate: this.tickRate, rejectedInputs: [...this.gates.values()].reduce((sum, gate) => sum + gate.rejected, 0) } };
   }
 }

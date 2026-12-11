@@ -14,7 +14,9 @@
     "./door-swing": "./src/door-swing.ts",
     "./ffa": "./src/ffa.ts",
     "./shop": "./src/shop.ts",
-    "./balneario-data": "./src/balneario-data.ts"
+    "./balneario-data": "./src/balneario-data.ts",
+    "./payroll": "./src/payroll.ts",
+    "./nomina-data": "./src/nomina-data.ts"
   },
   "dependencies": {
     "@office/shared": "workspace:*"

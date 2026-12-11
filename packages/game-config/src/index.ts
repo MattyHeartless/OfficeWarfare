@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 29, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 32, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 /** Medidor de conexión: desde cuándo se pone amarillo o rojo (ida y vuelta, colchón del suavizado y silencio del servidor). */
 export const connectionConfig = Object.freeze({ fairPingMs: 100, badPingMs: 180, fairCushionMs: 135, badCushionMs: 180, silenceMs: 600 });
 /** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
@@ -158,7 +158,7 @@ export const combatConfig = Object.freeze({ maxHealth: 100, maxArmor: vestConfig
 export const rewardConfig = Object.freeze({ elimination: 10, finish: 20, win: 50, find: 15, survive: 40 });
 /** Lo que hizo cada jugador en una partida. `completed` = llegó al final (no se canceló por falta de jugadores). */
 export interface MatchPlayer { readonly id: string; readonly eliminations: number; readonly finds: number; readonly survived: number; readonly winner: boolean }
-export interface MatchSummary { readonly mode: 'ffa' | 'prop-hunt'; readonly completed: boolean; readonly players: readonly MatchPlayer[] }
+export interface MatchSummary { readonly mode: 'ffa' | 'prop-hunt' | 'payroll'; readonly completed: boolean; readonly players: readonly MatchPlayer[] }
 export interface RewardLine { readonly label: string; readonly coins: number }
 export function rewardFor(player: MatchPlayer, completed: boolean): { total: number; lines: RewardLine[] } {
   const lines: RewardLine[] = [

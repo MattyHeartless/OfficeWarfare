@@ -73,3 +73,6 @@ export const mugSoundUrls = { throw: mugThrowUrl, bounce: mugBounceUrl, explode:
 const teSientasSounds = import.meta.glob<string>('../../../../assets/optimized/weapons/ow-te-sientas/golpe_*.wav', { eager: true, query: '?url', import: 'default' });
 /** Golpes de Te Sientas al pegar: golpe_1 y golpe_2. */
 export const teSientasSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(teSientasSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
+const sniperSounds = import.meta.glob<string>('../../../../assets/optimized/effects/francotirador/*.wav', { eager: true, query: '?url', import: 'default' });
+/** Disparo de los francotiradores de «Corre por tu nómina»: francotirador. */
+export const sniperSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(sniperSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));

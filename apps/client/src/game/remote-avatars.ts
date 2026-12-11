@@ -262,6 +262,8 @@ export class RemoteAvatars {
       vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
 
+  /** Sin armas (Corre por tu nómina): los demás se ven con las manos vacías. */
+  unarmed = false;
   update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number, water?: readonly WaterVolume[]) {
     for (const [id, item] of this.heldItems) {
       const owner = players.find((p) => p.id === id);
@@ -290,7 +292,7 @@ export class RemoteAvatars {
         Object.assign(avatar, this.buildWeapon(weaponCategory(player.combat.weapon) === 'melee' ? avatar.grips.keyboard : avatar.grips.gun, player.combat.weapon)); avatar.weaponClip = null; avatar.swingUntil = 0;
       }
       const holding = hiding ? null : player.combat.held;
-      for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding && !holding);
+      for (const node of avatar.weapon.rootNodes) node.setEnabled(!hiding && !holding && !this.unarmed);
       this.showHeld(avatar.grips.gun, player.id, holding, player.yaw);
       const p = player.state.position;
       const speed = Math.hypot(player.state.velocity.x, player.state.velocity.z);

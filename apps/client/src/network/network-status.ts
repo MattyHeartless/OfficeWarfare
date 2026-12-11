@@ -1,6 +1,6 @@
 import type { Connection } from './connection-quality';
 import type { CharacterLook } from '@office/game-config/characters';
-import type { ChatEntry, KickPoll, LobbyState } from '@office/protocol';
+import type { ChatEntry, KickPoll, LobbyState, PayrollState } from '@office/protocol';
 import type { WeaponId } from '@office/game-config';
 import type { MapId } from '@office/game-config/maps';
 export type ConnectionPhase = 'local' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -8,8 +8,8 @@ export interface NetworkStatus {
   /** Color y ping del medidor; `null` fuera de una sala o antes del primer ping. */
   connection: Connection | null;
   phase: ConnectionPhase; roomId: string; sessionId: string; mapId?: MapId;
-  players: { id: string; name: string; connected: boolean; appearance?: CharacterLook | undefined; points?: number | undefined; eliminations?: number; deaths?: number; owned?: WeaponId[] | undefined; loadout?: WeaponId[] | undefined }[];
-  lobby?: LobbyState | undefined; chat: ChatEntry[];
+  players: { id: string; name: string; connected: boolean; appearance?: CharacterLook | undefined; points?: number | undefined; alive?: boolean; eliminations?: number; deaths?: number; owned?: WeaponId[] | undefined; loadout?: WeaponId[] | undefined }[];
+  lobby?: LobbyState | undefined; payroll?: PayrollState | undefined; chat: ChatEntry[];
   /** Votación para expulsar en curso, el último aviso de cómo terminó una y si a ti te expulsaron. */
   kickPoll: KickPoll | null; kickNote: { text: string; at: number } | null; kickedOut: boolean; latencyMs: number | null;
   receivedBytesPerSecond: number; sentBytesPerSecond: number; corrections: number;

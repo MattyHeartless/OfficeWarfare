@@ -1,7 +1,8 @@
 import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
-import { ffaMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
+import { lobbyMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
+import { payrollChoices } from '@office/game-config/payroll';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { chatConfig, kickConfig, networkConfig, roomSizeChoices, weaponSlots } from '@office/game-config';
@@ -25,19 +26,21 @@ export const characterLookSchema = z.unknown().transform((value, ctx): Character
   return z.NEVER;
 });
 export const guestSchema = z.strictObject({
-  mode: z.enum(['ffa', 'prop-hunt']).optional(),
+  mode: z.enum(['ffa', 'prop-hunt', 'payroll']).optional(),
   version: z.literal(networkConfig.protocolVersion),
   appearance: characterLookSchema.default(() => structuredClone(defaultCharacterLook)),
   mapId: z.enum(mapIds).default('corporate-floor-practice'),
   name: z.string().trim().min(1).max(20).regex(/^[\p{L}\p{N} _-]+$/u),
   /** Nombre de la sala, solo al crearla. Si no viene, la sala se llama "Sala de <quien la creó>". */
-  roomName: z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} _-]+$/u).optional()
+  roomName: z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} _-]+$/u).optional(),
+  /** Sala de «Solo»: una sola persona, no sale en la lista y se puede iniciar sin más gente. Solo se pide al crearla. */
+  solo: z.boolean().optional()
 });
 export type Guest = z.infer<typeof guestSchema>;
 /** Una sala de la lista para unirse. Lo arma el servidor; "joinable" ya resume si hay lugar y si se puede entrar. */
 export const roomInfoSchema = z.strictObject({
   id: z.string().min(1).max(64), name: z.string().min(1).max(40), host: z.string().max(20),
-  mode: z.enum(['ffa', 'prop-hunt']), mapId: z.enum(mapIds),
+  mode: z.enum(['ffa', 'prop-hunt', 'payroll']), mapId: z.enum(mapIds),
   phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']),
   players: z.number().int().nonnegative().max(networkConfig.maxPlayers), max: z.number().int().positive().max(networkConfig.maxPlayers),
   joinable: z.boolean()
@@ -47,7 +50,7 @@ export const roomListSchema = z.array(roomInfoSchema).max(50);
 /** Avisos enviados por la frontera de validación. */
 export interface ServerNotice { readonly type: 'notice'; readonly code: 'version-mismatch' | 'invalid-input' | 'rate-limited' | 'room-full' }
 const vectorSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
-export const movementStateSchema = z.strictObject({ position: vectorSchema, velocity: vectorSchema, grounded: z.boolean(), crouched: z.boolean(), jumpHeld: z.boolean() });
+export const movementStateSchema = z.strictObject({ position: vectorSchema, velocity: vectorSchema, grounded: z.boolean(), crouched: z.boolean(), jumpHeld: z.boolean(), stamina: z.number().min(0).max(1).optional(), tired: z.boolean().optional() });
 const ammoSchema = z.strictObject({ ammo: z.number().int().nonnegative(), reserve: z.number().int().nonnegative() });
 export const combatStateSchema = z.strictObject({
   health: z.number().int().min(0).max(160), alive: z.boolean(),
@@ -78,7 +81,7 @@ export const combatStateSchema = z.strictObject({
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
   lastDamage: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, amount: z.number().positive().max(160) }).nullable(),
   lastElimination: z.strictObject({ tick: z.number().int().nonnegative(), byId: z.string().min(1).max(64), byName: guestSchema.shape.name,
-    cause: z.enum(['shot', 'grenade', 'drown']), weapon: z.enum(weaponSlots).optional() }).nullable(),
+    cause: z.enum(['shot', 'grenade', 'drown', 'payroll']), weapon: z.enum(weaponSlots).optional() }).nullable(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
     targetId: z.string().nullable(), damage: z.number().nonnegative(), wet: z.boolean().optional() }).nullable()
 });
@@ -100,14 +103,16 @@ export const huntSettingsSchema = z.strictObject({
   rounds: z.number().int().min(limits.rounds[0]).max(limits.rounds[1])
 });
 export const ffaSettingsSchema = z.strictObject({
-  mapId: z.enum(ffaMaps),
-  durationSeconds: z.number().int().refine(v => (ffaChoices.durationSeconds as readonly number[]).includes(v)),
+  mapId: z.enum(lobbyMaps),
+  durationSeconds: z.number().int().refine(v => (ffaChoices.durationSeconds as readonly number[]).includes(v) || payrollChoices.timeSeconds.includes(v)),
   eliminationLimit: z.number().int().refine(v => (ffaChoices.eliminationLimit as readonly number[]).includes(v)),
   meleeOnly: z.boolean()
 });
 export const lobbySchema = z.strictObject({
   phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
   round: z.number().int().nonnegative(), settings: huntSettingsSchema,
+  /** Sala de «Solo»: se inicia con una sola persona. */
+  solo: z.boolean().optional(),
   /** Cuántas personas caben en la sala; lo elige quien la creó. */
   maxPlayers: z.number().int().min(2).max(networkConfig.maxPlayers),
   ffa: z.strictObject({
@@ -115,19 +120,22 @@ export const lobbySchema = z.strictObject({
     revision: z.number().int().nonnegative(), loaded: z.array(z.string()).max(networkConfig.maxPlayers),
     deadlineTick: z.number().int().nonnegative(), endsTick: z.number().int().nonnegative(),
     result: z.strictObject({ reason: z.enum(['limit', 'time', 'players', 'loading']), winners: z.array(z.string()).max(networkConfig.maxPlayers),
-      ranking: z.array(z.strictObject({ id: z.string(), name: z.string(), eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative() })).max(128) }).nullable()
+      ranking: z.array(z.strictObject({ id: z.string(), name: z.string(), eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
+        /** Solo «Corre por tu nómina»: si ganó, su lugar y la ronda en la que cayó. */ crossed: z.boolean().optional(), order: z.number().int().nonnegative().optional(), round: z.number().int().positive().optional() })).max(128) }).nullable()
   }).optional()
 });
 export type LobbyState = z.infer<typeof lobbySchema>;
 export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('ffa-settings'), settings: ffaSettingsSchema.partial().refine(s => Object.keys(s).length > 0) }),
-  z.strictObject({ type: z.literal('loaded'), mapId: z.enum(ffaMaps), revision: z.number().int().nonnegative() }),
+  z.strictObject({ type: z.literal('loaded'), mapId: z.enum(lobbyMaps), revision: z.number().int().nonnegative() }),
   z.strictObject({ type: z.literal('ready'), ready: z.boolean() }),
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),
   z.strictObject({ type: z.literal('again') }),
+  /** Quien creó la sala termina la partida y todos vuelven a la sala de espera. */
+  z.strictObject({ type: z.literal('stop') }),
   z.strictObject({ type: z.literal('max-players'), maxPlayers: z.number().int().refine(v => (roomSizeChoices as readonly number[]).includes(v)) }),
-  z.strictObject({ type: z.literal('mode'), mode: z.enum(['ffa', 'prop-hunt']) }),
+  z.strictObject({ type: z.literal('mode'), mode: z.enum(['ffa', 'prop-hunt', 'payroll']) }),
   z.strictObject({ type: z.literal('hunt-map'), mapId: z.enum(huntMaps) }),
   z.strictObject({ type: z.literal('loadout'), weapons: z.array(z.enum(weaponSlots)).max(weaponSlots.length) })
 ]);
@@ -183,9 +191,24 @@ export const grenadeSchema = z.strictObject({
   exploded: z.boolean(), kind: z.enum(['mug', 'jug']).default('mug')
 });
 export type GrenadeState = z.infer<typeof grenadeSchema>;
+/** Estado de «Corre por tu nómina»: en qué parte de la canción va Omino-Pal y quién ya cruzó. */
+export const payrollStateSchema = z.strictObject({
+  /** singing = canta de espaldas (se puede correr); watching = voltea y mira; returning = vuelve a darles la espalda. */
+  phase: z.enum(['singing', 'watching', 'returning', 'intermission']),
+  /** Ronda en curso (empieza en 1) y cuántas personas corren en ella. Las que cayeron antes miran con cámara libre. */
+  round: z.number().int().positive(), alive: z.number().int().nonnegative().max(networkConfig.maxPlayers),
+  phaseTick: z.number().int().nonnegative(), phaseEndsTick: z.number().int().nonnegative(),
+  cycle: z.number().int().nonnegative(), songTicks: z.number().int().nonnegative(),
+  /** El tiempo se acabó y Omino-Pal dispara a quien falta. */ closing: z.boolean(),
+  crossed: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
+  /** Disparos recientes de los francotiradores (qué cañón y a quién), para dibujarlos. */
+  shots: z.array(z.strictObject({ id: z.string().max(64), tick: z.number().int().nonnegative(), cannon: z.number().int().nonnegative().max(63) })).max(64)
+});
+export type PayrollState = z.infer<typeof payrollStateSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
+  payroll: payrollStateSchema.optional(),
   mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(128).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });

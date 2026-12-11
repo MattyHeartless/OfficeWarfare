@@ -7,8 +7,8 @@ const speed = 4.5, fastSpeed = 9;
 /** Hasta dónde puede alejarse del objeto: cubre cualquier mapa sin perderse en el vacío. */
 const reach = 80;
 
-export function flyCamera(camera: PropView, move: Pick<MovementInput, 'moveX' | 'moveZ' | 'jump' | 'crouch' | 'sprint'>, yaw: number, pitch: number, body: PropView['position'], dt: number) {
-  const step = (move.sprint ? fastSpeed : speed) * dt, flat = Math.cos(pitch), p = camera.position;
+export function flyCamera(camera: PropView, move: Pick<MovementInput, 'moveX' | 'moveZ' | 'jump' | 'crouch' | 'sprint'>, yaw: number, pitch: number, body: PropView['position'], dt: number, scale = 1) {
+  const step = (move.sprint ? fastSpeed : speed) * dt * scale, flat = Math.cos(pitch), p = camera.position;
   // Se avanza hacia donde se mira; Espacio sube y C baja.
   p.x += (Math.sin(yaw) * flat * move.moveZ + Math.cos(yaw) * move.moveX) * step;
   p.z += (Math.cos(yaw) * flat * move.moveZ - Math.sin(yaw) * move.moveX) * step;

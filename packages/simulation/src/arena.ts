@@ -10,7 +10,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
-import { maps, isArena, isHuntMap, isBalneario } from '@office/game-config/maps';
+import { maps, isArena, isHuntMap, isBalneario, isPayroll } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
@@ -20,12 +20,14 @@ import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { createMovementState } from './movement';
 import { bodyHeight, movePlayer } from './hunt-rules';
 import { PropHunt } from './prop-hunt';
+import { PayrollRun } from './payroll';
+import { payrollConfig, payrollChoices, roundSecondsFor } from '@office/game-config/payroll';
 import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat, regenerate } from './combat';
 import { GrenadeSystem } from './grenade';
 import { PickupSystem, pickupSpots } from './pickups';
-import { defaultFfaSettings, ffaConfig, ffaMaps, huntMaps } from '@office/game-config/ffa';
+import { defaultFfaSettings, ffaChoices, ffaConfig, ffaMaps, huntMaps } from '@office/game-config/ffa';
 import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
 import type { Vec3 } from '@office/shared';
 import { SpawnSelector } from './spawn-selector';
@@ -43,10 +45,16 @@ export class ArenaSimulation {
   matchSummary: MatchSummary | null = null;
   private departed: NonNullable<NonNullable<LobbyState['ffa']>['result']>['ranking'] = [];
   hunt: PropHunt | undefined;
+  /** Sala de «Solo»: la crea una persona sola y se inicia sin esperar a nadie. */
+  setSolo() { if (this.lobby) this.lobby.solo = true; }
+  private get minimum() { return this.lobby?.solo ? 1 : this.hunt ? huntConfig.minPlayers : this.payroll ? payrollConfig.minPlayers : ffaConfig.minPlayers; }
+  /** «Corre por tu nómina», cuando la sala juega ese modo. */
+  payroll: PayrollRun | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
   private waterBullets: WaterBullet[] = [];
   readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem; readonly jugs: PickupSystem;
+  private readonly respawnForever = 30 * 3600 * 30;
   private readonly spawnSelector: SpawnSelector;
   private readonly lastSpawns = new Map<string, Vec3>();
   private readonly seed: number;
@@ -62,11 +70,15 @@ export class ArenaSimulation {
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings }, maxPlayers: networkConfig.defaultPlayers };
     this.seed = seed; this.withLobby = withLobby;
     if (isHuntMap(id)) { this.hunt = this.newHunt(id); this.environment.seed = this.hunt.state.seed; }
-    if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: ffaMaps.find(m => m === id) ?? 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
+    if (isPayroll(id)) this.payroll = new PayrollRun(seed);
+    if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: ffaMaps.find(m => m === id) ?? (isPayroll(id) ? 'nomina' : 'office-tower'), ...(isPayroll(id) ? { durationSeconds: payrollConfig.defaultSeconds } : {}) }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
   }
   setFfaSettings(id: string, settings: FfaSettingsChange) {
     if (!this.lobby?.ffa || this.lobby.phase !== 'lobby' || this.lobby.host !== id) return;
-    const current = this.lobby.ffa.settings;
+    const current = this.lobby.ffa.settings, payroll = !!this.payroll;
+    // Cada modo acepta solo sus mapas y sus tiempos.
+    if (settings.mapId && isPayroll(settings.mapId) !== payroll) return;
+    if (settings.durationSeconds !== undefined && !(payroll ? payrollChoices.timeSeconds : ffaChoices.durationSeconds as readonly number[]).includes(settings.durationSeconds)) return;
     this.lobby.ffa.settings = { mapId: settings.mapId ?? current.mapId, durationSeconds: settings.durationSeconds ?? current.durationSeconds, eliminationLimit: settings.eliminationLimit ?? current.eliminationLimit, meleeOnly: settings.meleeOnly ?? current.meleeOnly }; this.lobby.ready = [];
     for (const player of this.players.values()) this.lockLoadout(player);
   }
@@ -88,15 +100,19 @@ export class ArenaSimulation {
     this.resetPlayers(); this.environment.seed = this.hunt.state.seed;
   }
   /** Quien creó la sala cambia entre Todos contra todos y Prop Hunt, conservando el lugar (edificio o balneario). */
-  setMode(id: string, mode: 'ffa' | 'prop-hunt') {
-    const lobby = this.lobby;
-    if (!lobby || lobby.phase !== 'lobby' || lobby.host !== id || (mode === 'prop-hunt') === !!this.hunt) return;
+  setMode(id: string, mode: 'ffa' | 'prop-hunt' | 'payroll') {
+    const lobby = this.lobby, current = this.hunt ? 'prop-hunt' : this.payroll ? 'payroll' : 'ffa';
+    if (!lobby || lobby.phase !== 'lobby' || lobby.host !== id || mode === current) return;
     const balneario = isBalneario(this.hunt ? this.map.id : lobby.ffa?.settings.mapId ?? this.map.id);
     lobby.ready = [];
     for (const player of this.players.values()) { delete player.role; delete player.disguise; delete player.changes; delete player.noiseTick; delete player.found; }
+    this.payroll = undefined;
     if (mode === 'prop-hunt') {
       this.map = maps[balneario ? 'balneario-props' : 'office-tower-props'];
       delete lobby.ffa; this.hunt = this.newHunt(this.map.id);
+    } else if (mode === 'payroll') {
+      this.map = maps.nomina; this.hunt = undefined; this.payroll = new PayrollRun(this.seed);
+      lobby.ffa = { settings: { ...defaultFfaSettings, mapId: 'nomina', durationSeconds: payrollConfig.defaultSeconds }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
     } else {
       const mapId = balneario ? 'balneario' : 'office-tower';
       this.map = maps[mapId]; this.hunt = undefined;
@@ -112,7 +128,7 @@ export class ArenaSimulation {
   }
   /** En Prop Hunt no hay chalecos. */
   private resetVests() {
-    const none = !!this.hunt || isHuntMap(this.map.id);
+    const none = !!this.hunt || isHuntMap(this.map.id) || isPayroll(this.map.id);
     for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isArena(this.map.id)));
   }
   private resetPlayers() {
@@ -164,6 +180,33 @@ export class ArenaSimulation {
     if (reason !== 'loading') this.matchSummary = { mode: 'ffa', completed: reason !== 'players', players: [...this.players.values()].map(p => ({
       id: p.id, eliminations: p.combat.eliminations, finds: 0, survived: 0, winner: p.combat.eliminations > 0 && winners.includes(p.id) })) };
   }
+  /** «Corre por tu nómina», por rondas: quien no cruza cae y mira con cámara libre; los que cruzan repiten. Gana la última persona viva. */
+  private finishPayroll() {
+    const lobby = this.lobby, ffa = lobby?.ffa, run = this.payroll;
+    if (!lobby || !ffa || !run || lobby.phase === 'results') return;
+    const everyone = [...this.players.values()], alive = everyone.filter(p => p.combat.alive);
+    // Solo hay ganador si queda exactamente una persona viva; si todas caen en la misma ronda, nadie gana.
+    const winner = alive.length === 1 ? alive[0]!.id : null, round = run.state.round;
+    const roundOut = (id: string) => run.out.get(id) ?? round;
+    const ordered = [...everyone].sort((a, b) => Number(b.id === winner) - Number(a.id === winner) || Number(b.combat.alive) - Number(a.combat.alive) || roundOut(b.id) - roundOut(a.id) || a.id.localeCompare(b.id));
+    const ranking = ordered.map((p, i) => ({ id: p.id, name: p.name, eliminations: 0, deaths: p.combat.alive ? 0 : 1, crossed: p.id === winner, order: i + 1, round: roundOut(p.id) }));
+    ffa.result = { reason: run.timedOut ? 'time' : 'limit', winners: winner ? [winner] : [], ranking: ranking.slice(0, 128) };
+    lobby.phase = 'results';
+    this.matchSummary = { mode: 'payroll', completed: true, players: everyone.map(p => ({ id: p.id, eliminations: 0, finds: 0, survived: p.id === winner ? round : roundOut(p.id) - 1, winner: p.id === winner })) };
+  }
+  /** Terminó una ronda: si queda una persona (o se jugó a solas) se acaba la partida; si no, pausa y siguiente ronda. */
+  private endPayrollRound() {
+    const run = this.payroll!, alive = [...this.players.values()].filter(p => p.combat.alive);
+    if (alive.length <= 1 || run.initial <= 1) this.finishPayroll(); else run.beginIntermission(this.tick);
+  }
+  private nextPayrollRound(ffa: NonNullable<LobbyState['ffa']>) {
+    const run = this.payroll!, survivors = [...this.players.values()].filter(p => p.combat.alive).sort((a, b) => a.slot - b.slot), round = run.state.round + 1;
+    survivors.forEach((p, i) => {
+      p.combat = createCombatState(this.tick); p.state = createMovementState(this.map.spawns[i % this.map.spawns.length]!); p.yaw = this.map.spawnYaw; p.pitch = 0;
+    });
+    run.begin(this.tick, survivors, round);
+    ffa.endsTick = this.tick + roundSecondsFor(ffa.settings.durationSeconds, round) * networkConfig.simulationHz;
+  }
   private ffaLimit() {
     const ffa = this.lobby?.ffa;
     if (ffa && [...this.players.values()].some(p => p.combat.eliminations >= ffa.settings.eliminationLimit)) { this.finishFfa('limit'); return true; }
@@ -192,6 +235,16 @@ export class ArenaSimulation {
   setSettings(id: string, settings: HuntSettings) {
     if (this.lobby?.phase === 'lobby' && id === this.lobby.host) this.lobby.settings = { ...settings };
   }
+  /** Quien creó la sala termina la partida en curso y todos regresan a la sala de espera, sin premios. */
+  stop(id: string) {
+    const lobby = this.lobby;
+    if (!lobby || id !== lobby.host || !['loading', 'countdown', 'playing'].includes(lobby.phase)) return;
+    lobby.phase = 'lobby'; lobby.ready = []; lobby.round = 0;
+    if (lobby.ffa) { lobby.ffa.result = null; lobby.ffa.loaded = []; lobby.ffa.endsTick = 0; lobby.ffa.deadlineTick = 0; }
+    this.matchSummary = null; this.grenades.clear(); this.waterBullets = [];
+    this.resetPlayers();
+    if (this.hunt) { this.hunt.reset([...this.players.values()]); this.environment.seed = this.hunt.state.seed; }
+  }
   /** Del podio de regreso a la sala de espera. */
   again(id: string) {
     if (this.lobby?.phase === 'results' && id === this.lobby.host) { this.lobby.phase = 'lobby'; this.lobby.ready = []; }
@@ -203,7 +256,7 @@ export class ArenaSimulation {
   /** Por qué no se puede empezar todavía; null si ya se puede. */
   startBlocker(): 'players' | 'ready' | null {
     const connected = [...this.players.values()].filter(p => p.connected);
-    if (connected.length < (this.hunt ? huntConfig.minPlayers : ffaConfig.minPlayers)) return 'players';
+    if (connected.length < this.minimum) return 'players';
     return connected.some(p => p.id !== this.lobby?.host && !this.lobby?.ready.includes(p.id)) ? 'ready' : null;
   }
   /** Solo quien creó la sala, y con todos listos. */
@@ -242,6 +295,8 @@ export class ArenaSimulation {
     const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.hunt?.join(player);
     if (this.lobby && !this.lobby.host) this.lobby.host = id;
+    // «Corre por tu nómina»: quien llega con la partida en marcha mira con cámara libre hasta la siguiente partida.
+    if (this.payroll && this.lobby && this.lobby.phase !== 'lobby') { player.combat.alive = false; player.combat.health = 0; player.combat.respawnTick = this.tick + this.respawnForever; }
     this.players.set(id, player); this.lockLoadout(player); if (activeMatch) this.lastSpawns.set(id, { ...spawn });
     // Quien llega mientras otros cargan el mapa les da otra vez el plazo completo.
     if (this.lobby?.ffa && this.lobby.phase === 'loading') this.lobby.ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
@@ -250,7 +305,7 @@ export class ArenaSimulation {
   removePlayer(id: string) {
     const leaving = this.players.get(id);
     if (leaving && this.lobby?.ffa && this.lobby.phase !== 'lobby' && this.lobby.phase !== 'results') this.departed.push({ id, name: leaving.name, eliminations: leaving.combat.eliminations, deaths: leaving.combat.deaths });
-    this.players.delete(id); this.picks.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
+    this.players.delete(id); this.payroll?.remove(id); this.picks.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
     if (!this.lobby) return;
     this.lobby.ready = this.lobby.ready.filter(other => other !== id);
     if (this.lobby.host === id) this.lobby.host = [...this.players.values()].find(p => p.connected)?.id ?? this.players.keys().next().value ?? '';
@@ -265,16 +320,17 @@ export class ArenaSimulation {
     const lobby = this.lobby, ffa = lobby?.ffa;
     if (lobby && ffa && lobby.phase !== 'lobby' && lobby.phase !== 'results') {
       // Los jugadores desconectados conservan su plaza hasta vencer el plazo de reconexión.
-      if (this.players.size < ffaConfig.minPlayers) this.finishFfa('players');
+      if (this.players.size < this.minimum) this.finishFfa('players');
       else if (lobby.phase === 'loading') {
         if ([...this.players.values()].every(p => p.connected && ffa.loaded.includes(p.id))) {
-          lobby.phase = 'countdown'; ffa.deadlineTick = this.tick + ffaConfig.countdownSeconds * networkConfig.simulationHz;
+          lobby.phase = 'countdown'; ffa.deadlineTick = this.tick + (ffaConfig.countdownSeconds + (this.payroll ? payrollConfig.briefingSeconds : 0)) * networkConfig.simulationHz;
         } else if (this.tick >= ffa.deadlineTick) this.finishFfa('loading');
       } else if (lobby.phase === 'countdown' && [...this.players.values()].some(p => !p.connected)) {
         lobby.phase = 'loading'; ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
       } else if (lobby.phase === 'countdown' && this.tick >= ffa.deadlineTick) {
         this.resetPlayers(); lobby.phase = 'playing'; ffa.endsTick = this.tick + ffa.settings.durationSeconds * networkConfig.simulationHz;
-      } else if (lobby.phase === 'playing' && this.tick >= ffa.endsTick) this.finishFfa('time');
+        this.payroll?.start(this.tick, [...this.players.values()]);
+      } else if (lobby.phase === 'playing' && !this.payroll && this.tick >= ffa.endsTick) this.finishFfa('time');
     }
     // En la sala de espera y en el podio nadie se mueve ni dispara.
     if (this.lobby && this.lobby.phase !== 'playing') {
@@ -304,7 +360,7 @@ export class ArenaSimulation {
       const input = inputs.get(player.id);
       if (!player.combat.alive) {
         if (input) player.lastProcessedSequence = input.sequence;
-        if (player.connected && this.tick >= player.combat.respawnTick) {
+        if (!this.payroll && player.connected && this.tick >= player.combat.respawnTick) {
           const others = [...this.players.values()].filter(p => p.id !== player.id && p.combat.alive);
           const solids = [...this.environment.solids(this.tick), ...others.map(playerCollider)];
           const spawn = this.chooseSpawn(solids, others, player.id);
@@ -321,9 +377,15 @@ export class ArenaSimulation {
       if (input) this.environment.use(player, input, this.tick, [...this.players.values()]);
       const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
       if (input) this.hunt?.use(player, input, solids);
-      if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight, this.map.water);
+      if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight, this.map.water, !!this.payroll);
       this.breathe(player);
       if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; }
+    }
+    // «Corre por tu nómina»: sin armas, sin recogibles; solo Omino-Pal decide quién vive.
+    if (this.payroll && ffa) {
+      if (this.payroll.state.phase === 'intermission') { if (this.tick >= this.payroll.state.phaseEndsTick) this.nextPayrollRound(ffa); return; }
+      if (this.payroll.update(this.tick, [...this.players.values()], ffa.endsTick)) this.endPayrollRound();
+      return;
     }
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {

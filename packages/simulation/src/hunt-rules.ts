@@ -12,10 +12,10 @@ import type { MovementInput, MovementState } from './movement';
 
 /** Reglas que comparten el servidor y la predicción del cliente. */
 export function movePlayer(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: HuntState['phase'] | undefined,
-  state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight: number, water: readonly WaterVolume[] = []): MovementState {
+  state: MovementState, input: MovementInput, solids: readonly BoxCollider[], stepHeight: number, water: readonly WaterVolume[] = [], tiring = false): MovementState {
   // Los cazadores esperan quietos mientras los demás se esconden.
   if (phase === 'hiding' && player.role === 'hunter') input = { ...input, moveX: 0, moveZ: 0, jump: false };
-  if (!player.disguise) return stepMovement(state, input, solids, stepHeight, undefined, water);
+  if (!player.disguise) return stepMovement(state, input, solids, stepHeight, undefined, water, tiring);
   if (player.disguise.frozen) return { ...state, velocity: { x: 0, y: 0, z: 0 }, jumpHeld: input.jump };
   const { height } = propBody(player.disguise.prop), radius = propHalf(player.disguise.prop, player.disguise.yaw);
   return stepMovement(state, input, solids, stepHeight, { radius, height, speed: input.sprint ? huntConfig.propSprintSpeed : huntConfig.propSpeed }, water);

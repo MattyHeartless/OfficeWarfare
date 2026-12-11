@@ -354,3 +354,27 @@ kbd { font-family: 'OW Fira Sans', sans-serif; font-size: 9px; display: inline-b
 .key-settings .key-row.is-clash { border-color: #c8322f; color: #a3241f; }
 .key-settings .key-help { margin: 0 0 8px; font-size: 13px; }
 .key-settings .key-reset, .view-options .keys-open { min-height: 38px; margin-bottom: 8px; padding: 6px 12px; font: 700 14px 'OW Fira Sans', sans-serif; color: #2b3a67; background: #fff; border: 2px solid #2b3a67; border-radius: 8px; }
+
+/* Corre por tu nómina: aviso grande de la fase */
+.payroll-banner { position: fixed; top: 14%; left: 50%; transform: translateX(-50%); padding: 10px 34px; border-radius: 10px; font: 800 clamp(28px, 5vw, 56px)/1.1 var(--font-display, inherit); letter-spacing: .04em; text-align: center; color: #fff; pointer-events: none; z-index: 20; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.payroll-banner small { display: block; font-size: 14px; font-weight: 600; letter-spacing: .1em; opacity: .85; }
+.payroll-banner.is-go { background: rgba(30, 150, 70, .85); }
+.payroll-banner.is-stop { background: rgba(200, 30, 30, .88); }
+.payroll-banner.is-safe { background: rgba(40, 110, 200, .88); }
+.payroll-eliminated { position: fixed; top: calc(14% + 96px); left: 50%; transform: translateX(-50%); min-width: 220px; max-width: min(420px, 90vw); padding: 10px 18px; border-radius: 10px; background: rgba(20, 20, 24, .82); color: #fff; text-align: center; pointer-events: none; z-index: 20; }
+.payroll-eliminated strong { display: block; color: #ff6b5e; letter-spacing: .08em; text-transform: uppercase; font-size: 14px; margin-bottom: 4px; }
+.payroll-eliminated ul { list-style: none; margin: 0; padding: 0; font-size: 18px; font-weight: 700; }
+.payroll-eliminated .payroll-name { animation: payroll-pop .25s ease-out; }
+.payroll-eliminated .payroll-more { font-size: 13px; font-weight: 600; opacity: .7; }
+@keyframes payroll-pop { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.stamina { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(320px, 70vw); text-align: center; pointer-events: none; z-index: 20; color: #fff; }
+.stamina span { display: block; height: 12px; border-radius: 6px; background: rgba(0, 0, 0, .55); overflow: hidden; border: 1px solid rgba(255, 255, 255, .5); }
+.stamina i { display: block; height: 100%; background: #6bd16b; transition: width .08s linear; }
+.stamina.is-tired i { background: #e64b3c; }
+.stamina small { display: block; margin-top: 3px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.stamina.is-tired small { color: #ff8a7d; }
+.payroll-briefing { max-width: min(560px, 92vw); text-align: left; }
+.payroll-briefing h2 { text-align: center; }
+.payroll-briefing ol { margin: 10px 0 14px; padding-left: 22px; font-size: 18px; line-height: 1.45; }
+.payroll-briefing li { margin-bottom: 8px; }
+.payroll-briefing p { text-align: center; font-weight: 700; }

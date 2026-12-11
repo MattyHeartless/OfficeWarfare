@@ -94,6 +94,7 @@ export function App() {
   const [locked, setLocked] = useState(false);
 
   const [started, setStarted] = useState(false);
+  const [stamina, setStamina] = useState<{ value: number; tired: boolean } | null>(null);
 
   const [error, setError] = useState('');
 
@@ -133,6 +134,7 @@ export function App() {
   const [guestName, setGuestName] = useState(readPlayerName);
 
   const [network, setNetwork] = useState<NetworkStatus>(localNetworkStatus);
+  const payrollMode = network.lobby?.ffa?.settings.mapId === 'nomina' && network.phase !== 'local';
   const [connection] = useState(() => new NetworkManager((value) => {
     setNetwork(value);
     if (value.mapId) setSelectedMap(value.mapId);
@@ -164,6 +166,7 @@ export function App() {
       onCombat: (value) => { if (!disposed) setCombat(value); },
       onUnderwater: (value) => { if (!disposed) setUnderwater(value); },
       onFreeCamera: (value) => { if (!disposed) setFreeCamera(value); },
+      onStamina: (value, tired) => { if (!disposed) setStamina({ value, tired }); },
       onHunt: (value) => { if (!disposed) setHunt(value); },
 
       onLock: (value) => { if (!disposed) { setLocked(value); if (value) { setStarted(true); setError(''); } } },
@@ -262,6 +265,11 @@ export function App() {
     try { await session.current?.join(guestName, target); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }
+  /** «Corre por tu nómina» a solas: se abre una sala propia con una sola persona y se pone ese modo; quien la creó la inicia cuando quiera. */
+  async function startSoloPayroll() {
+    await joinRoom({ create: `Nómina de ${guestName}`.slice(0, 24), solo: true });
+    if (connection.connected) connection.sendLobby({ type: 'mode', mode: 'payroll' });
+  }
   const listRooms = useCallback(() => connection.listRooms(), [connection]);
 
   const [showOptions, setShowOptions] = useState(false);
@@ -299,6 +307,18 @@ export function App() {
   // En partida, Escape abre la pausa (lo hace el navegador al soltar el mouse) y Escape otra vez la cierra. Para volver a
   // capturar el mouse el navegador exige un clic, así que al cerrarla queda la pantalla de «clic para seguir».
   const [pauseHidden, setPauseHidden] = useState(false);
+  // Al terminar el contador la partida empieza sola: se captura el mouse sin pedir otro botón. El navegador solo lo permite si hubo un clic
+  // reciente (el de «Iniciar»); si lo rechaza, queda el aviso de «Haz clic para jugar» como respaldo.
+  const matchPhase = network.lobby?.phase;
+  useEffect(() => {
+    if ((matchPhase === 'countdown' || matchPhase === 'playing') && !locked) void session.current?.autoLock?.();
+  }, [matchPhase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Si no se pudo, el primer clic o tecla desbloquea el sonido.
+  useEffect(() => {
+    const once = () => session.current?.unlockAudio?.();
+    window.addEventListener('pointerdown', once, { once: true }); window.addEventListener('keydown', once, { once: true });
+    return () => { window.removeEventListener('pointerdown', once); window.removeEventListener('keydown', once); };
+  }, []);
   useEffect(() => { if (!paused) setPauseHidden(false); }, [paused]);
   useEffect(() => {
     if (!paused) return;
@@ -307,11 +327,15 @@ export function App() {
       event.preventDefault();
       if (showOptions) setShowOptions(false);
       else if (showKick) setShowKick(false);
-      else if (started) setPauseHidden((hidden) => !hidden);
+      else if (started) {
+        // Al cerrar el menú se intenta devolver el mouse al juego de una vez; si el navegador lo rechaza, queda el aviso de «Haz clic para seguir».
+        if (!pauseHidden) void session.current?.autoLock?.();
+        setPauseHidden((hidden) => !hidden);
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [paused, showOptions, showKick, started]);
+  }, [paused, showOptions, showKick, started, pauseHidden]);
 
   function quitToMenu() { setStarted(false); setShowOptions(false); setStep('home'); if (network.phase === 'local') session.current?.reset(); else void leave(); }
 
@@ -329,6 +353,8 @@ export function App() {
     {error && (inLobby || inResults || preparing) && <div className="room-error" role="alert">{error}{fatal && <button type="button" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar el mapa</button>}</div>}
     {network.phase !== 'local' && <KickVote network={network} onVote={(yes) => connection.sendKick({ type: 'vote', yes })} />}
     {network.lobby?.ffa && <FfaMatch network={network} showScores={showScores} onAgain={() => connection.sendLobby({ type: 'again' })} onLeave={() => { void leave(); }} />}
+    {payrollMode && stamina && locked && network.players.find(p => p.id === network.sessionId)?.alive !== false && <div className={`stamina ${stamina.tired ? 'is-tired' : ''}`} role="meter" aria-label="Aire para correr" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(stamina.value * 100)}><span><i style={{ width: `${stamina.value * 100}%` }} /></span><small>{stamina.tired ? 'AGOTADO: solo caminas' : 'Shift: correr'}</small></div>}
+
     {propHunt && hunt && <HuntBlind hunt={hunt} quiet={!locked} />}
 
     <header className="top-bar" aria-label="Estado de la práctica">
@@ -353,22 +379,22 @@ export function App() {
 
         {!(propHunt && hunt?.role === 'hidden') && <>
           <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />
-          <HudAmmo combat={combat} />
+          {!payrollMode && <><HudAmmo combat={combat} />
           <HudWeaponBar active={combat.weaponId} loadout={combat.loadout} />
           <HudScoreNote eliminations={combat.eliminations} deaths={combat.deaths} />
-          <HudHint inTower={inTower} />
+          <HudHint inTower={inTower} /></>}
         </>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
-        {!combat.alive && <div className="respawn-message" role="status">{propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
+        {!combat.alive && <div className="respawn-message" role="status">{network.lobby?.ffa?.settings.mapId === 'nomina' ? 'Caíste. Mira con cámara libre: WASD para volar, Espacio sube, C baja, Shift más rápido' : propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
 
         {/* Un solo aviso: si te sacaron a ti, sale en segunda persona («X te sacó…»); si no, el de quien salió. */}
         {(combat.deathNotice || combat.feed) && <HudFeedNote text={combat.deathNotice || combat.feed} />}
 
       </>}
 
-      {!(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <HudCrosshair hit={!!combat?.hit} />}
+      {!payrollMode && !(propHunt && hunt?.phase === 'hiding' && hunt.role === 'hunter') && <HudCrosshair hit={!!combat?.hit} />}
 
     </>}
 
@@ -380,7 +406,7 @@ export function App() {
 
     {soloLobby && <Lobby onMenu={() => setLobbyMenu('menu')} blocked={lobbyMenu !== null} network={{ ...network, roomId: '', mapId: selectedMap, sessionId: 'solo', players: [{ id: 'solo', name: guestName, appearance: readCharacterLook(), connected: true }] as unknown as NetworkStatus['players'], lobby: { phase: 'lobby', host: 'solo', ready: [], round: 0, settings: { ...defaultHuntSettings }, maxPlayers: networkConfig.defaultPlayers } }}
       propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'} solo={{ canEnter: ready && !pending && loadedMap === selectedMap, onMap: chooseSolo }}
-      onMode={(next) => chooseSolo(next === 'prop-hunt' ? (isBalneario(selectedMap) ? 'balneario-props' : 'office-tower-props') : (isBalneario(selectedMap) ? 'balneario' : 'office-tower'))}
+      onMode={(next) => next === 'payroll' ? void startSoloPayroll() : chooseSolo(next === 'prop-hunt' ? (isBalneario(selectedMap) ? 'balneario-props' : 'office-tower-props') : (isBalneario(selectedMap) ? 'balneario' : 'office-tower'))}
       onStart={() => { void enter(); }} onLeave={() => setStep('home')} onReady={() => {}} onSettings={() => {}} onFfaSettings={() => {}} onHuntMap={() => {}} onLoadout={() => {}} />}
 
     {inLobby && <Lobby onMaxPlayers={(maxPlayers) => connection.sendLobby({ type: 'max-players', maxPlayers })} onMenu={() => setLobbyMenu('menu')} blocked={lobbyMenu !== null} onMode={(next) => connection.sendLobby({ type: 'mode', mode: next })} onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} onHuntMap={(mapId) => connection.sendLobby({ type: 'hunt-map', mapId })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
@@ -408,8 +434,10 @@ export function App() {
         {error && <p role="alert" className="error-message">{error}</p>}
         <button className="primary wb-btn wb-yellow" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setShowOptions(true)}>Opciones<WbIcon name="gear" /></button>
+        {isRoomHost(network) && network.lobby && network.lobby.phase !== 'lobby' && network.lobby.phase !== 'results' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => { connection.sendLobby({ type: 'stop' }); setStarted(false); }}>Terminar y volver a la sala de espera<WbIcon name="undo" /></button>}
         {isRoomHost(network) && network.players.length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setShowKick(true)}>Expulsar a alguien</button>}
         {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => session.current?.reset()}>Volver al punto de inicio<WbIcon name="undo" /></button>}
+        {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => { setStarted(false); setShowOptions(false); setMode('solo'); setStep('setup'); session.current?.reset(); }}>Volver a la sala de espera<WbIcon name="undo" /></button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}<WbIcon name="exit" /></button>
       </>}
     </PauseBoard></div>}

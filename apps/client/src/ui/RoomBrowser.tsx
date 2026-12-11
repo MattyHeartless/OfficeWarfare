@@ -11,7 +11,7 @@ interface Props {
   disabled: boolean;
 }
 
-const modeLabels = { ffa: 'Todos contra todos', 'prop-hunt': 'Prop Hunt' } as const;
+const modeLabels = { ffa: 'Todos contra todos', 'prop-hunt': 'Prop Hunt', payroll: 'Corre por tu nómina' } as const;
 const phaseLabels = { lobby: 'Esperando', loading: 'Empezando', countdown: 'Empezando', playing: 'Jugando', results: 'Resultados' } as const;
 /** Igual que en el servidor: letras, números, espacios, guion y guion bajo; hasta 24. */
 const cleanRoomName = (value: string) => value.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 24).trim();

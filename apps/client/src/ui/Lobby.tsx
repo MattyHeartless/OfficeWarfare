@@ -7,6 +7,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
 import { ffaChoices, ffaMaps, huntMaps, ffaConfig } from '@office/game-config/ffa';
+import { payrollChoices, payrollConfig } from '@office/game-config/payroll';
 import type { FfaSettings } from '@office/game-config/ffa';
 import { maps } from '@office/game-config/maps';
 import type { WeaponId } from '@office/game-config';
@@ -16,7 +17,7 @@ import { LobbyChat } from './LobbyChat';
 interface Props {
   network: NetworkStatus; title: string; propHunt: boolean;
   onReady(ready: boolean): void; onStart(): void; onLeave(): void; onSettings(settings: HuntSettings): void;
-  onFfaSettings(settings: Partial<FfaSettings>): void; onHuntMap(mapId: typeof huntMaps[number]): void; onMode(mode: 'ffa' | 'prop-hunt'): void;
+  onFfaSettings(settings: Partial<FfaSettings>): void; onHuntMap(mapId: typeof huntMaps[number]): void; onMode(mode: 'ffa' | 'prop-hunt' | 'payroll'): void;
   /** Jugando solo: misma sala, con modo y mapa, sin compañeros ni ajustes de partida. */
   solo?: { canEnter: boolean; onMap(mapId: MapId): void } | undefined; onLoadout(weapons: WeaponId[]): void;
   /** Sin esto no hay chat (por ejemplo, jugando solo). */
@@ -62,15 +63,16 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const ready = lobby.ready.includes(network.sessionId);
   const connected = members.filter((p) => p.connected);
   const missing = connected.filter((p) => p.id !== lobby.host && !lobby.ready.includes(p.id)).length;
-  const tooFew = connected.length < (propHunt ? huntConfig.minPlayers : ffaConfig.minPlayers);
+  const payroll = lobby.ffa?.settings.mapId === 'nomina';
+  const tooFew = !solo && !lobby.solo && connected.length < (propHunt ? huntConfig.minPlayers : payroll ? payrollConfig.minPlayers : ffaConfig.minPlayers);
   const status = tooFew ? 'Falta al menos otra persona'
     : missing ? (missing === 1 ? 'Falta 1 persona por estar lista' : `Faltan ${missing} personas por estar listas`)
       : isHost ? 'Todos listos: puedes iniciar' : 'Todos listos: esperando a quien creó la sala';
 
   const me = members.find((p) => p.id === network.sessionId);
 
-  const modeField = <label>Modo<select aria-label="Modo" value={propHunt ? 'prop-hunt' : 'ffa'} onChange={e => onMode(e.target.value as 'ffa' | 'prop-hunt')}>
-    <option value="ffa">Todos contra todos</option><option value="prop-hunt">Prop Hunt</option></select></label>;
+  const modeField = <label>Modo<select aria-label="Modo" value={propHunt ? 'prop-hunt' : payroll ? 'payroll' : 'ffa'} onChange={e => onMode(e.target.value as 'ffa' | 'prop-hunt' | 'payroll')}>
+    <option value="ffa">Todos contra todos</option><option value="prop-hunt">Prop Hunt</option><option value="payroll">Corre por tu nómina</option></select></label>;
 
   const sizeField = <label>Máximo de jugadores<select aria-label="Máximo de jugadores" value={lobby.maxPlayers} onChange={e => onMaxPlayers?.(Number(e.target.value))}>
     {roomSizeChoices.map(n => <option key={n} value={n} disabled={n < members.length}>{n}</option>)}</select></label>;
@@ -97,7 +99,15 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
           {huntSettingChoices[key].map((value) => <option key={value} value={value}>{text(value)}</option>)}
         </select></label>)}
     </fieldset>}
-    {!solo && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
+    {!solo && payroll && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
+      <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
+      {!lobby.solo && modeField}
+      {!lobby.solo && sizeField}
+      <label>Tiempo para llegar<select aria-label="Tiempo para llegar" value={lobby.ffa.settings.durationSeconds} onChange={e => onFfaSettings({ durationSeconds: Number(e.target.value) })}>
+        {payrollChoices.timeSeconds.map(s => <option key={s} value={s}>{s} s</option>)}</select></label>
+      <p>Corre a la meta mientras Omino-Pal canta de espaldas y quédate quieto (ni caminar ni mover la cámara) cuando se voltea: quien se mueva, cae. Correr con Shift gasta tu stamina. Quien no cruce la meta a tiempo cae y mira con cámara libre; los que llegan repiten en otra ronda con menos tiempo. Gana el último en pie.</p>
+    </fieldset>}
+    {!solo && !payroll && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
       {modeField}
       {sizeField}
@@ -111,7 +121,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
       <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
     </fieldset>}
     {!solo && lobby.ffa?.settings.meleeOnly && <p className="lobby-melee-note" role="status">Esta sala juega solo cuerpo a cuerpo: todos llevan las mismas armas de golpe, hayas comprado o no.</p>}
-    {!solo && !lobby.ffa?.settings.meleeOnly && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
+    {!solo && !payroll && !lobby.ffa?.settings.meleeOnly && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
     <div className="lobby-main">
       <div className="lobby-stage">
         <div ref={host} className="lobby-view" />

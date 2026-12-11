@@ -49,6 +49,10 @@ export class InputManager {
     try { await this.canvas.requestPointerLock(); }
     catch (error) { console.error('Pointer Lock rechazado.', error); this.onError('No se pudo activar el mouse. Vuelve a pulsar Entrar a la oficina.'); }
   }
+  /** Intenta capturar el mouse sin avisar si el navegador no lo permite (sin un clic reciente lo rechaza). Devuelve si lo logró. */
+  async tryLock() {
+    try { await this.canvas.requestPointerLock(); return this.locked; } catch { return false; }
+  }
   private keyDown = (event: KeyboardEvent) => {
     if (!this.locked) return;
     if (event.code === 'Escape') { event.preventDefault(); this.clear(); document.exitPointerLock(); return; }

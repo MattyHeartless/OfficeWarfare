@@ -4,8 +4,9 @@ import { practiceMap } from './practice-map';
 import { towerData } from './office-tower-data';
 import { propHuntColliders } from './prop-hunt-data';
 import { balnearioData } from './balneario-data';
+import { nominaData } from './nomina-data';
 export { towerData };
-export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props'] as const;
+export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props', 'nomina'] as const;
 export type MapId = typeof mapIds[number];
 /** Distancia preferida a jugadores vivos al aparecer; si no cabe, se usa el punto libre más lejano. */
 export const spawnConfig = Object.freeze({ preferredDistance: 6, floorTolerance: 1.8 });
@@ -17,6 +18,8 @@ export interface ArenaMap {
 /** Mapas del edificio de seis pisos: comparten puertas, ascensor y apariciones. */
 export const isTower = (id: MapId) => id.startsWith('office-tower');
 export const isBalneario = (id: MapId) => id.startsWith('balneario');
+/** «Corre por tu nómina»: campo plano con obstáculos, sin puertas, ascensor, agua ni recogibles. */
+export const isPayroll = (id: MapId) => id === 'nomina';
 /** Versiones sin muebles para Prop Hunt: los objetos se reparten en cada ronda. */
 export const isHuntMap = (id: MapId) => id.endsWith('-props');
 /** Mapas de verdad (no la oficina de práctica): apariciones repartidas, recogibles y paisaje. */
@@ -29,7 +32,11 @@ export function sourceBox(v: readonly number[], id: string): BoxCollider {
 const balnearioWater: readonly WaterVolume[] = balnearioData.agua.map(a => ({ box: sourceBox(a.caja, a.nombre), surface: a.superficie }));
 /** Cuánto se sube sin saltar. En Todos contra todos (edificio y balneario) cubre los estorbos bajos del piso (cajas, botes, bases) para no tropezar con ellos; los escritorios (0.75 m) siguen siendo pared. */
 export const arenaStepHeight = 0.5;
+const nominaPoint = (v: readonly number[]): Vec3 => ({ x: v[0]!, y: v[1]!, z: v[2]! });
 export const maps: Record<MapId, ArenaMap> = {
+  nomina: { id: 'nomina', name: 'Corre por tu nómina', spawn: nominaPoint(nominaData.apariciones[0]!), spawnYaw: 0,
+    spawns: nominaData.apariciones.map(nominaPoint),
+    solids: nominaData.colisiones.map((b, i) => ({ id: `nomina-solid-${i}`, min: { x: b[0]!, y: b[1]!, z: b[2]! }, max: { x: b[3]!, y: b[4]!, z: b[5]! } })), stepHeight: 0.22 },
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
