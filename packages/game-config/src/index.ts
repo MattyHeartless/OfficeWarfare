@@ -1,9 +1,13 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 28, simulationHz: 30, snapshotHz: 15, maxPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 29, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+/** Medidor de conexión: desde cuándo se pone amarillo o rojo (ida y vuelta, colchón del suavizado y silencio del servidor). */
+export const connectionConfig = Object.freeze({ fairPingMs: 100, badPingMs: 180, fairCushionMs: 135, badCushionMs: 180, silenceMs: 600 });
 /** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
 /** Expulsar por votación: quien creó la sala propone y los demás votan; pasa con mayoría de los votantes (sin contar al expulsado). */
 export const kickConfig = Object.freeze({ voteSeconds: 20, cooldownSeconds: 30, banSeconds: 600 });
-export const chatConfig = Object.freeze({ maxLength: 140, history: 50, minIntervalMs: 800, burst: 4 });
+export const chatConfig = Object.freeze({ maxLength: 140, history: 50, minIntervalMs: 10000, burst: 1 });
+/** Cupos que puede elegir quien creó la sala. */
+export const roomSizeChoices = [2, 4, 6, 8, 12, 16, 20, 24, 32] as const;
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
@@ -36,6 +40,15 @@ export const fpsConfig = Object.freeze({
 });
 export interface ViewSettings { fov: number; sensitivity: number; renderScale: number; headBob: boolean; shadows: boolean }
 export const defaultViewSettings: Readonly<ViewSettings> = Object.freeze({ fov: 90, sensitivity: 1, renderScale: 1, headBob: false, shadows: true });
+/**
+ * Calidad gráfica de Opciones: cada nivel solo ajusta la resolución de la vista y las sombras,
+ * así que no es un ajuste aparte (si alguien mueve esos controles, ningún nivel queda marcado).
+ */
+export const graphicsPresets = Object.freeze([
+  { id: 'alta', label: 'Alta', renderScale: 1, shadows: true },
+  { id: 'media', label: 'Media', renderScale: 0.7, shadows: true },
+  { id: 'baja', label: 'Baja', renderScale: 0.5, shadows: false }
+] as const);
 export interface BoxCollider { readonly id: string; readonly min: Vec3; readonly max: Vec3 }
 export interface ModeDefinition { readonly id: GameModeId; readonly minPlayers: number; readonly maxPlayers: number; readonly teams: number; readonly durationSeconds: number; readonly scoreLimit: number; readonly roundsToWin: number; readonly respawn: boolean }
 export const modes = {

@@ -50,7 +50,7 @@ function applyProfile(state: SessionState) {
   } catch { /* sin almacenamiento */ }
   if (Object.keys(settings).length) {
     storeViewSettings({ ...readViewSettings(), ...settings } as ViewSettings);
-    if (typeof settings['musicMuted'] === 'boolean') setMusicMuted(settings['musicMuted']);
+    if (typeof settings['musicOn'] === 'boolean') setMusicMuted(!settings['musicOn']);
   }
   if (!godines.length || !Object.keys(settings).length) syncProfile();
 }
@@ -68,7 +68,7 @@ export function syncProfile() {
   window.clearTimeout(pending);
   pending = window.setTimeout(() => {
     const roster = readRoster();
-    request('/api/profile', 'PUT', { ...(roster.list.length ? { godines: roster.list } : {}), settings: { ...readViewSettings(), musicMuted: isMusicMuted(), activeGodin: roster.active } })
+    request('/api/profile', 'PUT', { ...(roster.list.length ? { godines: roster.list } : {}), settings: { ...readViewSettings(), musicOn: !isMusicMuted(), activeGodin: roster.active } })
       .catch((error: unknown) => console.warn('No se pudo guardar en la cuenta.', error));
   }, 600);
 }

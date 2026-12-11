@@ -13,7 +13,10 @@ import type { CombatAudio } from './combat-audio';
 import type { WeaponArsenal } from './weapon-arsenal';
 import type { BulletEffects } from './bullet-effects';
 import type { BoxCollider } from '@office/game-config';
-import { soundBlocked } from './sound-occlusion';
+import { occlusion } from './sound-occlusion';
+import { tracerEnd } from './impact';
+import { ShotPredictor } from './shot-predictor';
+import type { TriggerIntent } from './shot-predictor';
 import { eliminationFeed, personalElimination } from './elimination-messages';
 import { DamageFeedback } from './damage-feedback';
 import type { DamageFeedbackState } from './damage-feedback';
@@ -33,6 +36,35 @@ export class CombatPresentation {
   private damageFeedback = new DamageFeedback();
   /** Dónde se ve el cañón del arma propia en el mundo; lo provee la sesión. */
   muzzleSource: ((weapon: ArenaPlayer['combat']['weapon']) => BoxCollider['min'] | null) | null = null;
+  /** Hacia dónde mira la cámara ahora mismo: el punto donde acaba la línea de tu mira. */
+  aimSource?: (range: number) => { x: number; y: number; z: number } | null;
+  private pendingShots: { at: number; draw: (time: number) => void }[] = [];
+  /** Cuánto en el pasado se dibuja a los demás: sus balas esperan lo mismo para salir de la pose que les corresponde. */
+  othersDelayMs?: () => number;
+  private predictor = new ShotPredictor();
+  /** Punta del cañón de otro jugador, tal como se le ve; la provee la sesión. */
+  othersMuzzle?: (playerId: string) => { x: number; y: number; z: number } | null;
+  /** Si tu gatillo va a producir una bala, se ve y se oye ya; el servidor confirma después dónde pegó. */
+  trigger(intent: TriggerIntent, own: ArenaPlayer, canShoot: boolean, now: number, listenerYaw: number) {
+    const shot = this.predictor.next(intent, own, canShoot);
+    if (!shot) return;
+    const assets = weaponAssets[shot.weapon], b = own.state.position;
+    const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
+    this.weapon.play(shot.last ? assets.animations.fireLast : assets.animations.fire);
+    this.audio.fire(ear, ear, listenerYaw, true, shot.weapon);
+    this.onOwnShot?.(own);
+    if (shot.weapon === 'ow-impresora') this.audio.ejection('ink', ear, ear, listenerYaw, 0, 200);
+    else if (shot.weapon === 'ow-rayo') this.audio.ejection('ray_sparks', ear, ear, listenerYaw, 0);
+    if (shot.last) this.audio.jam(shot.weapon, ear, ear, listenerYaw, true, 0);
+    this.pendingShots.push({ at: now, draw: () => { const end = this.aimSource?.(weaponStats[shot.weapon].range); if (end) this.bullets.fire(ear, end, true, true, now, this.muzzleSource?.(shot.weapon), shot.weapon); } });
+  }
+  /** Dibuja las balas que ya tocan; se llama después de mover cámara y personajes. */
+  drawShots(time: number) {
+    if (!this.pendingShots.length) return;
+    const due = this.pendingShots.filter((shot) => shot.at <= time);
+    this.pendingShots = this.pendingShots.filter((shot) => shot.at > time);
+    for (const shot of due) shot.draw(time);
+  }
   private impacts;
   private material: StandardMaterial;
   constructor(scene: Scene, private weapon: WeaponArsenal, private publish: (hud: CombatHUD) => void, private audio: CombatAudio, private bullets: BulletEffects) {
@@ -54,6 +86,8 @@ export class CombatPresentation {
     this.held = own.combat.held;
     this.weapon.hold(own.combat.held, stock < this.stock);
     this.stock = stock;
+    // Lo que se ve sigue al servidor: si el cargador está lleno (reapariste, otra ronda), el teclado trae todas sus teclas.
+    if (own.combat.ammo === weaponStats[own.combat.weapon].magazineSize) this.weapon.matchFullAmmo();
     for (const player of players) {
       const c = player.combat, before = this.seen.get(player.id), assets = weaponAssets[c.weapon];
       const melee = weaponCategory(c.weapon) === 'melee';
@@ -61,10 +95,10 @@ export class CombatPresentation {
       if (before && melee && c.shots > before.shots) {
         // Golpe del teclado: se alternan los dos; el impacto llega un instante después.
         if (player.id === own.id) this.weapon.play(c.shots % 2 ? assets.animations.fire : assets.animations.fireLast);
-        this.audio.fire({ x: at.x, y: at.y + 1.2, z: at.z }, earNow, listenerYaw, player.id === own.id, c.weapon, false);
+        this.audio.fire({ x: at.x, y: at.y + 1.2, z: at.z }, earNow, listenerYaw, player.id === own.id, c.weapon, player.id === own.id ? 0 : occlusion(earNow, { x: at.x, y: at.y + 1.2, z: at.z }, solids));
       }
       if (before && melee && c.lastShot && c.lastShot.tick !== before.hitTick && tick - c.lastShot.tick < 20) {
-        const where = c.lastShot.point, wall = player.id !== own.id && soundBlocked(earNow, where, solids), pick = 1 + (c.shots % 3);
+        const where = c.lastShot.point, wall = player.id === own.id ? 0 : occlusion(earNow, where, solids), pick = 1 + (c.shots % 3);
         if (c.weapon === 'ow-te-sientas') this.audio.spatial(`golpe_${1 + (c.shots % 2)}`, where, earNow, listenerYaw, wall);
         else {
           this.audio.spatial(`hit_${pick}`, where, earNow, listenerYaw, wall);
@@ -72,28 +106,50 @@ export class CombatPresentation {
         }
         if (player.id === own.id) this.weapon.hit();
       }
-      if (before && !melee && c.shots > before.shots && c.lastShot) {
+      // Tus disparos adelantados ya se vieron y oyeron: de su confirmación solo falta la marca.
+      const unseen = before && !melee && c.shots > before.shots ? player.id === own.id ? this.predictor.confirm(c.shots - before.shots) : c.shots - before.shots : 0;
+      if (before && !melee && c.shots > before.shots && c.lastShot && !unseen) {
+        const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
+        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
+        if (!c.lastShot.wet && c.lastShot.damage <= 0) this.bullets.impact(c.lastShot.origin, p, c.weapon, now, solids);
+      }
+      if (unseen && c.lastShot) {
         if (player.id === own.id) {
           this.weapon.play(c.ammo === 0 ? assets.animations.fireLast : assets.animations.fire);
         }
-        this.bullets.fire(c.lastShot.origin, c.lastShot.point, c.lastShot.damage > 0, player.id === own.id, now, player.id === own.id ? this.muzzleSource?.(c.weapon) : null, c.weapon, c.lastShot.wet ? { length: this.wetPart(c.lastShot.origin, c.lastShot.point), speed: waterConfig.bulletSpeed } : undefined);
+        // Las balas se dibujan cuando cámara y personajes ya están en su sitio, para que salgan del cañón que se ve.
+        // Las tuyas además van hacia tu mira de ahora: la confirmación llega tarde y, si girabas, salían chuecas.
+        const shot = c.lastShot, weapon = c.weapon, mine = player.id === own.id;
+        const draw = (time: number) => {
+          const muzzle = mine ? this.muzzleSource?.(weapon) : this.othersMuzzle?.(player.id);
+          const end = shot.wet ? null : mine ? this.aimSource?.(weaponStats[weapon].range) : muzzle ? tracerEnd(muzzle, shot.origin, shot.point, solids) : null;
+          this.bullets.fire(shot.origin, shot.point, shot.damage > 0, mine, time, muzzle, weapon, shot.wet ? { length: this.wetPart(shot.origin, shot.point), speed: waterConfig.bulletSpeed } : undefined, end);
+        };
+        this.pendingShots.push({ at: mine ? now : now + (this.othersDelayMs?.() ?? 0), draw });
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
         item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
         const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
-        this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
+        const walls = player.id === own.id ? 0 : occlusion(ear, c.lastShot.origin, solids), stats = weaponStats[c.weapon];
+        if (stats.fireType !== 'auto') this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, walls);
+        else {
+          // En ráfaga puede llegar más de un disparo en el mismo aviso: suenan todos, cada uno a su tiempo.
+          const every = Math.round(networkConfig.simulationHz / stats.shotsPerSecond);
+          for (let back = Math.min(3, unseen) - 1; back >= 0; back--)
+            this.audio.fire(c.lastShot.origin, ear, listenerYaw, player.id === own.id, c.weapon, walls, { shooter: player.id, seconds: (c.lastShot.tick - back * every) / networkConfig.simulationHz });
+        }
         // Tinta y chispas suenan al disparar; los casquillos suenan al tocar el piso (los pone la sesión).
         if (player.id === own.id) this.onOwnShot?.(player);
-        if (c.weapon === 'ow-impresora') this.audio.ejection('ink', c.lastShot.origin, ear, listenerYaw, false, 200);
-        else if (c.weapon === 'ow-rayo') this.audio.ejection('ray_sparks', c.lastShot.origin, ear, listenerYaw, false);
+        if (c.weapon === 'ow-impresora') this.audio.ejection('ink', c.lastShot.origin, ear, listenerYaw, 0, 200);
+        else if (c.weapon === 'ow-rayo') this.audio.ejection('ray_sparks', c.lastShot.origin, ear, listenerYaw, 0);
         // Última bala: la impresora se atora (suena unos instantes después; las demás armas no tienen este sonido).
-        if (c.ammo === 0) this.audio.jam(c.weapon, c.lastShot.origin, ear, listenerYaw, player.id === own.id, player.id !== own.id && soundBlocked(ear, c.lastShot.origin, solids));
+        if (c.ammo === 0) this.audio.jam(c.weapon, c.lastShot.origin, ear, listenerYaw, player.id === own.id, player.id === own.id ? 0 : occlusion(ear, c.lastShot.origin, solids));
       }
       if (before && c.reloads > before.reloads && player.id === own.id) { this.weapon.play(c.ammo === 0 ? assets.animations.reloadEmpty : assets.animations.reload); this.audio.reload(c.weapon, c.ammo === 0); }
       else if (before && c.reloads > before.reloads) {
         // Recarga de otro jugador: se oye desde donde está, más baja si hay un muro en medio.
         const b = own.state.position, ear = { ...b, y: b.y + movementConfig.standingHeight - fpsConfig.eyeInset }, p = player.state.position, at = { x: p.x, y: p.y + 1.1, z: p.z };
-        this.audio.reloadAt(c.weapon, at, ear, listenerYaw, soundBlocked(ear, at, solids));
+        this.audio.reloadAt(c.weapon, at, ear, listenerYaw, occlusion(ear, at, solids));
       }
       if (before && c.deaths > before.deaths) {
         this.feed = eliminationFeed(player) + (before.role === 'hidden' ? '. Ahora también caza' : '');

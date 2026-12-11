@@ -21,6 +21,9 @@ import { ScoreTable } from './ScoreTable';
 import { ViewOptions } from './ViewOptions';
 import { FfaMatch } from './FfaMatch';
 import { DamageOverlay } from './DamageOverlay';
+import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { useBindings } from './useBindings';
+import { keyLabel, normalizeCode } from '../game/key-bindings';
 import { HomeMenu, HomeSettings } from './HomeMenu';
 import { IntroSplash } from './IntroSplash';
 import { AccountChip, LoginScreen } from './LoginScreen';
@@ -40,6 +43,7 @@ import { Treasury } from './Treasury';
 import { keepSaved, maxGodines, readRoster } from '../assets/godin-roster';
 
 import { localNetworkStatus } from '../network/network-status';
+import { ConnectionBadge } from './ConnectionBadge';
 import { KickList, KickVote, isRoomHost } from './KickVote';
 
 import type { NetworkStatus } from '../network/network-status';
@@ -99,6 +103,9 @@ export function App() {
 
   const [settings, setSettings] = useState<ViewSettings>(readViewSettings);
   const [underwater, setUnderwater] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [freeCamera, setFreeCamera] = useState(false);
+  const bindings = useBindings();
   // Cuenta: undefined mientras se pregunta al servidor; null si no responde.
   const [account, setAccount] = useState<SessionState | null | undefined>(undefined);
   const [guest, setGuestMode] = useState(isGuest);
@@ -156,6 +163,7 @@ export function App() {
       onArea: (value) => { if (!disposed) setArea(value); },
       onCombat: (value) => { if (!disposed) setCombat(value); },
       onUnderwater: (value) => { if (!disposed) setUnderwater(value); },
+      onFreeCamera: (value) => { if (!disposed) setFreeCamera(value); },
       onHunt: (value) => { if (!disposed) setHunt(value); },
 
       onLock: (value) => { if (!disposed) { setLocked(value); if (value) { setStarted(true); setError(''); } } },
@@ -187,6 +195,7 @@ export function App() {
   }, [selectedMap, connection, sceneAttempt]);
 
   useEffect(() => { session.current?.setSettings(settings); }, [settings, ready]);
+  useEffect(() => { session.current?.measureGpu(showStats); }, [showStats, ready]);
 
   // Los cambios de configuración se guardan aquí y, con sesión, en la cuenta.
   useEffect(() => { storeViewSettings(settings); syncProfile(); }, [settings]);
@@ -220,12 +229,12 @@ export function App() {
   const preparing = inRoom && (network.lobby?.phase === 'loading' || network.lobby?.phase === 'countdown');
   const [showScores, setShowScores] = useState(false);
   useEffect(() => {
-    const key = (down: boolean) => (event: KeyboardEvent) => { if (event.code === 'Tab' && locked) { event.preventDefault(); setShowScores(down); } };
+    const key = (down: boolean) => (event: KeyboardEvent) => { if (normalizeCode(event.code) === bindings.scores && locked) { event.preventDefault(); setShowScores(down); } };
     const down = key(true), up = key(false);
     if (!locked) setShowScores(false);
     document.addEventListener('keydown', down); document.addEventListener('keyup', up);
     return () => { document.removeEventListener('keydown', down); document.removeEventListener('keyup', up); };
-  }, [locked]);
+  }, [locked, bindings.scores]);
 
   /** Jugando solo: otro modo o mapa se carga aquí mismo, sin salir de la pantalla. */
   function chooseSolo(id: MapId) {
@@ -272,6 +281,38 @@ export function App() {
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
   useEffect(() => { if (locked || inLobby || inResults) setShowOptions(false); }, [locked, inLobby, inResults]);
 
+  // En la sala de espera (en grupo o solo), el engrane y Escape abren el mismo menú.
+  const [lobbyMenu, setLobbyMenu] = useState<'menu' | 'options' | 'kick' | null>(null);
+  const waitingRoom = inLobby || soloLobby;
+  useEffect(() => {
+    if (!waitingRoom) { setLobbyMenu(null); return; }
+    const onKey = (event: KeyboardEvent) => {
+      // Con una ventana abierta (el Archivero), Escape es de esa ventana.
+      if (event.code !== 'Escape' || event.repeat || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      setLobbyMenu((current) => current === null ? 'menu' : current === 'menu' ? null : 'menu');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [waitingRoom]);
+
+  // En partida, Escape abre la pausa (lo hace el navegador al soltar el mouse) y Escape otra vez la cierra. Para volver a
+  // capturar el mouse el navegador exige un clic, así que al cerrarla queda la pantalla de «clic para seguir».
+  const [pauseHidden, setPauseHidden] = useState(false);
+  useEffect(() => { if (!paused) setPauseHidden(false); }, [paused]);
+  useEffect(() => {
+    if (!paused) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== 'Escape' || event.repeat || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      if (showOptions) setShowOptions(false);
+      else if (showKick) setShowKick(false);
+      else if (started) setPauseHidden((hidden) => !hidden);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [paused, showOptions, showKick, started]);
+
   function quitToMenu() { setStarted(false); setShowOptions(false); setStep('home'); if (network.phase === 'local') session.current?.reset(); else void leave(); }
 
   async function leave() { try { await connection.leave(); session.current?.reset(); setMode('solo'); setStep('home'); setStarted(false); setError(''); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); } }
@@ -302,12 +343,12 @@ export function App() {
 
     {locked && <>
 
-      {propHunt && hunt && <HuntOverlay hunt={hunt} />}
+      {propHunt && hunt && <HuntOverlay hunt={hunt} freeCamera={freeCamera} />}
 
       {combat && <>
 
         {(underwater || combat.air < 1) && <div className={`air-meter ${combat.air <= 0.25 ? 'is-low' : ''}`} role="meter" aria-label="Aire" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(combat.air * 100)}>
-          <strong>{combat.air > 0 ? 'AIRE' : '¡SIN AIRE!'}</strong><span><i style={{ width: `${combat.air * 100}%` }} /></span><small>Espacio: subir · C: hundirte</small>
+          <strong>{combat.air > 0 ? 'AIRE' : '¡SIN AIRE!'}</strong><span><i style={{ width: `${combat.air * 100}%` }} /></span><small>{keyLabel(bindings.jump)}: subir · {keyLabel(bindings.crouch)}: hundirte</small>
         </div>}
 
         {!(propHunt && hunt?.role === 'hidden') && <>
@@ -337,23 +378,33 @@ export function App() {
 
     {inResults && !network.lobby?.ffa && <Podium network={network} onAgain={() => session.current?.playAgain()} onLeave={() => { void leave(); }} />}
 
-    {soloLobby && <Lobby network={{ ...network, roomId: '', mapId: selectedMap, sessionId: 'solo', players: [{ id: 'solo', name: guestName, appearance: readCharacterLook(), connected: true }] as unknown as NetworkStatus['players'], lobby: { phase: 'lobby', host: 'solo', ready: [], round: 0, settings: { ...defaultHuntSettings } } }}
+    {soloLobby && <Lobby onMenu={() => setLobbyMenu('menu')} blocked={lobbyMenu !== null} network={{ ...network, roomId: '', mapId: selectedMap, sessionId: 'solo', players: [{ id: 'solo', name: guestName, appearance: readCharacterLook(), connected: true }] as unknown as NetworkStatus['players'], lobby: { phase: 'lobby', host: 'solo', ready: [], round: 0, settings: { ...defaultHuntSettings }, maxPlayers: networkConfig.defaultPlayers } }}
       propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'} solo={{ canEnter: ready && !pending && loadedMap === selectedMap, onMap: chooseSolo }}
       onMode={(next) => chooseSolo(next === 'prop-hunt' ? (isBalneario(selectedMap) ? 'balneario-props' : 'office-tower-props') : (isBalneario(selectedMap) ? 'balneario' : 'office-tower'))}
       onStart={() => { void enter(); }} onLeave={() => setStep('home')} onReady={() => {}} onSettings={() => {}} onFfaSettings={() => {}} onHuntMap={() => {}} onLoadout={() => {}} />}
 
-    {inLobby && <Lobby onMode={(next) => connection.sendLobby({ type: 'mode', mode: next })} onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} onHuntMap={(mapId) => connection.sendLobby({ type: 'hunt-map', mapId })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
+    {inLobby && <Lobby onMaxPlayers={(maxPlayers) => connection.sendLobby({ type: 'max-players', maxPlayers })} onMenu={() => setLobbyMenu('menu')} blocked={lobbyMenu !== null} onMode={(next) => connection.sendLobby({ type: 'mode', mode: next })} onSettings={(next) => connection.sendLobby({ type: 'settings', settings: next })} onFfaSettings={(settings) => connection.sendLobby({ type: 'ffa-settings', settings })} onHuntMap={(mapId) => connection.sendLobby({ type: 'hunt-map', mapId })} network={network} propHunt={propHunt} title={propHunt ? 'Prop Hunt' : 'Todos contra todos'}
       onChat={(text) => connection.sendChat(text)} onKick={(id) => connection.sendKick({ type: 'start', targetId: id })} onLoadout={(weapons) => connection.sendLobby({ type: 'loadout', weapons })} onReady={(ready) => connection.sendLobby({ type: 'ready', ready })} onStart={() => connection.sendLobby({ type: 'start' })} onLeave={() => { void leave(); }} />}
+
+    {waitingRoom && lobbyMenu && <div className="menu-backdrop pause-backdrop lobby-menu"><PauseBoard>
+      {lobbyMenu === 'options' ? <ViewOptions settings={settings} onChange={update} onBack={() => setLobbyMenu('menu')} /> : lobbyMenu === 'kick' ? <KickList network={network} onStart={(id) => connection.sendKick({ type: 'start', targetId: id })} onBack={() => setLobbyMenu('menu')} /> : <>
+        <h2>Menú</h2>
+        <button type="button" autoFocus className="primary wb-btn wb-yellow" onClick={() => setLobbyMenu(null)}>Seguir en la sala <span>↗</span><WbIcon name="stapler" /></button>
+        <button type="button" className="secondary wb-btn wb-blue" onClick={() => setLobbyMenu('options')}>Opciones<WbIcon name="gear" /></button>
+        {inLobby && isRoomHost(network) && network.players.length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setLobbyMenu('kick')}>Expulsar a alguien</button>}
+        <button type="button" className="secondary wb-btn wb-red" onClick={() => { setLobbyMenu(null); if (inLobby) void leave(); else setStep('home'); }}>{inLobby ? 'Salir de la sala' : 'Volver al menú'}<WbIcon name="exit" /></button>
+      </>}
+    </PauseBoard></div>}
 
     {joining && <div className="click-to-play" role="status"><p>Entrando a la sala…</p></div>}
 
     {/* La partida ya empezó: sin menú. El navegador exige un clic para capturar el mouse, así que basta con un clic en cualquier parte. */}
-    {paused && !started && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>Haz clic para jugar</p></div>}
+    {paused && (!started || pauseHidden) && !showOptions && <div className="click-to-play" role="button" tabIndex={0} aria-label="Haz clic para jugar" onClick={() => { void enter(); }} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') void enter(); }}><p>{started ? 'Haz clic para seguir · Esc: menú' : 'Haz clic para jugar'}</p></div>}
 
-    {paused && (started || showOptions) && <div className="menu-backdrop pause-backdrop"><PauseBoard>
+    {paused && ((started && !pauseHidden) || showOptions) && <div className="menu-backdrop pause-backdrop"><PauseBoard>
       {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : showKick ? <KickList network={network} onStart={(id) => connection.sendKick({ type: 'start', targetId: id })} onBack={() => setShowKick(false)} /> : <>
         <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
-        {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{networkConfig.maxPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
+        {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{network.lobby?.maxPlayers ?? networkConfig.defaultPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
         {error && <p role="alert" className="error-message">{error}</p>}
         <button className="primary wb-btn wb-yellow" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setShowOptions(true)}>Opciones<WbIcon name="gear" /></button>
@@ -387,9 +438,9 @@ export function App() {
           {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
         </>}
         <p className="setup-help">
-          <span className="help-item"><span className="help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>moverte</span>
+          <span className="help-item"><span className="help-keys"><kbd>{keyLabel(bindings.forward)}</kbd><kbd>{keyLabel(bindings.left)}</kbd><kbd>{keyLabel(bindings.back)}</kbd><kbd>{keyLabel(bindings.right)}</kbd></span>moverte</span>
           <span className="help-item"><svg className="help-mouse" viewBox="0 0 16 24" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="21" rx="6.5" /><path d="M8 1.5v8M1.5 9.5h13" /></svg>mirar</span>
-          <span className="help-item"><kbd>C</kbd>agacharte</span>
+          <span className="help-item"><kbd>{keyLabel(bindings.crouch)}</kbd>agacharte</span>
           <span className="help-item"><kbd>Esc</kbd>pausa</span>
         </p>
         {network.phase !== 'local' && <button className="setup-options" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
@@ -441,6 +492,8 @@ export function App() {
     {mainMenu && account !== undefined && !showOptions && !switching && !creatingCharacter && !shopping && <AccountChip name={account?.account?.name ?? null} coins={account?.account?.coins} onClick={toggleAccount} />}
     {reward && !locked && <RewardNote reward={reward} onClose={() => setReward(null)} />}
     {loginOpen && <LoginScreen session={account} onSignedIn={(state) => { setAskLogin(false); refreshProfile(state); }} onGuest={() => { setGuest(true); setGuestMode(true); setAskLogin(false); }} />}
+    {!intro && inRoom && network.connection && <ConnectionBadge connection={network.connection} />}
+    {!intro && <DiagnosticsPanel open={showStats} onToggle={() => setShowStats((open) => !open)} diagnostics={diagnostics} inRoom={inRoom} roomLatencyMs={network.latencyMs} />}
     {intro && <IntroSplash ready={ready} onDone={() => setIntro(false)} />}
 
     {shopping && <Treasury session={account ?? null} onBought={setAccount} onClose={() => setShopping(false)} onLogin={() => { setShopping(false); toggleAccount(); }} />}

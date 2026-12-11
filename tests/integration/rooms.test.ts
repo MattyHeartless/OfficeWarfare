@@ -17,7 +17,7 @@ it('da forma a lo que publica una sala y marca si se puede entrar', () => {
   expect(toRoomInfo(base)).toMatchObject({ id: 'x', name: 'Los de contabilidad', players: 2, max: 8, joinable: true });
   expect(toRoomInfo({ ...base, clients: 8 })?.joinable).toBe(false);
   expect(toRoomInfo({ ...base, locked: true })?.joinable).toBe(false);
-  expect(toRoomInfo({ ...base, metadata: { ...base.metadata, phase: 'playing' } })?.joinable).toBe(false);
+  expect(toRoomInfo({ ...base, metadata: { ...base.metadata, phase: 'playing' } })?.joinable).toBe(true);
   expect(toRoomInfo({ ...base, metadata: { ...base.metadata, mode: 'prop-hunt', phase: 'playing' } })?.joinable).toBe(true);
   expect(toRoomInfo({ ...base, metadata: { ...base.metadata, mapId: 'no-existe' } })).toBeNull();
 });
@@ -34,7 +34,7 @@ it('lista las salas con su nombre, deja unirse a una elegida y marca la que ya e
     const list = await until(listRooms, (rows) => rows.length === 2 && rows.every((row) => row.host !== ''));
     expect(list.map((row) => row.name).sort()).toEqual(['Los de contabilidad', 'Sala de Bruno']);
     const mine = list.find((row) => row.id === a.roomId)!;
-    expect(mine).toMatchObject({ host: 'Ana', players: 1, max: networkConfig.maxPlayers, joinable: true, phase: 'lobby' });
+    expect(mine).toMatchObject({ host: 'Ana', players: 1, max: networkConfig.defaultPlayers, joinable: true, phase: 'lobby' });
     // Elegir una sala concreta: entra a esa, no a otra.
     const c = await client.joinById(a.roomId, { ...options, name: 'Carla' }); rooms.push(c); c.onMessage('snapshot', () => undefined); c.onMessage('notice', () => undefined);
     const after = await until(listRooms, (rows) => rows.find((row) => row.id === a.roomId)?.players === 2);
@@ -42,12 +42,17 @@ it('lista las salas con su nombre, deja unirse a una elegida y marca la que ya e
     expect(after.find((row) => row.id === b.roomId)?.players).toBe(1);
     // Un nombre de sala con símbolos no se acepta.
     await expect(client.create(roomConfig.name, { ...options, name: 'Dani', roomName: '<script>' })).rejects.toThrow();
-    // Al empezar la partida, la sala deja de poder unirse.
+    // Quien creó la sala cambia el cupo.
+    a.send('lobby', { type: 'max-players', maxPlayers: 32 });
+    const bigger = await until(listRooms, (rows) => rows.find((row) => row.id === a.roomId)?.max === 32);
+    expect(bigger.find((row) => row.id === a.roomId)?.max).toBe(32);
+    // Con la partida en marcha todavía se puede entrar.
     c.send('lobby', { type: 'ready', ready: true }); await pause(200); a.send('lobby', { type: 'start' });
-    const started = await until(listRooms, (rows) => rows.find((row) => row.id === a.roomId)?.joinable === false);
-    expect(started.find((row) => row.id === a.roomId)).toMatchObject({ joinable: false });
-    expect(started.find((row) => row.id === b.roomId)).toMatchObject({ joinable: true });
-    expect(started[0]!.id).toBe(b.roomId);
+    const started = await until(listRooms, (rows) => rows.find((row) => row.id === a.roomId)?.phase !== 'lobby');
+    expect(started.find((row) => row.id === a.roomId)).toMatchObject({ joinable: true });
+    const late = await client.joinById(a.roomId, { ...options, name: 'Dani' }); rooms.push(late); late.onMessage('snapshot', () => undefined); late.onMessage('notice', () => undefined);
+    const joined = await until(listRooms, (rows) => rows.find((row) => row.id === a.roomId)?.players === 3);
+    expect(joined.find((row) => row.id === a.roomId)?.players).toBe(3);
   } finally {
     for (const r of rooms) { r.reconnection.enabled = false; if (r.connection.isOpen) await r.leave(); }
     await server.gracefullyShutdown(false);

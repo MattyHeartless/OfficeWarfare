@@ -47,6 +47,12 @@ it('reparte el chat a toda la sala con el nombre que puso el servidor y solo en 
     a.send('chat', { type: 'chat', text: '   ' });
     await pause(300);
     expect(heard.get(b.sessionId)).toHaveLength(1);
+    // Otra sala no oye este chat.
+    const other = await client.create(roomConfig.name, { ...options, name: 'Zoe' }); const elsewhere: unknown[] = [];
+    other.onMessage('chat', (m: unknown) => elsewhere.push(m)); other.onMessage('snapshot', () => undefined); other.onMessage('notice', () => undefined);
+    other.send('chat', { type: 'chat', text: 'solo aquí' }); await pause(300);
+    expect(elsewhere).toHaveLength(1); expect(heard.get(b.sessionId)).toHaveLength(1);
+    other.reconnection.enabled = false; await other.leave();
     // Una ráfaga larga se corta en el límite.
     heard.get(a.sessionId)!.length = 0;
     for (let i = 0; i < 12; i++) b.send('chat', { type: 'chat', text: `spam ${i}` });

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
+import './fonts.css';
 import './style.css';
 import { installUiSounds } from './game/ui-sounds';
 const root = document.getElementById('root');

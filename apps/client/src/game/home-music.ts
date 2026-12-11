@@ -3,16 +3,17 @@ import musicUrl from '../../../../assets/optimized/audio/home-theme.mp3?url';
 /** Volumen de la música del menú: de fondo, por debajo de los efectos del juego. */
 const menuVolume = 0.35;
 const fadeMs = 400;
-const mutedKey = 'ow.music-muted.v1';
+// v2: la música viene apagada. Se ignora lo guardado antes, que decía "encendida" aunque nadie lo hubiera elegido.
+const musicKey = 'ow.music-on.v2';
 
 let current: HTMLAudioElement | null = null;
-/** Si la persona silenció la música se recuerda para la próxima vez que abra el juego. */
+/** Apagada de inicio; si la persona la enciende se recuerda para la próxima vez que abra el juego. */
 export function isMusicMuted(): boolean {
-  try { return localStorage.getItem(mutedKey) === '1'; } catch { return false; }
+  try { return localStorage.getItem(musicKey) !== '1'; } catch { return true; }
 }
 /** Silenciar pausa la canción; volver a activarla la empieza desde el principio. */
 export function setMusicMuted(muted: boolean) {
-  try { localStorage.setItem(mutedKey, muted ? '1' : '0'); } catch { /* sin almacenamiento: vale solo mientras esté abierta */ }
+  try { localStorage.setItem(musicKey, muted ? '0' : '1'); } catch { /* sin almacenamiento: vale solo mientras esté abierta */ }
   if (!current) return;
   if (muted) { current.pause(); return; }
   current.currentTime = 0;

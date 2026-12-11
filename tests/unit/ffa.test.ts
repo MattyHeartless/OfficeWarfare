@@ -46,7 +46,8 @@ describe('Todos contra todos', () => {
     s.loaded('b', 'office-tower', f.revision); step(s);
     s.step(new Map([['a', { ...neutralInput(0), fire: true, moveZ: 1, grenade: true }]]));
     expect(s.players.get('a')!.combat.shots).toBe(0); expect(s.players.get('a')!.state.position).toEqual(before.state.position);
-    expect(() => s.addPlayer('c', 'Caro')).toThrow();
+    // Se puede entrar con la partida preparándose.
+    s.addPlayer('c', 'Caro'); expect(s.players.size).toBe(3);
   });
   it('termina por tiempo con empate y conserva resultados aunque lleguen más entradas', () => {
     const s = room(); load(s); s.players.get('a')!.combat.eliminations = 2; s.players.get('b')!.combat.eliminations = 2;

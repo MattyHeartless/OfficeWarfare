@@ -59,7 +59,7 @@ export class ArenaSimulation {
     this.spawnSelector = new SpawnSelector(seed);
     this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed); this.jugs = new PickupSystem('jug', seed);
     this.map = maps[id]; this.environment = new MapRuntime(id); this.resetVests();
-    if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings } };
+    if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings }, maxPlayers: networkConfig.defaultPlayers };
     this.seed = seed; this.withLobby = withLobby;
     if (isHuntMap(id)) { this.hunt = this.newHunt(id); this.environment.seed = this.hunt.state.seed; }
     if (this.lobby && !this.hunt) this.lobby.ffa = { settings: { ...defaultFfaSettings, mapId: ffaMaps.find(m => m === id) ?? 'office-tower' }, revision: 0, loaded: [], deadlineTick: 0, endsTick: 0, result: null };
@@ -126,11 +126,20 @@ export class ArenaSimulation {
   }
   private chooseSpawn(solids: readonly BoxCollider[], others: readonly ArenaPlayer[], id: string): Vec3 | undefined {
     // El piso de práctica conserva sus posiciones de prueba. El edificio reparte entre sus seis pisos.
-    if (!isArena(this.map.id)) return this.map.spawns.find(p => canOccupy(p, movementConfig.standingHeight, solids));
-    return this.spawnSelector.pick(this.map.spawns, solids, others.map(p => p.state.position), this.lastSpawns.get(id));
+    const pick = (points: readonly Vec3[]) => !isArena(this.map.id) ? points.find(p => canOccupy(p, movementConfig.standingHeight, solids))
+      : this.spawnSelector.pick(points, solids, others.map(p => p.state.position), this.lastSpawns.get(id));
+    // Con más personas que puntos de aparición, se usan huecos libres junto a ellos.
+    return pick(this.map.spawns) ?? pick(this.besideSpawns(solids));
+  }
+  /** Lugares con piso alrededor de cada punto de aparición. */
+  private besideSpawns(solids: readonly BoxCollider[]): Vec3[] {
+    return [0.9, 1.8, 2.7].flatMap(r => this.map.spawns.flatMap(s => [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]
+      .map(([x, z]) => ({ x: s.x + x!, y: s.y, z: s.z + z! }))))
+      .filter(p => canOccupy(p, movementConfig.standingHeight, solids) && !canOccupy({ ...p, y: p.y - 0.3 }, movementConfig.standingHeight, solids));
   }
   private placePlayers(players: readonly ArenaPlayer[], tick: number) {
-    if (!isArena(this.map.id)) return;
+    // El piso de práctica usa un punto por persona; solo hace falta repartir si no alcanzan.
+    if (!isArena(this.map.id) && players.length <= this.map.spawns.length) return;
     if (this.hunt) this.environment.seed = this.hunt.state.seed;
     const placed: ArenaPlayer[] = [], plan: { player: ArenaPlayer; position: Vec3 }[] = [];
     for (const player of [...players].sort((a, b) => a.slot - b.slot)) {
@@ -151,7 +160,7 @@ export class ArenaSimulation {
       .sort((a, b) => b.eliminations - a.eliminations || a.deaths - b.deaths || a.id.localeCompare(b.id));
     const eligible = ranking.filter(p => this.players.has(p.id));
     const winners = reason === 'players' || reason === 'loading' ? [] : eligible.filter(p => p.eliminations === eligible[0]?.eliminations).map(p => p.id);
-    ffa.result = { reason, winners, ranking }; lobby.phase = 'results'; this.grenades.clear();
+    ffa.result = { reason, winners, ranking: ranking.slice(0, 128) }; lobby.phase = 'results'; this.grenades.clear();
     if (reason !== 'loading') this.matchSummary = { mode: 'ffa', completed: reason !== 'players', players: [...this.players.values()].map(p => ({
       id: p.id, eliminations: p.combat.eliminations, finds: 0, survived: 0, winner: p.combat.eliminations > 0 && winners.includes(p.id) })) };
   }
@@ -187,6 +196,10 @@ export class ArenaSimulation {
   again(id: string) {
     if (this.lobby?.phase === 'results' && id === this.lobby.host) { this.lobby.phase = 'lobby'; this.lobby.ready = []; }
   }
+  /** Cupo de la sala: solo quien la creó, antes de empezar y nunca menos de quienes ya están. */
+  setMaxPlayers(id: string, maxPlayers: number) {
+    if (this.lobby?.phase === 'lobby' && id === this.lobby.host && maxPlayers >= this.players.size && maxPlayers <= networkConfig.maxPlayers) this.lobby.maxPlayers = maxPlayers;
+  }
   /** Por qué no se puede empezar todavía; null si ya se puede. */
   startBlocker(): 'players' | 'ready' | null {
     const connected = [...this.players.values()].filter(p => p.connected);
@@ -216,19 +229,23 @@ export class ArenaSimulation {
     return true;
   }
   addPlayer(id: string, name: string, appearance: CharacterLook = defaultCharacterLook): ArenaPlayer {
-    if (this.lobby?.ffa && this.lobby.phase !== 'lobby') throw new Error('La partida ya comenzó. Espera a la siguiente.');
     if (this.players.has(id)) throw new Error('El jugador ya pertenece a la sala.');
     const occupied = new Set([...this.players.values()].map((p) => p.slot));
-    const slot = this.map.spawns.findIndex((_, index) => !occupied.has(index));
+    const slot = Array.from({ length: networkConfig.maxPlayers }, (_, index) => index).find((index) => !occupied.has(index)) ?? -1;
     const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.combat.alive).map(playerCollider)];
     const activeHunt = !!this.hunt && this.hunt.state.phase !== 'waiting';
-    const spawn = activeHunt ? this.chooseSpawn(solids, [...this.players.values()].filter(p => p.combat.alive), id)
-      : this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids));
-    if (!spawn || this.players.size >= networkConfig.maxPlayers) throw new Error('La sala está llena.');
+    // Entrar con la partida en marcha: se aparece como al revivir, lejos de los demás.
+    const activeMatch = activeHunt || (!!this.lobby?.ffa && this.lobby.phase !== 'lobby');
+    const spawn = activeMatch ? this.chooseSpawn(solids, [...this.players.values()].filter(p => p.combat.alive), id)
+      : this.map.spawns.find((point) => canOccupy(point, movementConfig.standingHeight, solids)) ?? this.besideSpawns(solids).find((point) => canOccupy(point, movementConfig.standingHeight, solids));
+    if (slot < 0 || !spawn || this.players.size >= (this.lobby?.maxPlayers ?? networkConfig.defaultPlayers)) throw new Error('La sala está llena.');
     const player: ArenaPlayer = { id, name, appearance: structuredClone(appearance), slot, connected: true, yaw: this.map.spawnYaw, pitch: 0, lastProcessedSequence: -1, state: createMovementState(spawn), combat: createCombatState(this.tick) };
     this.hunt?.join(player);
     if (this.lobby && !this.lobby.host) this.lobby.host = id;
-    this.players.set(id, player); this.lockLoadout(player); if (activeHunt) this.lastSpawns.set(id, { ...spawn }); return player;
+    this.players.set(id, player); this.lockLoadout(player); if (activeMatch) this.lastSpawns.set(id, { ...spawn });
+    // Quien llega mientras otros cargan el mapa les da otra vez el plazo completo.
+    if (this.lobby?.ffa && this.lobby.phase === 'loading') this.lobby.ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
+    return player;
   }
   removePlayer(id: string) {
     const leaving = this.players.get(id);

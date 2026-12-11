@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Footsteps, surfaceAt } from '../../apps/client/src/game/footsteps';
-import { wallsBetween } from '../../apps/client/src/game/sound-occlusion';
+import { occlusion } from '../../apps/client/src/game/sound-occlusion';
 import { shotMix } from '../../apps/client/src/game/combat-audio';
 
 /** Cuenta las pisadas de alguien que avanza en línea recta durante `seconds`. */
@@ -24,7 +24,7 @@ describe('pisadas', () => {
     expect(at(3)).toBeGreaterThan(at(10));
     expect(at(25)).toBe(0);
     const wall = (x: number) => ({ min: { x, y: 0, z: -2 }, max: { x: x + 0.2, y: 3, z: 2 } });
-    expect(wallsBetween(ear, { x: 8, y: 1, z: 0 }, [wall(2), wall(5)] as never)).toBe(2);
+    expect(occlusion(ear, { x: 8, y: 1, z: 0 }, [wall(2), wall(5)] as never)).toBe(2);
   });
 
   it('distingue la alfombra por piso', () => {

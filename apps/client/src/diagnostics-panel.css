@@ -1,0 +1,9 @@
+.stats { position: fixed; right: 16px; bottom: 16px; z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-family: 'OW Fira Sans', sans-serif; }
+.stats button { padding: 8px 14px; font: 700 13px 'OW Fira Sans', sans-serif; color: #533728; background: #ead5ae; border: 2px solid #b68b5e; border-radius: 8px; cursor: pointer; }
+.stats-panel { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; padding: 10px 14px; font-size: 12px; color: #e7f1d6; background: #173337e8; border: 1px solid #ecf3db40; border-radius: 8px; }
+.stats-panel dd { margin: 0; text-align: right; font-family: 'OW Fira Sans', sans-serif; }
+/* En la portada, junto a la tarjeta «Hoy trabajamos en», sin tapar la nota amarilla. */
+.is-home:not(.is-setup) .stats { right: 270px; bottom: 20px; }
+/* Jugando no hay clic (mouse capturado): solo el panel, arriba a la derecha y sin tapar el centro. */
+.is-playing .stats { bottom: auto; top: 35%; pointer-events: none; }
+.is-playing .stats button { display: none; }

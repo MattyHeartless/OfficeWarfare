@@ -46,7 +46,7 @@ export function RoomBrowser({ onList, onJoin, disabled }: Props) {
           <small>{room.host ? `Creó la sala: ${room.host} · ` : ''}{phaseLabels[room.phase]}</small></div>
         <span className="room-count" aria-label={`${room.players} de ${room.max} personas`}>{room.players}/{room.max}</span>
         <button type="button" disabled={disabled || !room.joinable} onClick={() => onJoin({ roomId: room.id })}>
-          {room.joinable ? 'Unirse' : room.players >= room.max ? 'Llena' : 'En juego'}</button>
+          {room.joinable ? 'Unirse' : room.players >= room.max ? 'Llena' : 'Cerrada'}</button>
       </li>)}
     </ul>}
   </section>;

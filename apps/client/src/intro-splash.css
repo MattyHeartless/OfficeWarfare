@@ -18,7 +18,7 @@
 
 .intro-stapler { opacity: 0; transform-origin: 52% 49%; filter: drop-shadow(0 calc(var(--s) * .02) calc(var(--s) * .03) #5a3b3240); animation: intro-stapler 800ms cubic-bezier(.34, 1.56, .64, 1) 150ms forwards; }
 
-.intro-skip { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font: 700 13px/1 'Trebuchet MS', 'Segoe UI', sans-serif; letter-spacing: .6px; color: #3d5f78; opacity: 0; animation: intro-fade-in 400ms ease 1800ms forwards; }
+.intro-skip { position: absolute; left: 0; right: 0; bottom: 18px; margin: 0; text-align: center; font: 700 13px/1 'OW Fira Sans', sans-serif; letter-spacing: .6px; color: #3d5f78; opacity: 0; animation: intro-fade-in 400ms ease 1800ms forwards; }
 .intro-splash.is-leaving .intro-skip { display: none; }
 
 @keyframes intro-stapler {

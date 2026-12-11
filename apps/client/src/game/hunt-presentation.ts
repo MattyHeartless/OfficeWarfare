@@ -1,3 +1,4 @@
+import { getBindings, keyLabel } from './key-bindings';
 import { networkConfig } from '@office/game-config';
 import { huntConfig } from '@office/game-config/prop-hunt';
 import type { ArenaPlayer, HuntState } from '@office/protocol';
@@ -57,7 +58,7 @@ export class HuntPresentation {
     let hint = '';
     if (role === 'hidden' && own.combat.alive && hunt.phase !== 'ended') {
       const target = aimedProp(own, yaw, pitch, hunt.seed, solids(), this.mapId);
-      if (target) hint = changesLeft === 0 ? 'Ya no te quedan cambios' : `F: convertirte en ${propTypes.get(target.prop)!.nombre.toLowerCase()}`;
+      if (target) hint = changesLeft === 0 ? 'Ya no te quedan cambios' : `${keyLabel(getBindings().transform)}: convertirte en ${propTypes.get(target.prop)!.nombre.toLowerCase()}`;
     }
     const found = players.filter(p => p.found).length;
     const hud: HuntHUD = {

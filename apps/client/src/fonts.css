@@ -1,0 +1,6 @@
+/* Tipografías incluidas en el juego (licencia SIL OFL, en assets/optimized/fonts): así se ven igual en todos los navegadores. */
+@font-face { font-family: 'OW Fira Sans'; font-weight: 400; font-display: swap; src: url('../../../assets/optimized/fonts/fira-sans-400.woff2') format('woff2'); }
+@font-face { font-family: 'OW Fira Sans'; font-weight: 600; font-display: swap; src: url('../../../assets/optimized/fonts/fira-sans-600.woff2') format('woff2'); }
+@font-face { font-family: 'OW Fira Sans'; font-weight: 700; font-display: swap; src: url('../../../assets/optimized/fonts/fira-sans-700.woff2') format('woff2'); }
+@font-face { font-family: 'OW Fira Sans'; font-weight: 900; font-display: swap; src: url('../../../assets/optimized/fonts/fira-sans-900.woff2') format('woff2'); }
+@font-face { font-family: 'OW Patrick Hand'; font-weight: 400; font-display: swap; src: url('../../../assets/optimized/fonts/patrick-hand-400.woff2') format('woff2'); }

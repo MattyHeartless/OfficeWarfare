@@ -188,6 +188,61 @@
       "source": "assets/optimized/effects/agua/chapuzon.wav",
       "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
       "sha256": "fca60940df9f64a501339cf79b8adfd78c77d0e548eea2f217c6417e33324702"
+    },
+    {
+      "id": "font-fira-sans",
+      "type": "font",
+      "providedBy": "Google Fonts (subconjunto latino)",
+      "source": "https://fonts.google.com/specimen/Fira+Sans",
+      "license": "SIL Open Font License 1.1",
+      "licenseDocument": "assets/optimized/fonts/OFL-fira-sans.txt",
+      "files": [
+        {
+          "path": "assets/optimized/fonts/fira-sans-400.woff2",
+          "sha256": "7b8f0fbf813f59df6e7df17410a84850c3e690f98c90b9273371ef83796f8bc5"
+        },
+        {
+          "path": "assets/optimized/fonts/fira-sans-600.woff2",
+          "sha256": "f3cc7b2756c566cf8172bfd269d805c4a1eb953f6b6ce8bf2b2ddf49c5422189"
+        },
+        {
+          "path": "assets/optimized/fonts/fira-sans-700.woff2",
+          "sha256": "811e73619cc2909792e8fa134c8d1ed714b898310dd4cc218fc29e40a5dc2890"
+        },
+        {
+          "path": "assets/optimized/fonts/fira-sans-900.woff2",
+          "sha256": "82064b833cdee02c6ea6285793269d98d018a5e85313e487eb995dbfd4d3e6f0"
+        }
+      ]
+    },
+    {
+      "id": "font-patrick-hand",
+      "type": "font",
+      "providedBy": "Google Fonts (subconjunto latino)",
+      "source": "https://fonts.google.com/specimen/Patrick+Hand",
+      "license": "SIL Open Font License 1.1",
+      "licenseDocument": "assets/optimized/fonts/OFL-patrick-hand.txt",
+      "files": [
+        {
+          "path": "assets/optimized/fonts/patrick-hand-400.woff2",
+          "sha256": "42156e008dd5fc3000679ff4e9ba9cbd3f417b6317c6dcbe11a12e9c87a09b28"
+        }
+      ]
+    },
+    {
+      "id": "ow-m4-fire",
+      "type": "audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Archivo m4shoot.wav entregado el 10 de diciembre de 2026; recortado a 0.55 s, mono, 48 kHz y volumen igualado. No se indicó con qué herramienta o fuente se obtuvo.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/weapons/ow-m4/fire.wav",
+          "sha256": "2fc0fb85ef481ac3faa4fa8e134d5ce2d5d5c658f86e0e503e0d14a4df4fafc7"
+        }
+      ]
     }
   ]
 }

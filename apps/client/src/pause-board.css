@@ -1,5 +1,5 @@
 /* Pausa: pizarra blanca sobre ruedas, con letra de marcador. Los bordes de los botones se dibujan "temblorosos" con un filtro SVG. */
-.arena { --wb-ink: #2b3a67; --wb-hand: 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive; }
+.arena { --wb-ink: #2b3a67; --wb-hand: 'OW Patrick Hand', 'OW Fira Sans', cursive; }
 .pause-backdrop { justify-content: center; align-items: center; background: #10262a8c; }
 .pause-menu.whiteboard { display: block; width: min(580px, 92vw); margin-block: auto; position: relative; filter: drop-shadow(0 18px 22px #00000066); }
 
@@ -53,7 +53,7 @@
 .arena:not(.is-playing):not(.is-home) .top-bar { top: 18px; left: 22px; right: 22px; align-items: flex-start; }
 .arena:not(.is-playing):not(.is-home) .wordmark { gap: 10px; padding: 6px 14px 6px 10px; border: 2px solid #b78d62; border-radius: 7px; background: #fbf1d6; color: #3a2b1e; text-shadow: none; box-shadow: 0 3px 0 #0000002e; transform: rotate(-1deg); letter-spacing: -2px; }
 .arena:not(.is-playing):not(.is-home) .wordmark span { font-size: 12px; letter-spacing: 1.5px; line-height: 1.15; padding-left: 10px; border-left: 2px solid #3a2b1e55; }
-.arena:not(.is-playing):not(.is-home) .map-tag, .arena:not(.is-playing):not(.is-home) .build-tag { padding: 8px 16px; border-radius: 6px; background: #fbf1d6; color: #3a2b1e; font: 700 13px/1 'Trebuchet MS', sans-serif; letter-spacing: .3px; text-shadow: none; box-shadow: 0 3px 0 #0000002e; }
+.arena:not(.is-playing):not(.is-home) .map-tag, .arena:not(.is-playing):not(.is-home) .build-tag { padding: 8px 16px; border-radius: 6px; background: #fbf1d6; color: #3a2b1e; font: 700 13px/1 'OW Fira Sans', sans-serif; letter-spacing: .3px; text-shadow: none; box-shadow: 0 3px 0 #0000002e; }
 .arena:not(.is-playing):not(.is-home) .map-tag span, .arena:not(.is-playing):not(.is-home) .build-tag span { color: #7a6a52; }
 .arena:not(.is-playing):not(.is-home) .floor-label { padding: 7px 12px; border-radius: 6px; background: #fbf1d6; color: #3a2b1e; text-shadow: none; box-shadow: 0 3px 0 #0000002e; }
 .arena:not(.is-playing):not(.is-home) .floor-label span { color: #b0562a; }

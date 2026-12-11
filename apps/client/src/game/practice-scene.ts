@@ -56,7 +56,7 @@ export function createPracticeScene(engine: AbstractEngine) {
   }
   function label(name: string, text: string, x: number, y: number, z: number, width: number, bg = '#233c3e', fg = '#e4f0cf') {
     const texture = new DynamicTexture(name, { width: 1024, height: 256 }, scene, false);
-    texture.drawText(text, null, 160, 'bold 76px sans-serif', fg, bg, true);
+    texture.drawText(text, null, 160, "bold 76px 'OW Fira Sans', sans-serif", fg, bg, true);
     const mat = new StandardMaterial(`${name}-label`, scene); mat.diffuseTexture = texture;
     mat.emissiveColor = new Color3(0.5, 0.5, 0.5); mat.backFaceCulling = false;
     const plane = MeshBuilder.CreatePlane(name, { width, height: width / 4 }, scene);

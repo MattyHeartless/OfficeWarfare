@@ -22,14 +22,55 @@ const effectProfile: Record<string, { base: number; reference: number; maximum: 
   boton: { base: 0.7, reference: 1.5, maximum: 12 },
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
 };
-/** Un muro en medio baja el volumen y apaga los agudos. */
-const blockedGain = 0.4, blockedCutoff = 900;
-export function shotMix(source: Vec3, listener: Vec3, yaw: number, local: boolean, reference: number, maximum: number) {
+/** Un disparo llega más lejos que un ruido cualquiera: su volumen cae más despacio con la distancia. */
+const shotRolloff = 0.7;
+export function shotMix(source: Vec3, listener: Vec3, yaw: number, local: boolean, reference: number, maximum: number, rolloff = 1) {
   if (local) return { gain: 1, pan: 0 };
   const dx=source.x-listener.x, dy=source.y-listener.y, dz=source.z-listener.z;
   const distance=Math.hypot(dx,dy,dz), horizontal=Math.hypot(dx,dz);
-  return { gain: distance>=maximum ? 0 : reference/Math.max(reference,distance)*(1-(distance/maximum)**2),
+  return { gain: distance>=maximum ? 0 : (reference/Math.max(reference,distance))**rolloff*(1-(distance/maximum)**2),
     pan: horizontal<0.001 ? 0 : Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/horizontal)) };
+}
+/**
+ * Cómo suena de verdad algo que viene de lejos, de atrás o tapado: pierde agudos con la distancia, por la
+ * espalda se oye un poco más opaco, cada pared quita volumen y brillo, y de lejos queda más eco que sonido directo.
+ */
+export function shapeSound(mix: { gain: number; pan: number }, source: Vec3, listener: Vec3, yaw: number, occlusion: number) {
+  const dx=source.x-listener.x, dz=source.z-listener.z, flat=Math.hypot(dx,dz), distance=Math.hypot(dx,source.y-listener.y,dz);
+  const behind=flat<0.001 ? 0 : Math.max(0,-(dx*Math.sin(yaw)+dz*Math.cos(yaw))/flat);
+  const air=20000/(1+Math.max(0,distance-10)/35);
+  const wall=occlusion>0 ? 20000*0.06**Math.min(1,occlusion)/(1+Math.max(0,occlusion-1)) : 20000;
+  return { gain: mix.gain*0.42**occlusion*(1-0.1*behind),
+    // Nunca todo en un solo oído, y muy de cerca casi al centro.
+    pan: mix.pan*0.85*Math.min(1,0.4+flat/3),
+    cutoff: Math.min(air,wall)*(1-0.25*behind),
+    echo: Math.min(0.14,distance/180)+Math.min(0.08,occlusion*0.08) };
+}
+type Shaped = ReturnType<typeof shapeSound>;
+/** Lo tuyo: de frente, completo y con apenas un poco de eco del lugar. */
+const own = (gain = 1): Shaped => ({ gain, pan: 0, cutoff: 20000, echo: 0.06 });
+/** Eco de habitación hecho en el momento: ruido que se apaga en medio segundo largo. */
+function roomImpulse(context: AudioContext) {
+  const length=Math.floor(context.sampleRate*0.7), impulse=context.createBuffer(2,length,context.sampleRate);
+  for(let channel=0;channel<2;channel++){
+    const data=impulse.getChannelData(channel);let smooth=0;
+    for(let i=0;i<length;i++){smooth+=((Math.random()*2-1)-smooth)*0.5;data[i]=smooth*(1-i/length)**3;}
+  }
+  return impulse;
+}
+/** Margen con el que se programan las ráfagas, en segundos: absorbe que los avisos lleguen disparejos. */
+const burstMargin = 0.07;
+/**
+ * Cuándo debe sonar un disparo automático. El servidor dispara a ritmo exacto pero sus avisos llegan
+ * disparejos, así que se programa por el paso del servidor y no por la hora de llegada. `offset` es lo que
+ * hay que sumar a la hora del servidor para obtener la del audio; se devuelve para el disparo siguiente.
+ */
+export function burstTime(offset: number | undefined, shotSeconds: number, now: number) {
+  let next = offset ?? now + burstMargin - shotSeconds;
+  const when = next + shotSeconds;
+  if (when > now + 0.25 || when < now - 0.3) next = now + burstMargin - shotSeconds;
+  else if (when < now) next += now - when + 0.02;
+  return { offset: next, when: next + shotSeconds };
 }
 /** Elige una variación al azar (`roll` entre 0 y 1) que no sea la anterior. */
 export function pickVariant(count: number, last: number, roll: number) {
@@ -37,7 +78,7 @@ export function pickVariant(count: number, last: number, roll: number) {
   const pick = Math.min(count - 2, Math.floor(roll * (count - 1)));
   return pick >= last && last >= 0 ? pick + 1 : pick;
 }
-interface Voice { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
+interface Voice { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; nodes: AudioNode[] }
 /** Un buffer por arma, voces acotadas y AudioContext activado mediante gesto de entrada. */
 export class CombatAudio {
   private context: AudioContext | null = null;
@@ -47,6 +88,21 @@ export class CombatAudio {
   private output(context: AudioContext) {
     if (!this.muffler) { this.muffler = context.createBiquadFilter(); this.muffler.type = 'lowpass'; this.muffler.connect(context.destination); this.setUnderwater(this.submerged); }
     return this.muffler;
+  }
+  private room: ConvolverNode | null = null;
+  private echoInput(context: AudioContext) {
+    if (!this.room) { this.room = context.createConvolver(); this.room.buffer = roomImpulse(context); this.room.connect(this.output(context)); }
+    return this.room;
+  }
+  /** Fuente → agudos → volumen → lado → salida, con una parte hacia el eco. */
+  private chain(context: AudioContext, buffer: AudioBuffer, shaped: Shaped, volume: number) {
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner(),echo=context.createGain();
+    source.buffer=buffer;filter.type='lowpass';filter.frequency.value=shaped.cutoff;gain.gain.value=shaped.gain*volume;pan.pan.value=shaped.pan;echo.gain.value=shaped.echo;
+    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.output(context));pan.connect(echo);echo.connect(this.echoInput(context));
+    const nodes=[source,filter,gain,pan,echo];
+    // El eco sigue sonando solo: aquí se sueltan las piezas de esta voz.
+    const free=()=>{for(const node of nodes)node.disconnect();};
+    return { source, filter, gain, pan, echo, nodes, free };
   }
   setUnderwater(under: boolean) {
     this.submerged = under;
@@ -67,6 +123,8 @@ export class CombatAudio {
   /** Variaciones del disparo de cada arma (una sola en la mayoría). */
   private buffers = new Map<WeaponAssetId, AudioBuffer[]>();
   private lastVariant = new Map<WeaponAssetId, number>();
+  /** Reloj de ráfaga de cada tirador. */
+  private bursts = new Map<string, number>();
   private extraBytes = new Map<string, ArrayBuffer>();
   private extraBuffers = new Map<string, AudioBuffer>();
   private reloadElement: HTMLAudioElement | null = null;
@@ -76,7 +134,7 @@ export class CombatAudio {
   private effectBuffers = new Map<string, AudioBuffer>();
   private reloadsStarted = 0;
   private reloadVoice: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private loop: { source: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode } | null = null;
+  private loop: ReturnType<CombatAudio['emit']> = null;
   private decoding: Promise<void> | null = null;
   private voices = new Set<Voice>();
   private disposed = false;
@@ -118,27 +176,27 @@ export class CombatAudio {
     })();
     await this.decoding;
   }
-  fire(source: Vec3, listener: Vec3, yaw: number, local: boolean, weapon: WeaponAssetId = this.id, blocked = false) {
+  fire(source: Vec3, listener: Vec3, yaw: number, local: boolean, weapon: WeaponAssetId = this.id, occlusion = 0, burst?: { shooter: string; seconds: number }) {
     const context=this.context, variants=this.buffers.get(weapon), config=weaponAssets[weapon].audio;
     if(this.disposed||context?.state!=='running'||!variants?.length)return;
     // Con varias variaciones se elige una al azar sin repetir la anterior, y el tono cambia un 3 % arriba o abajo.
     const index=pickVariant(variants.length,this.lastVariant.get(weapon)??-1,Math.random());this.lastVariant.set(weapon,index);
     const buffer=variants[index]!;
-    const mix=shotMix(source,listener,yaw,local,config.referenceDistance,config.maxDistance);
+    const mix=shotMix(source,listener,yaw,local,config.referenceDistance,config.maxDistance,shotRolloff);
     if(mix.gain<=0)return;
     while(this.voices.size>=config.maxVoices) {
       const oldest=this.voices.values().next().value!;oldest.source.stop();this.release(oldest);this.stolen++;
     }
-    const voice:Voice={source:context.createBufferSource(),gain:context.createGain(),pan:context.createStereoPanner()};
-    voice.source.buffer=buffer;if(variants.length>1)voice.source.playbackRate.value=0.97+Math.random()*0.06;voice.gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);voice.pan.pan.value=mix.pan;
-    if(blocked){const filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=blockedCutoff;voice.source.connect(filter);filter.connect(voice.gain);}
-    else voice.source.connect(voice.gain);
-    voice.gain.connect(voice.pan);voice.pan.connect(this.output(context));
-    voice.source.onended=()=>this.release(voice);this.voices.add(voice);voice.source.start();this.started++;this.lastMix=mix;
+    const voice:Voice=this.chain(context,buffer,local?own():shapeSound(mix,source,listener,yaw,occlusion),config.gain);
+    // Una diferencia mínima de tono evita que una ráfaga suene a la misma grabación repetida.
+    voice.source.playbackRate.value=variants.length>1?0.97+Math.random()*0.06:0.985+Math.random()*0.03;
+    let when=0;
+    if(burst){const plan=burstTime(this.bursts.get(burst.shooter),burst.seconds,context.currentTime);this.bursts.set(burst.shooter,plan.offset);when=plan.when;}
+    voice.source.onended=()=>this.release(voice);this.voices.add(voice);voice.source.start(when);this.started++;this.lastMix=mix;
   }
   private release(voice: Voice) {
     if(!this.voices.delete(voice))return;
-    voice.source.disconnect();voice.gain.disconnect();voice.pan.disconnect();voice.source.onended=null;
+    for(const node of voice.nodes)node.disconnect();voice.source.onended=null;
   }
   reload(weapon: WeaponAssetId = this.id, empty = false) {
     const context=this.context;if(this.disposed||context?.state!=='running')return;
@@ -171,79 +229,75 @@ export class CombatAudio {
     oscillator.connect(gain);gain.connect(this.output(context));oscillator.start();oscillator.stop(now+0.12);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
   }
-  /** Reproduce un buffer con volumen por distancia, paneo y, si hay un muro en medio, apagado de agudos. */
-  private emit(buffer: AudioBuffer, volume: number, mix: { gain: number; pan: number }, blocked: boolean, loop = false) {
-    const context=this.context;if(!context||(!loop&&mix.gain<=0.005))return null;
-    const source=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();
-    source.buffer=buffer;source.loop=loop;filter.type='lowpass';filter.frequency.value=blocked?blockedCutoff:20000;
-    gain.gain.value=mix.gain*volume*(blocked?blockedGain:1);pan.pan.value=mix.pan;
-    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.output(context));
-    const nodes={source,gain,pan,filter};
-    if(!loop)source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
-    source.start();return nodes;
+  /** Reproduce un buffer ya acomodado según de dónde viene y qué lo tapa. */
+  private emit(buffer: AudioBuffer, volume: number, shaped: Shaped, loop = false) {
+    const context=this.context;if(!context||(!loop&&shaped.gain<=0.005))return null;
+    const nodes=this.chain(context,buffer,shaped,volume);
+    nodes.source.loop=loop;
+    if(!loop)nodes.source.onended=nodes.free;
+    nodes.source.start();return nodes;
   }
-  /** Sonido del mundo (puertas, ascensor, taza) que viene de un punto: volumen por distancia, paneo y muros. */
-  spatial(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean, volume = 1) {
+  /** Sonido del mundo (puertas, ascensor, taza) que viene de un punto. */
+  spatial(name: string, source: Vec3, listener: Vec3, yaw: number, occlusion: number, volume = 1) {
     const buffer=this.effectBuffers.get(name),profile=effectProfile[name];
     if(this.disposed||this.context?.state!=='running'||!buffer||!profile)return;
-    this.emit(buffer,profile.base*volume,shotMix(source,listener,yaw,false,profile.reference,profile.maximum),blocked);
+    const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum);
+    this.emit(buffer,profile.base*volume,shapeSound(mix,source,listener,yaw,occlusion));
   }
   private stepTurn = 0;
   /**
-   * Pisada de alguien. `walls` = cosas sólidas entre tú y esa persona: una apaga el sonido, dos lo dejan apenas
-   * audible y tres o más no dejan pasar nada. Las propias se oyen bajito y sin lado.
+   * Pisada de alguien. `occlusion` = cuánto tapa lo que hay en medio: con dos paredes y media ya no se oye.
+   * Las propias se oyen bajito y sin lado.
    */
-  step(surface: 'alfombra' | 'paso', volume: number, source: Vec3, listener: Vec3, yaw: number, walls: number, own: boolean) {
+  step(surface: 'alfombra' | 'paso', volume: number, source: Vec3, listener: Vec3, yaw: number, occlusion: number, mine: boolean) {
     const buffer=this.effectBuffers.get(`${surface}_${1+(this.stepTurn++%2)}`);
-    if(this.disposed||this.context?.state!=='running'||!buffer||walls>=3)return;
-    const mix=own?{gain:0.35,pan:0}:shotMix(source,listener,yaw,false,2.5,20);
+    if(this.disposed||this.context?.state!=='running'||!buffer||occlusion>=2.5)return;
+    const shaped=mine?own(0.35):shapeSound(shotMix(source,listener,yaw,false,2.5,20),source,listener,yaw,occlusion);
     // La alfombra amortigua.
-    const nodes=this.emit(buffer,volume*(surface==='alfombra'?0.6:0.85)*(walls>=2?0.35:1),mix,walls>0);
+    const nodes=this.emit(buffer,volume*(surface==='alfombra'?0.6:0.85),shaped);
     if(nodes)nodes.source.playbackRate.value=0.93+Math.random()*0.14;
   }
   private ejectionLast = new Map<string, number>();
   private inkTurn = 0;
   /** Sonido de lo que escupe un arma. */
-  ejection(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean, minGapMs = 70) {
+  ejection(name: string, source: Vec3, listener: Vec3, yaw: number, occlusion: number, minGapMs = 70) {
     const context=this.context,sound=name==='ink'?`ink_${1+(this.inkTurn++%2)}`:name;
     const buffer=this.effectBuffers.get(sound),profile=effectProfile[sound];
     if(this.disposed||context?.state!=='running'||!buffer||!profile)return;
     const now=performance.now();if(now-(this.ejectionLast.get(name)??-Infinity)<minGapMs)return;this.ejectionLast.set(name,now);
     const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum);
-    this.emit(buffer,profile.base,mix,blocked);
+    this.emit(buffer,profile.base,shapeSound(mix,source,listener,yaw,occlusion));
   }
   /** Recarga de otro jugador: se oye desde donde está. */
-  reloadAt(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, blocked: boolean) {
+  reloadAt(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, occlusion: number) {
     const buffer=this.reloadBuffers.get(weapon),config=weaponAssets[weapon].audio;
     if(this.disposed||this.context?.state!=='running'||!buffer)return;
-    this.emit(buffer,config.reloadGain*0.8,shotMix(source,listener,yaw,false,config.referenceDistance,config.maxDistance*0.6),blocked);
+    this.emit(buffer,config.reloadGain*0.8,shapeSound(shotMix(source,listener,yaw,false,config.referenceDistance,config.maxDistance*0.6),source,listener,yaw,occlusion));
   }
   /** Bucle (motor del ascensor): arranca, se acomoda cada cuadro y se detiene. */
   loopStart(name: string) {
     const buffer=this.effectBuffers.get(name);
     if(this.disposed||this.context?.state!=='running'||!buffer||this.loop)return;
-    this.loop=this.emit(buffer,effectProfile[name]?.base??0.3,{gain:0.0001,pan:0},false,true);
+    this.loop=this.emit(buffer,effectProfile[name]?.base??0.3,own(0.0001),true);
   }
-  loopMove(name: string, source: Vec3, listener: Vec3, yaw: number, blocked: boolean) {
+  loopMove(name: string, source: Vec3, listener: Vec3, yaw: number, occlusion: number) {
     const loop=this.loop,profile=effectProfile[name];if(!loop||!profile)return;
-    const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum);
-    loop.gain.gain.value=mix.gain*profile.base*(blocked?blockedGain:1);loop.pan.pan.value=mix.pan;loop.filter.frequency.value=blocked?blockedCutoff:20000;
+    const shaped=shapeSound(shotMix(source,listener,yaw,false,profile.reference,profile.maximum),source,listener,yaw,occlusion);
+    loop.gain.gain.value=shaped.gain*profile.base;loop.pan.pan.value=shaped.pan;loop.filter.frequency.value=shaped.cutoff;loop.echo.gain.value=shaped.echo;
   }
   loopStop() {
     const loop=this.loop;if(!loop)return;
-    this.loop=null;try{loop.source.stop();}catch{/* ya terminó */}loop.source.disconnect();loop.filter.disconnect();loop.gain.disconnect();loop.pan.disconnect();
+    this.loop=null;try{loop.source.stop();}catch{/* ya terminó */}loop.free();
   }
   /** Papel atorado tras el último disparo de la impresora: suena unos instantes después, desde donde está el arma. */
-  jam(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, local: boolean, blocked: boolean) {
+  jam(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, local: boolean, occlusion: number) {
     const config: WeaponAssetDefinition['audio']=weaponAssets[weapon].audio,buffer=this.extraBuffers.get(`${weapon}:atorada`),context=this.context;
     if(this.disposed||context?.state!=='running'||!buffer)return;
     const mix=shotMix(source,listener,yaw,local,config.referenceDistance,config.maxDistance);
     if(mix.gain<=0.005)return;
-    const node=context.createBufferSource(),gain=context.createGain(),pan=context.createStereoPanner();
-    node.buffer=buffer;gain.gain.value=mix.gain*config.gain*(blocked?blockedGain:1);pan.pan.value=mix.pan;
-    node.connect(gain);gain.connect(pan);pan.connect(this.output(context));
-    node.onended=()=>{node.disconnect();gain.disconnect();pan.disconnect();};
-    node.start(context.currentTime+(config.jamDelaySeconds??0));
+    const nodes=this.chain(context,buffer,local?own():shapeSound(mix,source,listener,yaw,occlusion),config.gain);
+    nodes.source.onended=nodes.free;
+    nodes.source.start(context.currentTime+(config.jamDelaySeconds??0));
   }
   /** Se cambió de arma o se sacó un arrojable a media recarga. */
   cancelReload() { this.stopReload(); }

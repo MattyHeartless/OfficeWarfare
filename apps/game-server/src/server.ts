@@ -13,6 +13,9 @@ export function createGameServer(options: ServerOptions = {}): Server {
   }
   const transport = new WebSocketTransport({
     maxPayload: networkConfig.maxMessageBytes,
+    // Comprime lo que se manda (el navegador lo abre solo). Los envíos se parecen mucho entre sí,
+    // así que cada conexión recuerda el anterior. Lo muy corto (pings) va tal cual.
+    perMessageDeflate: { threshold: 512, zlibDeflateOptions: { level: 3 } },
     beforeUpgrade: (request) => {
       const origin = request.headers.get('origin');
       const allowed = !origin || origins.some((entry) => entry === origin ||

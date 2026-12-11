@@ -122,17 +122,17 @@ export interface ImpactProfile {
 }
 /** Proyectil y marca de cada arma: solo presentación, no cambia el daño ni lo que decide el servidor. */
 export const weaponEffects = {
-  'ow-2000': { projectile: { model: 'bullet', scale: 8, speed: 120, spin: 0, trail: { color: '#ffd173', width: 0.03, maxLength: 3, alpha: 0.55 } },
+  'ow-2000': { projectile: { model: 'bullet', scale: 8, speed: 360, spin: 0, trail: { color: '#ffd173', width: 0.03, maxLength: 3, alpha: 0.55 } },
     impact: { kind: 'hole', size: 0.12, lifetimeSeconds: null, flashColor: '#d8f39b' } },
-  'ow-m4': { projectile: { model: 'bullet', scale: 8, speed: 120, spin: 0, trail: { color: '#ffd173', width: 0.03, maxLength: 3, alpha: 0.55 } },
+  'ow-m4': { projectile: { model: 'bullet', scale: 8, speed: 900, spin: 0, trail: { color: '#ffd173', width: 0.03, maxLength: 3, alpha: 0.55 } },
     impact: { kind: 'hole', size: 0.096, lifetimeSeconds: null, flashColor: '#ffd84a' } },
-  'ow-engrapadora': { projectile: { model: 'grapa', scale: 3, speed: 90, spin: 0, trail: { color: '#cfd6de', width: 0.012, maxLength: 1.5, alpha: 0.5 } },
+  'ow-engrapadora': { projectile: { model: 'grapa', scale: 3, speed: 160, spin: 0, trail: { color: '#cfd6de', width: 0.012, maxLength: 1.5, alpha: 0.5 } },
     impact: { kind: 'staple', size: 0.075, lifetimeSeconds: null, flashColor: '#e4eaf2' } },
   // El haz ya es largo y brillante: no lleva estela.
-  'ow-rayo': { projectile: { model: 'rayo-laser', scale: 1.5, speed: 160, spin: 0, trail: null },
+  'ow-rayo': { projectile: { model: 'rayo-laser', scale: 1.5, speed: 3000, spin: 0, trail: null },
     impact: { kind: 'scorch', size: 0.14, lifetimeSeconds: null, flashColor: '#ff5a3a' } },
   // La hoja va más lenta a propósito para que se vea; se queda pegada 30 s y se desvanece.
-  'ow-impresora': { projectile: { model: 'hoja', scale: 1, speed: 60, spin: 5, trail: { color: '#ffffff', width: 0.02, maxLength: 1, alpha: 0.25 } },
+  'ow-impresora': { projectile: { model: 'hoja', scale: 1, speed: 100, spin: 5, trail: { color: '#ffffff', width: 0.02, maxLength: 1, alpha: 0.25 } },
     impact: { kind: 'sheet', size: 0.11, lifetimeSeconds: 30, flashColor: '#ffffff' } },
   // El teclado no dispara nada: estos valores no se usan.
   'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } },

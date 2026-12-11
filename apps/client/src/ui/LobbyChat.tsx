@@ -9,14 +9,16 @@ interface Props { entries: readonly ChatEntry[]; me: string; onSend(text: string
 export function LobbyChat({ entries, me, onSend }: Props) {
   const [text, setText] = useState('');
   const list = useRef<HTMLOListElement>(null);
-  const lastSent = useRef(0);
+  /** Segundos que faltan para poder escribir otra vez. */
+  const [wait, setWait] = useState(0);
+  useEffect(() => { if (!wait) return; const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer); }, [wait]);
   useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; }, [entries.length]);
   function submit(event: FormEvent) {
     event.preventDefault();
     const clean = text.trim();
-    // Igual que el servidor, no deja más de un mensaje cada tanto: el texto se conserva para reenviarlo.
-    if (!clean || Date.now() - lastSent.current < chatConfig.minIntervalMs) return;
-    lastSent.current = Date.now(); onSend(clean); setText('');
+    // Igual que el servidor, un mensaje cada tanto: el texto se conserva para enviarlo después.
+    if (!clean || wait) return;
+    setWait(Math.ceil(chatConfig.minIntervalMs / 1000)); onSend(clean); setText('');
   }
   return <section className="lobby-chat" aria-label="Chat de la sala">
     <h3>Chat</h3>
@@ -26,7 +28,7 @@ export function LobbyChat({ entries, me, onSend }: Props) {
     </ol>
     <form onSubmit={submit}>
       <input aria-label="Mensaje" placeholder="Escribe un mensaje" autoComplete="off" maxLength={chatConfig.maxLength} value={text} onChange={(event) => setText(event.target.value)} />
-      <button type="submit" disabled={!text.trim()}>Enviar</button>
+      <button type="submit" disabled={!!wait || !text.trim()}>{wait ? `Espera ${wait} s` : 'Enviar'}</button>
     </form>
   </section>;
 }

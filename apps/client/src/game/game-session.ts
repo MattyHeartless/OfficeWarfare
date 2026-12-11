@@ -35,6 +35,8 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { InputManager } from './input-manager';
 import { FixedLoop } from './fixed-loop';
 import { PerformanceMonitor } from './performance-monitor';
+import { flyCamera, stillInput } from './free-camera';
+import type { PropView } from './free-camera';
 import type { Diagnostics } from './performance-monitor';
 import { NetworkManager } from '../network/network-manager';
 import type { JoinTarget } from '../network/network-manager';
@@ -48,13 +50,14 @@ import type { CombatState } from '@office/protocol';
 import { CombatAudio } from './combat-audio';
 import { createGrenadeEffects } from './grenade-effects';
 import { blastWalls, clearance } from './blast-walls';
-import { soundBlocked, wallsBetween } from './sound-occlusion';
+import { occlusion } from './sound-occlusion';
+import { aimPoint } from './impact';
 import { Footsteps, gaits, surfaceAt } from './footsteps';
 import type { GrenadeEffects } from './grenade-effects';
 import { CombatPresentation } from './combat-presentation';
 import type { CombatHUD } from './combat-presentation';
 import type { WeaponModelSnapshot } from './weapon-model';
-export interface SessionCallbacks { onUnderwater(under: boolean): void; onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
+export interface SessionCallbacks { onFreeCamera(active: boolean): void; onUnderwater(under: boolean): void; onHunt(hud: HuntHUD): void; onArea(floor: number): void; onCombat(hud: CombatHUD): void; onLock(locked: boolean): void; onError(message: string): void; onDiagnostics(data: Diagnostics): void; onNetwork(status: NetworkStatus): void }
 export interface DebugSnapshot { mug: ReturnType<GrenadeEffects['stats']>; state: MovementState; intent: ReturnType<InputManager['read']>; effects: ReturnType<BulletEffects['stats']>; yaw: number; pitch: number; locked: boolean; tick: number; backend: string; fov: number; cameraY: number; renderScale: number; diagnostics: Diagnostics | null; network: ReturnType<NetworkManager['debug']>; remoteAvatars: number; avatarModels: ReturnType<RemoteAvatars['snapshot']>; weapon: WeaponModelSnapshot; combat: CombatState; audio: ReturnType<CombatAudio['snapshot']>; map: { id: string; environment: ArenaSimulation['environment']['state']; visual: unknown }; hunt: unknown }
 declare global { interface Window { __officeDebug?: { snapshot(): DebugSnapshot } } }
 export async function createGameSession(host: HTMLElement, callbacks: SessionCallbacks, mapId: MapId = 'office-tower', sharedNetwork?: NetworkManager) {
@@ -101,7 +104,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const waterSounds = new WaterSounds();
     const earPosition = () => ({ x: current.position.x, y: current.position.y + 1.6, z: current.position.z });
     const worldSolids = () => network.active ? network.solids() : local.environment.solids(local.tick);
-    const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); };
+    const emitSound = (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, occlusion(ear, source, worldSolids())); };
     let deathStart: number | null = null; const deathRoll = (Math.random() < 0.5 ? -1 : 1) * 1.1;
     const pickupEffects = await createPickupEffects(world.scene);
     const pickupSeen: Partial<Record<PickupKind, boolean[]>> = {};
@@ -122,12 +125,12 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     };
     world.setAudioSink?.({ play: emitSound, playNearest: emitNearest, motor: {
       start: () => combatAudio.loopStart('ascensor_motor'),
-      move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, soundBlocked(ear, source, worldSolids())); },
+      move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, occlusion(ear, source, worldSolids())); },
       stop: () => combatAudio.loopStop() } });
     // Casquillos de los demás: el piso es el de la planta donde caen.
     const worldEjections = await createEjections(world.scene, {
       suelo: (pos) => isTower(mapId) ? Math.max(0, Math.floor((pos.y + 0.05) / 3.6)) * 3.6 : 0,
-      alRebotar: (weaponId, pos) => { const ear = earPosition(), at = { x: pos.x, y: pos.y, z: pos.z }; combatAudio.ejection(weaponId === 'ow-m4' ? 'casing_rifle' : weaponId === 'ow-engrapadora' ? 'casing_staple' : 'casing_pistol', at, ear, input.yaw, soundBlocked(ear, at, worldSolids())); }
+      alRebotar: (weaponId, pos) => { const ear = earPosition(), at = { x: pos.x, y: pos.y, z: pos.z }; combatAudio.ejection(weaponId === 'ow-m4' ? 'casing_rifle' : weaponId === 'ow-engrapadora' ? 'casing_staple' : 'casing_pistol', at, ear, input.yaw, occlusion(ear, at, worldSolids())); }
     });
     const jugEffects = await createJugEffects(world.scene, camera.camera, emitSound, worldSolids);
     let underwater = false;
@@ -141,6 +144,10 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       worldEjections.disparar(player.combat.weapon, { puerto: node(port), boca: node(new Vector3(port.x + fx * 0.2, y, port.z + fz * 0.2)) });
     };
     combatView.muzzleSource = muzzleInWorld;
+    combatView.aimSource = (range) => {
+      const cam = camera.camera, forward = cam.getDirection(Vector3.Forward()), eye = cam.globalPosition;
+      return aimPoint(eye, forward, range, worldSolids());
+    };
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
     input.yaw = map.spawnYaw;
     let lastArea = -1;
@@ -153,7 +160,11 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let latestDiagnostics: Diagnostics | null = null;
     let weaponPreviewVisible = false;
     let wasAlive = true;
+    let freeCamera: PropView | null = null;
+    const endFreeCamera = () => { if (!freeCamera) return; input.yaw = freeCamera.bodyYaw; input.pitch = freeCamera.bodyPitch; freeCamera = null; callbacks.onFreeCamera(false); };
     const avatars = await RemoteAvatars.load(world.scene, world.shadows);
+    combatView.othersMuzzle = (id) => avatars.muzzle(id);
+    combatView.othersDelayMs = () => network.active ? network.buffer.delayMs : 0;
     // Los casquillos y demás que expulsa un arma solo los ve quien dispara: los avatares de los demás no los sueltan (avatars.ejections queda sin asignar).
     for (const [kind, url] of [['mug', mugModelUrl], ['jug', jugModelUrl]] as const)
       avatars.throwables[kind] = await LoadAssetContainerAsync(url, world.scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } });
@@ -200,12 +211,18 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         // Al reaparecer, la vista vuelve a donde te puso el servidor ANTES de armar la primera entrada: así no viaja la dirección de cuando moriste.
         const respawned = network.localPlayer ?? localPlayer;
         if (!wasAlive && respawned.combat.alive) { input.yaw = respawned.yaw; input.pitch = respawned.pitch; }
-        network.orientationPitch = input.pitch;
-        const intent = input.consume();
+        network.orientationPitch = freeCamera?.bodyPitch ?? input.pitch;
+        const pressed = input.consume();
+        const intent = freeCamera ? stillInput(pressed, freeCamera) : pressed;
         if (network.active) current = network.step(intent);
-        else { local.step(new Map([['local', { ...neutralInput(tick, input.yaw, input.pitch), ...intent }]])); current = localPlayer.state; }
+        else { local.step(new Map([['local', { ...neutralInput(tick, intent.yaw, freeCamera?.bodyPitch ?? input.pitch), ...intent }]])); current = localPlayer.state; }
         tick++;
         const own = network.localPlayer ?? localPlayer;
+        // En línea tu disparo se adelanta; en práctica el mundo es local y ya es inmediato. Bajo el agua las balas van lentas y se esperan.
+        if (network.connected && !underwater) {
+          const round = network.hunt, phase = network.lobby?.phase;
+          combatView.trigger(intent, own, (!phase || phase === 'playing') && (!round || (own.role === 'hunter' && round.phase === 'hunting')), performance.now(), input.yaw);
+        }
         input.loadout = own.loadout;
         if (!wasAlive && own.combat.alive) { input.yaw = own.yaw; input.pitch = own.pitch; previous = current; weapon.reset(); }
         wasAlive = own.combat.alive;
@@ -257,6 +274,19 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       if (own.combat.alive && deathStart !== null) { input.yaw = own.yaw; input.pitch = own.pitch; previous = current; weapon.reset(); }
       camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null);
+      // Cámara libre (V): solo disfrazado. La cámara de siempre se calcula igual y aquí se sustituye su sitio.
+      const canFly = !!disguised && own.role === 'hidden';
+      if (input.takeViewToggle()) {
+        if (freeCamera) endFreeCamera();
+        else if (canFly) { const p = camera.camera.position; freeCamera = { position: { x: p.x, y: p.y, z: p.z }, bodyYaw: input.yaw, bodyPitch: input.pitch }; callbacks.onFreeCamera(true); }
+      }
+      if (freeCamera && !canFly) endFreeCamera();
+      if (freeCamera) {
+        flyCamera(freeCamera, input.read(), input.yaw, input.pitch, current.position, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds));
+        camera.camera.position.set(freeCamera.position.x, freeCamera.position.y, freeCamera.position.z);
+      }
+      // Los pisos que se dibujan son los de donde está la vista.
+      const viewY = freeCamera ? freeCamera.position.y - 1.6 : current.position.y;
       // Al morir, la cámara se desploma al piso y se ladea, como el cuerpo cayendo.
       if (!own.combat.alive && !menuView) {
         deathStart ??= now;
@@ -279,13 +309,13 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
           if (!gait || isWet(state.position, maps[mapId].water)) return;
           // El oído y el origen van a media altura para que un escritorio bajo no cuente como muro.
           const from = { x: state.position.x, y: state.position.y + 1, z: state.position.z };
-          combatAudio.step(surfaceAt(mapId, state.position), gaits[gait].volume, from, ear, input.yaw, mine ? 0 : wallsBetween(ear, from, worldSolids()), mine);
+          combatAudio.step(surfaceAt(mapId, state.position), gaits[gait].volume, from, ear, input.yaw, mine ? 0 : occlusion(ear, from, worldSolids()), mine);
         };
         const pools = maps[mapId].water;
         const swim = (id: string, state: typeof current, combat: typeof own.combat, mine: boolean) => {
           const from = { x: state.position.x, y: state.position.y + 1, z: state.position.z };
           for (const { sound, volume } of waterSounds.update(id, { position: state.position, crouched: state.crouched, air: combat.air, health: combat.health }, pools!, now / 1000))
-            combatAudio.spatial(sound, mine ? ear : from, ear, input.yaw, !mine && soundBlocked(ear, from, worldSolids()), volume);
+            combatAudio.spatial(sound, mine ? ear : from, ear, input.yaw, mine ? 0 : occlusion(ear, from, worldSolids()), volume);
         };
         // También quien acaba de ahogarse: su último gorgoteo suena aunque ya no esté vivo.
         if (pools && !own.disguise) swim('yo', current, own.combat, true);
@@ -296,7 +326,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       }
       worldEjections.update(Math.min(renderElapsedMs / 1000, fpsConfig.maxFrameSeconds));
       if (props && hunt) {
-        props.layout(hunt.seed); props.showFloors(menuView ? vista.y : current.position.y);
+        props.layout(hunt.seed); props.showFloors(menuView ? vista.y : viewY);
         const lerp = (a: number, b: number) => a + (b - a) * alpha;
         const position = { x: lerp(previous.position.x, current.position.x), y: lerp(previous.position.y, current.position.y), z: lerp(previous.position.z, current.position.z) };
         props.disguises([...sampled.filter(p => p.id !== ownId), { ...own, state: { ...current, position } }]);
@@ -313,18 +343,21 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         combatAudio.setUnderwater(submerged); callbacks.onUnderwater(submerged);
       }
       world.scene.activeCamera = menuView ? menuCamera : camera.camera;
-      world.update?.(menuView ? vista.y : current.position.y, mapNow, liftTick, liftY);
+      world.update?.(menuView ? vista.y : viewY, mapNow, liftTick, liftY);
+      camera.camera.getViewMatrix();
+      combatView.drawShots(now);
       world.scene.render();
       const intent = input.read();
       const weaponVisible = own.combat.alive && own.role !== 'hidden' && (input.locked || weaponPreviewVisible);
       if (weaponVisible) weapon.render(renderElapsedMs / 1000, Math.hypot(current.velocity.x, current.velocity.z), intent.aim, intent.sprint);
-      const diagnostics = monitor.sample(now, renderElapsedMs, simulationMs, tick, weaponVisible ? weapon.metrics() : undefined);
+      const diagnostics = monitor.sample(now, renderElapsedMs, simulationMs, tick, weaponVisible ? weapon.metrics() : undefined, performance.now() - now);
       if (diagnostics) { latestDiagnostics = diagnostics; callbacks.onDiagnostics(diagnostics); callbacks.onNetwork(network.status()); }
     });
     if (fallback) console.info(`Render alternativo activo: ${backend}. Motivo: ${fallback}`);
     if (!sharedNetwork) void network.restore().catch((error: unknown) => callbacks.onError(error instanceof Error ? error.message : String(error)));
     const reset = () => { input.clear(); local.removePlayer('local'); localPlayer = local.addPlayer('local', 'Invitado'); combatView.reset(); huntView.reset(); current = createMovementState(map.spawn); previous = current; input.yaw = map.spawnYaw; input.pitch = 0; };
     return { backend, setMenuAside, setMenuView: (active: boolean) => { menuView = active; }, menuFloor: Math.max(0, Math.round(vista.y / 3.6)), lock: () => { menuView = false; world.enableAudio?.(); huntView.enableAudio(); void combatView.unlockAudio().catch((error: unknown) => console.warn('Audio no disponible.', error)); return input.lock(); }, setSettings: applySettings,
+      measureGpu: (on: boolean) => monitor.measureGpu(on),
       previewWeaponAnimation: (name: string) => weapon.play(name), resetWeaponPreview: () => weapon.reset(),
       setWeaponPreviewVisible: (visible: boolean) => { weaponPreviewVisible = visible; if (!visible) weapon.reset(); },
       join: (name: string, target?: JoinTarget) => network.join(name, target), setReady: (ready: boolean) => network.sendLobby({ type: 'ready', ready }), startMatch: () => network.sendLobby({ type: 'start' }), setFfaMatch: (settings: FfaSettings) => network.sendLobby({ type: 'ffa-settings', settings }), setMatch: (settings: HuntSettings) => network.sendLobby({ type: 'settings', settings }), playAgain: () => network.sendLobby({ type: 'again' }), leave: async () => { await network.leave(); reset(); },

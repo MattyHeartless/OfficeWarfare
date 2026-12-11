@@ -20,7 +20,8 @@ export function teclasVolando(B, punto, direccion, opciones = {}) {
   function lanzar(molde, escalaExtra) {
     const copia = molde.clone(`${molde.name}-vuela`, null);
     copia.setEnabled(true);
-    copia.getChildMeshes().forEach((m) => { m.isPickable = false; });
+    // La tecla original puede estar oculta porque se dibuja junto con las demás (rigid-batch.ts).
+    for (const m of [copia, ...copia.getChildMeshes()]) { m.isPickable = false; m.isVisible = true; }
     const escala = new B.Vector3(), giro = new B.Quaternion(), pos = new B.Vector3();
     molde.computeWorldMatrix(true).decompose(escala, giro, pos);
     copia.scaling.copyFrom(escala.scaleInPlace(escalaExtra));

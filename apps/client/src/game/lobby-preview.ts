@@ -93,6 +93,8 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
   return {
     show(members: readonly (LobbyMember | null)[], localId?: string) {
       if (stage && localId) members = [...members.filter((m) => m?.id === localId), ...members.filter((m) => m?.id !== localId)];
+      // El escenario tiene 8 podios: en salas grandes se ven los primeros (tú entre ellos); la lista de abajo trae a todos.
+      if (stage) members = members.slice(0, 8);
       order = members.map((m) => m?.id ?? '');
       for (const [id, figure] of figures) if (!order.includes(id)) { destroy(figure); figures.delete(id); }
       for (const member of members) {

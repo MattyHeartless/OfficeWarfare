@@ -4,7 +4,7 @@ import { mapIds } from '@office/game-config/maps';
 import { ffaMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
-import { chatConfig, kickConfig, networkConfig, weaponSlots } from '@office/game-config';
+import { chatConfig, kickConfig, networkConfig, roomSizeChoices, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 export const inputSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), type: z.literal('input'),
@@ -108,12 +108,14 @@ export const ffaSettingsSchema = z.strictObject({
 export const lobbySchema = z.strictObject({
   phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
   round: z.number().int().nonnegative(), settings: huntSettingsSchema,
+  /** Cuántas personas caben en la sala; lo elige quien la creó. */
+  maxPlayers: z.number().int().min(2).max(networkConfig.maxPlayers),
   ffa: z.strictObject({
     settings: ffaSettingsSchema,
     revision: z.number().int().nonnegative(), loaded: z.array(z.string()).max(networkConfig.maxPlayers),
     deadlineTick: z.number().int().nonnegative(), endsTick: z.number().int().nonnegative(),
     result: z.strictObject({ reason: z.enum(['limit', 'time', 'players', 'loading']), winners: z.array(z.string()).max(networkConfig.maxPlayers),
-      ranking: z.array(z.strictObject({ id: z.string(), name: z.string(), eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative() })).max(networkConfig.maxPlayers) }).nullable()
+      ranking: z.array(z.strictObject({ id: z.string(), name: z.string(), eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative() })).max(128) }).nullable()
   }).optional()
 });
 export type LobbyState = z.infer<typeof lobbySchema>;
@@ -124,6 +126,7 @@ export const lobbyMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start') }),
   z.strictObject({ type: z.literal('settings'), settings: huntSettingsSchema }),
   z.strictObject({ type: z.literal('again') }),
+  z.strictObject({ type: z.literal('max-players'), maxPlayers: z.number().int().refine(v => (roomSizeChoices as readonly number[]).includes(v)) }),
   z.strictObject({ type: z.literal('mode'), mode: z.enum(['ffa', 'prop-hunt']) }),
   z.strictObject({ type: z.literal('hunt-map'), mapId: z.enum(huntMaps) }),
   z.strictObject({ type: z.literal('loadout'), weapons: z.array(z.enum(weaponSlots)).max(weaponSlots.length) })
@@ -171,7 +174,7 @@ export const mapStateSchema = z.strictObject({
   doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(24),
   lift: z.strictObject({ floor: z.number().int().min(0).max(5), y: z.number().finite(),
     target: z.number().int().min(0).max(5).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
-    arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(5)).max(6), riders: z.array(z.string()).max(8) })
+    arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(5)).max(6), riders: z.array(z.string()).max(networkConfig.maxPlayers) })
 });
 export type MapState = z.infer<typeof mapStateSchema>;
 export const grenadeSchema = z.strictObject({
@@ -183,7 +186,7 @@ export type GrenadeState = z.infer<typeof grenadeSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(16).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(128).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;

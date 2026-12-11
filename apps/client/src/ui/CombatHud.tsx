@@ -1,3 +1,4 @@
+import { useKeyNames } from './useBindings';
 import { combatConfig, weaponCategory, weaponSlots, weaponStats } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
 import type { CombatHUD } from '../game/combat-presentation';
@@ -55,10 +56,11 @@ export function HudBadge({ combat, name, modeLabel }: { combat: CombatHUD; name:
 
 /** Pantallita de munición: cargador en grande, reserva y una fila de marcas que se apagan al disparar. */
 export function HudAmmo({ combat }: { combat: CombatHUD }) {
+  const key = useKeyNames();
   const mugText = combat.mugs < 4 && combat.mug > 0 ? `+1 en ${combat.mug} s` : '';
   return <div className="hud-ammo-zone">
-    <div className={`hud-mug${combat.mugs === 0 ? ' is-empty' : ''}${combat.held === 'mug' ? ' is-held' : ''}`} title="Taza de café (G, clic para lanzar)"><kbd>G</kbd><span aria-hidden="true">☕</span><b>×{combat.mugs}</b>{mugText && <small>{mugText}</small>}</div>
-    {combat.jugs > 0 && <div className={`hud-mug hud-jug${combat.held === 'jug' ? ' is-held' : ''}`} title="Garrafón (H, clic para lanzar)"><kbd>H</kbd><span aria-hidden="true">💧</span><b>×{combat.jugs}</b></div>}
+    <div className={`hud-mug${combat.mugs === 0 ? ' is-empty' : ''}${combat.held === 'mug' ? ' is-held' : ''}`} title={`Taza de café (${key('grenade')}, ${key('fire')} para lanzar)`}><kbd>{key('grenade')}</kbd><span aria-hidden="true">☕</span><b>×{combat.mugs}</b>{mugText && <small>{mugText}</small>}</div>
+    {combat.jugs > 0 && <div className={`hud-mug hud-jug${combat.held === 'jug' ? ' is-held' : ''}`} title={`Garrafón (${key('jug')}, ${key('fire')} para lanzar)`}><kbd>{key('jug')}</kbd><span aria-hidden="true">💧</span><b>×{combat.jugs}</b></div>}
     <section className={`hud-ammo${combat.ammo === 0 ? ' is-empty' : ''}`} aria-label="Munición">
       <header>{combat.weapon}</header>
       <div className="hud-ammo-count" data-testid="ammo-block"><strong data-testid="ammo"><b>{combat.ammo}</b><i> / {combat.reserve > 900 ? '∞' : combat.reserve}</i></strong></div>
@@ -73,11 +75,12 @@ const weaponGroups = [['ranged', 'A DISTANCIA'], ['melee', 'GOLPE']] as const;
 export function HudWeaponBar({ active, loadout }: { active: WeaponId; loadout?: readonly WeaponId[] | undefined }) {
   // En sala solo se ve el equipo elegido, numerado 1, 2, 3; en práctica, todas.
   const shown: readonly WeaponId[] = loadout ?? weaponSlots;
+  const key = useKeyNames();
   return <nav className="hud-weapons" aria-label="Armas">
     {/* Un tipo que no se lleva en el equipo no deja su letrero vacío. */}
     {weaponGroups.filter(([category]) => shown.some((id) => weaponCategory(id) === category)).map(([category, label]) => <div key={category} className="hud-weapon-group" role="group" aria-label={label}>
       {shown.map((id, index) => weaponCategory(id) === category && <div key={id} className={`hud-weapon${id === active ? ' is-active' : ''}`} aria-current={id === active ? 'true' : undefined} title={weaponStats[id].name}>
-        <kbd>{index + 1}</kbd>
+        <kbd>{index < 6 ? key(`weapon${index + 1}` as 'weapon1') : ''}</kbd>
         <svg viewBox="0 0 48 36" aria-hidden="true" fill="currentColor">{weaponIcons[id]}</svg>
         <span>{weaponShort[id]}</span>
       </div>)}
@@ -103,5 +106,6 @@ export function HudFeedNote({ text }: { text: string }) {
 
 /** Ayuda de teclas: se ve unos segundos al empezar y se desvanece sola. */
 export function HudHint({ inTower }: { inTower: boolean }) {
-  return <p className="hud-hint" aria-hidden="true">WASD: moverte · C: agacharte · ESPACIO: saltar · G: taza · H: garrafón · CLIC: lanzar{inTower ? ' · E: usar puertas y botones' : ''} · ESC: menú</p>;
+  const key = useKeyNames();
+  return <p className="hud-hint" aria-hidden="true">{key('forward')} {key('left')} {key('back')} {key('right')}: moverte · {key('crouch')}: agacharte · {key('jump')}: saltar · {key('grenade')}: taza · {key('jug')}: garrafón · {key('fire')}: lanzar{inTower ? ` · ${key('interact')}: usar puertas y botones` : ''} · ESC: menú</p>;
 }

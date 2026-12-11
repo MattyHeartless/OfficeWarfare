@@ -23,6 +23,8 @@ const markPool = { hole: 64, staple: 64, scorch: 48, sheet: 24, coffee: 24 } as 
 const sparkPool = 36;
 /** El aro rojo de la quemadura se enfría en este tiempo; la hoja se desvanece en este otro. */
 const scorchCoolSeconds = 1.5, sheetFadeSeconds = 2;
+/** A velocidad real la bala casi no se ve: su estela se queda un momento y se desvanece. Solo las armas así de rápidas. */
+const fastBullet = 300, lingerSeconds = 0.14, lingerMeters = 30;
 /** Tamaño base de las texturas de marca (la marca final se escala desde aquí). */
 const holeSize = 0.12;
 const modelIds = Object.keys(projectileModelUrls) as ProjectileModelId[];
@@ -148,6 +150,13 @@ export async function createBulletEffects(scene: Scene) {
   const placed = { hole: 0, staple: 0, scorch: 0, sheet: 0, coffee: 0 };
 
   const flights: Flight[] = [];
+  const fading: { slot: number; born: number; alpha: number }[] = [];
+  /** Tiende la estela sobre el tramo recorrido y la deja apagándose. */
+  function linger(f: Flight, now: number) {
+    const trail = f.trail!, length = Math.min(lingerMeters, Math.max(0.001, f.length - 0.8));
+    trail.position.copyFrom(f.end.subtract(f.direction.scale(length / 2))); trail.scaling.z = length; trail.lookAt(trail.position.add(f.direction));
+    fading.push({ slot: f.trailSlot, born: now, alpha: trailMaterials[f.trailSlot]!.alpha });
+  }
 
   /** Pone una marca sobre una superficie: 4 mm hacia afuera, con el frente hacia la normal y girada al azar. */
   function put(kind: MarkKind, point: Vec3, normal: Vec3, size: number, now: number) {
@@ -183,8 +192,11 @@ export async function createBulletEffects(scene: Scene) {
   }
 
   return {
-    /** `hitPlayer` es true si el disparo pegó en un jugador; entonces no queda marca. */
-    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId, wet?: { length: number; speed: number }) {
+    /**
+     * `hitPlayer` es true si el disparo pegó en un jugador; entonces no queda marca. `tracerEnd`, si se da, es hacia
+     * dónde se dibuja el vuelo; la marca sigue quedando en `point`, que es donde el servidor dice que pegó.
+     */
+    fire(origin: Vec3, point: Vec3, hitPlayer: boolean, own: boolean, now: number, muzzle?: Vec3 | null, weapon: WeaponAssetId = initialWeaponAssetId, wet?: { length: number; speed: number }, tracerEnd?: Vec3 | null) {
       const profile = weaponEffects[weapon].projectile, pool = pools[profile.model], slot = pool.free.pop();
       if (slot === undefined) return;
       const d = new Vector3(point.x - origin.x, point.y - origin.y, point.z - origin.z), total = d.length();
@@ -195,7 +207,8 @@ export async function createBulletEffects(scene: Scene) {
       const lead = own ? 0.7 : 0.5, side = own ? 0.13 : 0.1, drop = own ? 0.11 : 0.15;
       // Si se conoce dónde se ve el cañón en pantalla, sale de ahí; si no, de un punto aproximado.
       const start = muzzle ? new Vector3(muzzle.x, muzzle.y, muzzle.z) : new Vector3(origin.x + d.x * lead + right.x * side, origin.y + d.y * lead - drop, origin.z + d.z * lead + right.z * side);
-      const end = new Vector3(point.x, point.y, point.z), travel = Vector3.Distance(start, end);
+      const to = tracerEnd ?? point;
+      const end = new Vector3(to.x, to.y, to.z), travel = Vector3.Distance(start, end);
       const item = pool.items[slot]!, trailSlot = profile.trail ? freeTrails.pop() ?? -1 : -1;
       const trail = trailSlot >= 0 ? trails[trailSlot]! : null;
       const flight: Flight = { pivot: item.pivot, models: item.models, model: profile.model, slot, trail, trailSlot, trailMax: profile.trail?.maxLength ?? 0, spin: profile.spin, weapon,
@@ -207,6 +220,13 @@ export async function createBulletEffects(scene: Scene) {
         trail.scaling.set(profile.trail.width, profile.trail.width, 0.001); trail.setEnabled(true);
       }
       flights.push(flight);
+    },
+    /** Solo la marca de un disparo cuyo vuelo ya se mostró (el tuyo, adelantado). */
+    impact(origin: Vec3, point: Vec3, weapon: WeaponAssetId, now: number, solids: readonly BoxCollider[]) {
+      const d = new Vector3(point.x - origin.x, point.y - origin.y, point.z - origin.z);
+      if (d.length() < 0.5) return;
+      d.normalize();
+      mark(weapon, point, { x: d.x, y: d.y, z: d.z }, solids, now);
     },
     update(now: number, solids: readonly BoxCollider[]) {
       for (let i = flights.length - 1; i >= 0; i--) {
@@ -226,9 +246,17 @@ export async function createBulletEffects(scene: Scene) {
         if (u >= 1) {
           if (f.solid && f.hit) mark(f.weapon, f.hit, f.shot, solids, now);
           f.pivot.setEnabled(false); pools[f.model].free.push(f.slot);
-          if (f.trail) { f.trail.setEnabled(false); freeTrails.push(f.trailSlot); }
+          if (f.trail) {
+            if (!f.wet && weaponEffects[f.weapon].projectile.speed >= fastBullet) linger(f, now);
+            else { f.trail.setEnabled(false); freeTrails.push(f.trailSlot); }
+          }
           flights.splice(i, 1);
         }
+      }
+      for (let i = fading.length - 1; i >= 0; i--) {
+        const f = fading[i]!, k = (now - f.born) / (lingerSeconds * 1000);
+        if (k < 1) { trailMaterials[f.slot]!.alpha = f.alpha * (1 - k); continue; }
+        trails[f.slot]!.setEnabled(false); freeTrails.push(f.slot); fading.splice(i, 1);
       }
       // El aro de la quemadura se enfría de rojo a negro y desaparece.
       for (const s of scorches) {
@@ -258,6 +286,8 @@ export async function createBulletEffects(scene: Scene) {
     clear() {
       for (const f of flights) { f.pivot.setEnabled(false); pools[f.model].free.push(f.slot); if (f.trail) { f.trail.setEnabled(false); freeTrails.push(f.trailSlot); } }
       flights.length = 0;
+      for (const f of fading) { trails[f.slot]!.setEnabled(false); freeTrails.push(f.slot); }
+      fading.length = 0;
       for (const mesh of [...holes, ...coffees, ...sheets.map((s) => s.mesh), ...sparks.map((s) => s.mesh), ...scorches.flatMap((s) => [s.base, s.ring])]) mesh.setEnabled(false);
       for (const staple of staples) staple.pivot.setEnabled(false);
       for (const key of Object.keys(cursor) as (keyof typeof cursor)[]) cursor[key] = 0;

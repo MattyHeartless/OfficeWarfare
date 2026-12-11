@@ -1,6 +1,6 @@
 /* HUD de partida con aspecto de papelería: gafete, post-its, pestañas de portapapeles y pantallita de munición. */
 .arena { --hud-paper: #fbf1d6; --hud-paper-edge: #c9b48a; --hud-ink: #3a2b1e; --hud-slate: #1f2c33; --hud-slate-2: #2b3b44; --hud-screen: #101a1f; --hud-yellow: #ffd23f; --hud-orange: #f08a24; --hud-life: #4fd47a; --hud-armor: #4aa8e8; }
-.hud-badge, .hud-ammo-zone, .hud-weapons, .hud-score-note, .hud-feed-note, .hud-hint, .hud-crosshair { pointer-events: none; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.hud-badge, .hud-ammo-zone, .hud-weapons, .hud-score-note, .hud-feed-note, .hud-hint, .hud-crosshair { pointer-events: none; font-family: 'OW Fira Sans', sans-serif; }
 
 /* Gafete: credencial con clip, medidores de vida y chaleco y el nombre de quien juega. */
 .hud-badge { position: absolute; left: 24px; bottom: 24px; z-index: 3; width: clamp(200px, 19vw, 268px); display: grid; gap: 6px; padding: 18px 10px 8px; border: 2px solid var(--hud-paper-edge); border-radius: 12px; background: #f6f1e6ee; color: var(--hud-ink); box-shadow: 0 4px 0 #0000002e, 0 10px 18px #0000003d; transform: rotate(-1deg); }
@@ -35,13 +35,13 @@
 .ammo-ticks { display: flex; gap: 2px; height: 8px; margin: 6px 12px 3px; padding: 0; background: transparent; }
 .ammo-ticks i { flex: 1; border-radius: 1px; background: #e4d9c0; }
 .ammo-ticks i.on { background: #4a3f30; }
-.hud-ammo > footer { padding: 3px 12px 0; text-align: center; font: 800 10px/1 Consolas, 'Courier New', monospace; letter-spacing: 1.2px; color: #2f8a55; }
+.hud-ammo > footer { padding: 3px 12px 0; text-align: center; font: 800 10px/1 'OW Fira Sans', sans-serif; letter-spacing: 1.2px; color: #2f8a55; }
 .hud-ammo.is-empty > footer { color: #d64535; }
 .hud-mug { position: relative; width: 62px; height: 62px; display: grid; place-items: center; align-content: center; border: 3px solid #56626a; border-radius: 12px; background: #3a464e; color: #f4f1e6; box-shadow: 0 4px 0 #0000002e; }
 .hud-mug span { font-size: 22px; line-height: 1; }
 .hud-mug b { font-size: 13px; }
 .hud-mug small { position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000b; }
-.hud-mug kbd { position: absolute; left: 4px; top: 2px; font: 800 10px/1 'Trebuchet MS', sans-serif; color: var(--hud-yellow); }
+.hud-mug kbd { position: absolute; left: 4px; top: 2px; font: 800 10px/1 'OW Fira Sans', sans-serif; color: var(--hud-yellow); }
 .hud-mug.is-empty { opacity: .55; }
 
 /* Barra de armas: pestañas con clip. */
@@ -51,7 +51,7 @@
 .hud-weapon-group { position: relative; display: flex; gap: 8px; padding-bottom: 17px; }
 .hud-weapon-group > small { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; white-space: nowrap; font-size: 10px; font-weight: 800; letter-spacing: .8px; color: #fff; text-shadow: 0 1px 3px #000c; }
 .hud-weapon::before { content: ''; position: absolute; left: 50%; top: -7px; width: 22px; height: 10px; margin-left: -11px; border-radius: 3px; background: #8e949a; }
-.hud-weapon kbd { position: absolute; left: 5px; top: 4px; font: 800 11px/1 'Trebuchet MS', sans-serif; }
+.hud-weapon kbd { position: absolute; left: 5px; top: 4px; font: 800 11px/1 'OW Fira Sans', sans-serif; }
 .hud-weapon svg { width: 82%; height: 100%; min-height: 0; }
 .hud-weapon span { font-size: 10px; font-weight: 800; letter-spacing: .6px; }
 .hud-weapon.is-active { border-color: var(--hud-orange); background: #35444cf2; color: #fff; transform: translateY(-6px); box-shadow: 0 0 0 2px #f08a2480, 0 5px 0 #0000002e; }
@@ -74,7 +74,7 @@
 .hud-crosshair.is-hit u { background: #ff3b30; }
 
 /* Post-it de eliminaciones: papel amarillo con franja adhesiva arriba, borde inferior levantado y letra a mano con bolígrafo azul. */
-.hud-score-note { position: absolute; right: 24px; top: 24px; z-index: 3; width: clamp(138px, 12.5vw, 176px); display: grid; gap: 1px; padding: 24px 16px 16px; border-radius: 1px 1px 4px 60px / 1px 1px 4px 9px; background: linear-gradient(174deg, #fff27f 0%, #ffe958 55%, #f4d53c 100%); color: #243a8a; font-family: 'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive; box-shadow: 0 1px 1px #0000003d, 7px 14px 14px -5px #00000066; transform: rotate(2.5deg); }
+.hud-score-note { position: absolute; right: 24px; top: 24px; z-index: 3; width: clamp(138px, 12.5vw, 176px); display: grid; gap: 1px; padding: 24px 16px 16px; border-radius: 1px 1px 4px 60px / 1px 1px 4px 9px; background: linear-gradient(174deg, #fff27f 0%, #ffe958 55%, #f4d53c 100%); color: #243a8a; font-family: 'OW Patrick Hand', 'OW Fira Sans', cursive; box-shadow: 0 1px 1px #0000003d, 7px 14px 14px -5px #00000066; transform: rotate(2.5deg); }
 .hud-score-note::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 17px; border-radius: 1px 1px 0 0; background: linear-gradient(#fffbc4, #fff27f); box-shadow: 0 1px 0 #c9a41f40; }
 .hud-score-note::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; border-radius: 0 0 4px 60px / 0 0 4px 9px; background: linear-gradient(transparent, #b9921a40); }
 .hud-score-note span { position: relative; z-index: 1; padding-bottom: 3px; border-bottom: 2px solid #243a8a55; font-size: 12px; font-weight: 700; letter-spacing: .4px; transform: rotate(-1deg); }
@@ -82,7 +82,7 @@
 .hud-score-note small { position: relative; z-index: 1; font-size: 13px; transform: rotate(-1deg); }
 
 /* Aviso de eliminación: nota de papel con clip. Se sobrescribe la posición del aviso anterior. */
-.hud-feed-note.combat-feed { position: absolute; left: 24px; right: auto; top: 24px; z-index: 3; max-width: min(46vw, 560px); padding: 12px 18px 12px 28px; border: 0; background: var(--hud-paper); color: var(--hud-ink); font-family: 'Courier New', monospace; font-size: clamp(13px, 1.3vw, 18px); font-weight: 700; box-shadow: 0 4px 0 #0000002e, 0 10px 16px #0000002e; transform: rotate(-1deg); animation: hud-note-in 260ms ease-out both; }
+.hud-feed-note.combat-feed { position: absolute; left: 24px; right: auto; top: 24px; z-index: 3; max-width: min(46vw, 560px); padding: 12px 18px 12px 28px; border: 0; background: var(--hud-paper); color: var(--hud-ink); font-family: 'OW Fira Sans', sans-serif; font-size: clamp(13px, 1.3vw, 18px); font-weight: 700; box-shadow: 0 4px 0 #0000002e, 0 10px 16px #0000002e; transform: rotate(-1deg); animation: hud-note-in 260ms ease-out both; }
 .hud-feed-note i { position: absolute; left: 6px; top: -9px; width: 14px; height: 30px; border: 3px solid #8e949a; border-radius: 8px; }
 
 /* Ayuda de teclas: aparece al empezar y se va sola. */

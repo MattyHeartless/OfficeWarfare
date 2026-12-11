@@ -311,3 +311,47 @@ Entorno de la comprobación del 2026-12-08: macOS, Node 26.13.1 (el proyecto pid
 - `tests/integration/rooms.test.ts` (2 pruebas): forma de lo que publica una sala y cuándo se puede entrar (llena, bloqueada, ya empezada, Prop Hunt en marcha); lista con nombres, entrar a una sala elegida, rechazo de nombres con símbolos y sala marcada como no disponible al empezar.
 - `pnpm typecheck` y `vitest run` (223 pruebas) pasan. No se corrieron las pruebas de navegador, desactualizadas desde antes.
 - Comprobado a mano con la versión compilada (`pnpm host`): una sala creada por otra conexión aparece en la lista, "Unirse" entra a esa y no a otra, salir devuelve al menú y "Crear sala" abre una sala nueva aparte con el nombre limpio. No se probó llenar una sala hasta 8 ni con personas en computadoras distintas.
+
+## Compresión de envíos (2026-12-10, protocolo 29)
+
+Cómo repetirla (no toca el juego en marcha; usa otro puerto y una base de datos de prueba):
+
+```bash
+node tools/build-server.mjs
+node_modules/.bin/tsx tools/load-test.ts local 8,16,30 60 resultado.json
+```
+
+Jugadores automáticos en Todos contra todos (edificio) que caminan, giran, disparan y recargan; 60 s por tamaño, bytes contados en el cable, todo en la misma Mac (M1 Pro).
+
+| Jugadores | Bajada por jugador | Total de la sala | GB por hora | Procesador del servidor |
+|---|---|---|---|---|
+| 8 | 135 → 9.9 KB/s | 8.7 → 0.63 Mbit/s | 3.9 → 0.28 | 17.7 → 18 % |
+| 16 | 256 → 22 KB/s | 33 → 2.9 Mbit/s | 14.8 → 1.3 | 22 → 25 % |
+| 30 | 472 → 40 KB/s | 113 → 9.6 Mbit/s | 51 → 4.3 | 23 → 30 % |
+
+Sin cambio: 15 envíos y 29 órdenes por segundo, 30 pasos por segundo, ping local de 1 a 2 ms (p95 hasta 14 ms) y sin cortes de más de 100 ms con compresión. Comprobado que la compresión también se negocia a través de `vite preview` (puerto 5173). **Sin comprobar:** con personas reales. `typecheck` y 252 pruebas pasan.
+
+**Por la dirección pública, antes y después** (`tools/load-test.ts https://officewarfare.foodiesmx.com 8,16 90`, túnel encendido, una corrida de cada una, una tras otra; los datos solo se cuentan en macOS):
+
+| | 8 sin | 8 con | 16 sin | 16 con |
+|---|---|---|---|---|
+| Por jugador | 143 KB/s | 11 KB/s | 275 KB/s | 24 KB/s |
+| Subida de la sala | 9.1 Mbit/s | 0.71 | 35 | 3.1 |
+| Ping normal / p95 / máx. (ms) | 32 / 67 / 367 | 32 / 50 / 115 | 58 / 208 / 760 | 32 / 49 / 741 |
+| Esperas de más de 100 ms | 200 de 10 832 | 102 de 10 840 | 1 529 de 21 641 | 207 de 21 635 |
+
+Los jugadores automáticos estaban en la misma Mac, así que su descarga pasa por el mismo internet de la casa y exagera la carga frente a una partida real.
+
+
+## Suavizado del movimiento de los demás (2026-12-10)
+
+Simulación de alguien corriendo a 5 m/s, 15 envíos por segundo y 60 cuadros, con atrasos inventados (no es una partida real). "Quieto" = cuadros en que casi no avanza; "brinco" = avanza más del doble.
+
+| Conexión | Quieto antes → ahora | Brincos antes → ahora | Atraso con que se ve (ms) |
+|---|---|---|---|
+| Buena | 0 → 0 % | 0 → 0 | 144 → 140 |
+| Normal (a veces 40 a 90 ms tarde) | 2.2 → 0 % | 137 → 0 | 149 → 160 |
+| Mala (a menudo 60 a 200 ms) | 16.9 → 0 % | 478 → 0 | 171 → 235 |
+| Cortes de 0.3 s | 7.4 → 3.0 % | 64 → 35 | 158 → 200 |
+
+Dos pruebas nuevas en `tests/unit/network-core.test.ts`.

@@ -25,6 +25,7 @@ import { weaponSlots } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
 import type { Ejections } from './ejections';
 import { teclasVolando } from './teclasVolando.js';
+import { batchRigidParts } from './rigid-batch';
 import type { WeaponAssetId } from '@office/game-config/weapon-assets';
 import modelUrl from '../../../../assets/optimized/characters/office-worker/office-worker.glb?url';
 
@@ -48,6 +49,7 @@ interface Avatar {
   weaponId: WeaponAssetId;
   grip: TransformNode;
   grips: { gun: TransformNode; keyboard: TransformNode };
+  batch: ReturnType<typeof batchRigidParts> | null;
   swingName: string;
   swingUntil: number;
   hitTick: number;
@@ -60,7 +62,6 @@ interface Avatar {
   flashUntil: number;
   yaw: number;
   pitch: number;
-  aiming: boolean;
   crouched: boolean;
   airborne: boolean;
   landingUntil: number;
@@ -87,7 +88,8 @@ export class RemoteAvatars {
     });
     this.afterAnimation = scene.onAfterAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
-        const angle = avatar.alive ? avatar.pitch * (avatar.aiming ? 1 : 0.4) - (avatar.crouched ? Math.PI / 15 : 0) : 0;
+        // Siempre la inclinación completa: con una parte, los demás no te veían mirar al piso y al disparar brincabas.
+        const angle = avatar.alive ? avatar.pitch - (avatar.crouched ? Math.PI / 15 : 0) : 0;
         for (const item of avatar.spine) {
           const { node, rest } = item;
           if (!node.rotationQuaternion || !node.parent) continue;
@@ -198,13 +200,17 @@ export class RemoteAvatars {
     flashMaterial.emissiveColor = new Color3(1, 0.85, 0.35);
     flash.material = flashMaterial;
     flash.setEnabled(false);
+    // El teclado se dibuja en conjunto; solo las piezas visibles necesitan sombra.
+    const keyboardRoot = weaponNodes.find((node) => node.name === 'Teclado');
+    if (keyboardRoot) weaponNodes.find((node) => node.name === 'Impacto')?.setEnabled(false);
+    const batch = keyboardRoot ? batchRigidParts(keyboardRoot) : null;
     for (const node of weapon.rootNodes) {
       for (const mesh of node.getChildMeshes()) {
         mesh.isPickable = false;
-        this.shadows.addShadowCaster(mesh);
+        if (mesh.isVisible) this.shadows.addShadowCaster(mesh);
       }
     }
-    return { weapon, hammer, weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })), flash, flashMaterial, weaponId: id, grip };
+    return { weapon, batch, hammer, weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })), flash, flashMaterial, weaponId: id, grip };
   }
 
   private create(player: ArenaPlayer): Avatar {
@@ -253,7 +259,7 @@ export class RemoteAvatars {
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       ...held, grips, swingName: 'Golpe_Teclado_A', swingUntil: 0, hitTick: player.combat.lastShot?.tick ?? -1, weaponClip: null,
       spine, limbs, swim: 0, stroke: 0, swimMoving: false, stroking: false, shots: player.combat.shots, reloads: player.combat.reloads,
-      vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, aiming: false, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
+      vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
   }
 
   update(players: readonly ArenaPlayer[], ownId: string, nowSeconds: number, water?: readonly WaterVolume[]) {
@@ -317,7 +323,6 @@ export class RemoteAvatars {
         avatar.flash.setEnabled(false); continue;
       }
       avatar.lower.update(name, speedRatio, elapsed);
-      avatar.aiming = player.combat.state === 'Aiming' || player.combat.state === 'Firing';
       avatar.crouched = player.state.crouched;
       avatar.yaw = player.yaw;
       avatar.pitch = player.pitch;
@@ -356,9 +361,10 @@ export class RemoteAvatars {
         avatar.weaponClip = avatar.weapon.animationGroups.find((group) => group.name === weaponAction) ?? null;
         avatar.weaponClip?.start(false);
       }
+      avatar.batch?.sync();
       avatar.flash.setEnabled(player.combat.alive && nowSeconds < avatar.flashUntil);
       const text = `${player.name}${player.connected ? '' : ' · reconectando'}`;
-      if (text !== avatar.text) { avatar.texture.drawText(text, null, 82, 'bold 40px sans-serif', '#f3f3d9', '#173337', true); avatar.text = text; }
+      if (text !== avatar.text) { avatar.texture.drawText(text, null, 82, "bold 40px 'OW Fira Sans', sans-serif", '#f3f3d9', '#173337', true); avatar.text = text; }
     }
   }
 
@@ -373,6 +379,14 @@ export class RemoteAvatars {
     avatar.labelMaterial.dispose();
     avatar.texture.dispose();
     for (const material of avatar.materials) material.dispose();
+  }
+  /** Punta del cañón del arma que se le ve a esa persona; `null` si no la trae a la vista. */
+  muzzle(playerId: string) {
+    const avatar = this.avatars.get(playerId), tip = avatar?.flash.parent;
+    if (!(tip instanceof TransformNode) || !tip.isEnabled()) return null;
+    tip.computeWorldMatrix(true);
+    const at = tip.getAbsolutePosition();
+    return { x: at.x, y: at.y, z: at.z };
   }
   snapshot() {
     return [...this.avatars].map(([id, avatar]) => ({

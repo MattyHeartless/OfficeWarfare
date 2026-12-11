@@ -5,7 +5,7 @@
 .is-home.is-setup .floor-label { display: none; }
 .is-home.is-setup .diagnostics { bottom: 100px; right: 20px; }
 .is-home.is-setup .weapon-inspector { bottom: 160px; right: 20px; }
-.office-home { --office-ink: #533728; --office-paper: #fff2d8; position: absolute; inset: 0; z-index: 4; color: var(--office-ink); overflow: hidden; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+.office-home { --office-ink: #533728; --office-paper: #fff2d8; position: absolute; inset: 0; z-index: 4; color: var(--office-ink); overflow: hidden; font-family: 'OW Fira Sans', sans-serif; }
 .home-scenery { position: absolute; inset: 0; background: linear-gradient(90deg, #bdd8e124 20%, #21425512 50%, #152a3e75), linear-gradient(0deg, #23334880, transparent 45%, #e1eff520); pointer-events: none; }
 .home-person { position: absolute; inset: 4% 46% 7% 3%; }
 .home-godin { position: absolute; inset: 0; }
@@ -17,10 +17,10 @@
 .employee-badge strong { display: block; font-size: clamp(18px, 2vw, 26px); overflow-wrap: anywhere; }
 .home-actions { position: absolute; top: 4%; right: 7%; width: min(42%, 520px); bottom: 8%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 /* Letras crema con contorno azul, como en el emblema. */
-.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; font: 900 clamp(42px, 5.1vw, 74px)/1 'Arial Rounded MT Bold', 'Trebuchet MS', 'Segoe UI', sans-serif; letter-spacing: -1px; transform: rotate(-3deg); }
+.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; font: 900 clamp(42px, 5.1vw, 74px)/1 'OW Fira Sans', sans-serif; letter-spacing: -1px; transform: rotate(-3deg); }
 .office-logo > span { color: #fff3c9; -webkit-text-stroke: .16em #8cc4e9; paint-order: stroke fill; text-shadow: 0 .06em 0 #4d86ad; filter: drop-shadow(0 .06em .05em #162b3980) drop-shadow(0 .12em .12em #162b3955); }
 .office-buttons { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.office-button { width: 100%; min-height: 80px; display: flex; gap: 16px; align-items: center; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 27px)/1.1 'Trebuchet MS', sans-serif; border: 3px solid var(--rim); border-radius: 12px; color: var(--label); background: linear-gradient(var(--light), var(--fill)); box-shadow: inset 0 0 0 3px #ffffff55, inset 0 -6px 0 #00000015, 0 5px 0 var(--rim), 0 9px 18px #152c3f44; transition: transform 160ms cubic-bezier(.22,1,.36,1), filter 160ms ease, box-shadow 160ms ease; cursor: pointer; }
+.office-button { width: 100%; min-height: 80px; display: flex; gap: 16px; align-items: center; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 27px)/1.1 'OW Fira Sans', sans-serif; border: 3px solid var(--rim); border-radius: 12px; color: var(--label); background: linear-gradient(var(--light), var(--fill)); box-shadow: inset 0 0 0 3px #ffffff55, inset 0 -6px 0 #00000015, 0 5px 0 var(--rim), 0 9px 18px #152c3f44; transition: transform 160ms cubic-bezier(.22,1,.36,1), filter 160ms ease, box-shadow 160ms ease; cursor: pointer; }
 .office-button > span { font-size: 32px; width: 32px; text-align: center; }
 .office-button b { margin-left: auto; font-size: 28px; }
 /* Mismos colores que el creador de personajes: amarillo, azul cielo y rosa. */
@@ -36,7 +36,7 @@
 .office-home button:focus-visible { outline: 3px solid #fff8dc; outline-offset: 5px; }
 .desk-note { align-self: flex-end; margin: 24px 8px 0 0; padding: 12px 24px; font-size: 16px; line-height: 1.4; background: #ffde83; color: #563a24; box-shadow: 2px 5px 8px #172b4444; transform: rotate(5deg); }
 .desk-note strong { font-size: 20px; }
-.home-mute { position: absolute; top: 20px; left: 24px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; color: var(--office-ink); background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; font: 700 13px 'Trebuchet MS', sans-serif; cursor: pointer; }
+.home-mute { position: absolute; top: 20px; left: 24px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; color: var(--office-ink); background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; font: 700 13px 'OW Fira Sans', sans-serif; cursor: pointer; }
 .home-mute span { font-size: 20px; line-height: 1; }
 .home-mute:hover { background: #fff6e5; }
 .home-mute:active { transform: translateY(3px); box-shadow: 0 1px 0 #715840; }
@@ -53,7 +53,7 @@
 .folder-back { background: #ead5ae; color: #533728; border: 1px solid #b68b5e; border-radius: 8px; width: 40px; height: 40px; font-size: 24px; cursor: pointer; }
 .office-mode { display: flex; width: 100%; gap: 16px; align-items: center; text-align: left; padding: 16px 0; color: #533728; background: transparent; border: 0; border-top: 1px solid #d9bd95; cursor: pointer; transition: padding 160ms ease, color 160ms ease; }
 .office-mode:hover { padding-left: 8px; color: #9d462b; }
-.office-mode strong { display: block; font: 900 22px 'Trebuchet MS', sans-serif; }
+.office-mode strong { display: block; font: 900 22px 'OW Fira Sans', sans-serif; }
 .office-mode small { display: block; font-size: 14px; margin-top: 4px; line-height: 1.35; }
 .office-mode b { margin-left: auto; font-size: 24px; }
 .mode-stamp { width: 40px; flex: none; font-size: 32px; text-align: center; color: #b1653b; }
@@ -86,7 +86,7 @@
 .setup-tools button:hover { transform: translateY(-2px) rotate(-3deg); background: #ffe3a3; }
 .setup-tools button:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 4px; }
 .setup-tools svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.setup-options { color: #68452d; background: transparent; border: 0; text-decoration: underline; font: 600 16px "Trebuchet MS", sans-serif; cursor: pointer; }
+.setup-options { color: #68452d; background: transparent; border: 0; text-decoration: underline; font: 600 16px 'OW Fira Sans', sans-serif; cursor: pointer; }
 
 /* Los botones del inicio van dentro de un gafete con clip, como el del HUD de la partida. */
 .office-buttons { position: relative; padding: 34px 20px 20px; gap: 14px; background: #fbf1d6; border: 3px solid #b68b5e; border-radius: 14px; box-shadow: 0 6px 0 #795737, 0 14px 32px #152a3e55; }
@@ -112,7 +112,7 @@
 .office-mode:last-child { border-bottom: 0; }
 
 /* Botón de regresar: etiqueta azul con remaches, igual que "Volver al menú" del creador. */
-.folder-back, .mode-folder:not(.setup-folder) .folder-back { position: relative; width: auto; height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border: 3px solid #fdf3d6; border-radius: 12px; color: #25507a; font: 900 24px/1 'Trebuchet MS', sans-serif;
+.folder-back, .mode-folder:not(.setup-folder) .folder-back { position: relative; width: auto; height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 14px; border: 3px solid #fdf3d6; border-radius: 12px; color: #25507a; font: 900 24px/1 'OW Fira Sans', sans-serif;
   background: radial-gradient(circle at 7px 7px, #d7b86a 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) 7px, #d7b86a 2.5px, transparent 3.5px), radial-gradient(circle at 7px calc(100% - 7px), #d7b86a 2.5px, transparent 3.5px), radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #d7b86a 2.5px, transparent 3.5px), #a9d2f0;
   box-shadow: 0 4px 0 #6d9fc6, 0 8px 10px #0002; transition: transform 140ms ease; }
 .folder-back::after { content: 'Volver'; font-size: 15px; letter-spacing: .3px; }
@@ -125,18 +125,18 @@
 .badge-clip { position: absolute; left: 50%; top: -17px; width: 56px; height: 30px; margin-left: -28px; border: 4px solid #8e949a; border-radius: 9px 9px 4px 4px; background: #c7ccd1; box-shadow: 0 3px 0 #0003; }
 .badge-clip::after { content: ''; position: absolute; left: 50%; top: 4px; width: 22px; height: 7px; margin-left: -11px; border-radius: 4px; background: #5b5348; }
 .employee-badge > header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 5px; border-radius: 11px 11px 0 0; background: #a9d2f0; color: #25507a; box-shadow: inset 0 -3px 0 #6d9fc6; }
-.employee-badge > header b { font: 900 11px/1 'Trebuchet MS', sans-serif; letter-spacing: 2px; text-transform: uppercase; }
+.employee-badge > header b { font: 900 11px/1 'OW Fira Sans', sans-serif; letter-spacing: 2px; text-transform: uppercase; }
 .employee-badge > header u { flex: 1; height: 5px; border-radius: 3px; background: repeating-linear-gradient(135deg, #fff9 0 6px, transparent 6px 12px); text-decoration: none; }
 .badge-body { display: flex; align-items: center; gap: 14px; padding: 12px 16px 8px; }
 .badge-avatar { flex: none; width: 58px; height: 64px; display: grid; place-items: center; font-size: 38px; color: #8a512f; background: #bddde5; border: 3px solid #fff7e0; border-radius: 6px; box-shadow: 0 0 0 2px #b78d62, 0 3px 0 2px #0002; }
 .badge-info { min-width: 0; }
-.badge-info small { display: block; font: 800 10px/1 'Trebuchet MS', sans-serif; letter-spacing: 2px; color: #a0875f; }
+.badge-info small { display: block; font: 800 10px/1 'OW Fira Sans', sans-serif; letter-spacing: 2px; color: #a0875f; }
 .badge-info strong { margin-top: 3px; text-transform: uppercase; letter-spacing: .5px; }
-.badge-info > span { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 99px; background: #cfeedb; color: #2e6b47; font: 800 11px/1.5 'Trebuchet MS', sans-serif; letter-spacing: .8px; }
+.badge-info > span { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 99px; background: #cfeedb; color: #2e6b47; font: 800 11px/1.5 'OW Fira Sans', sans-serif; letter-spacing: .8px; }
 .badge-mug { margin-left: auto; font-size: 34px; font-style: normal; filter: drop-shadow(0 3px 2px #0003); }
 .employee-badge > footer { display: flex; align-items: center; gap: 12px; padding: 6px 16px 9px; border-top: 2px dashed #dcc79a; }
 .badge-bars { flex: 1; height: 16px; background: repeating-linear-gradient(90deg, #3a2b1e 0 2px, transparent 2px 4px, #3a2b1e 4px 5px, transparent 5px 8px, #3a2b1e 8px 11px, transparent 11px 13px); opacity: .75; }
-.employee-badge > footer em { font: 800 10px/1 'Trebuchet MS', sans-serif; font-style: normal; letter-spacing: 1.5px; text-transform: uppercase; color: #8a7752; }
+.employee-badge > footer em { font: 800 10px/1 'OW Fira Sans', sans-serif; font-style: normal; letter-spacing: 1.5px; text-transform: uppercase; color: #8a7752; }
 
 /* Gafete compacto: ancho de tarjeta, centrado bajo el personaje. */
 .employee-badge { left: 50%; right: auto; width: min(320px, 90%); margin-left: calc(min(320px, 90%) / -2); }
@@ -154,14 +154,14 @@
 .home-settings .view-options { gap: 6px; max-height: calc(100dvh - 150px); overflow-y: auto; padding: 4px 6px 6px; }
 .home-settings h2 { margin: 0 0 8px; padding-bottom: 10px; border-bottom: 3px solid #f08a24; color: #f08a24; font-size: 30px; }
 .home-settings .range-label { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-weight: 800; color: #4a3b2a; }
-.home-settings .range-label output { padding: 2px 11px; border-radius: 99px; background: #a9d2f0; color: #25507a; font: 800 14px/1.5 'Trebuchet MS', sans-serif; }
+.home-settings .range-label output { padding: 2px 11px; border-radius: 99px; background: #a9d2f0; color: #25507a; font: 800 14px/1.5 'OW Fira Sans', sans-serif; }
 .home-settings input[type=range] { width: 100%; height: 10px; appearance: none; border-radius: 99px; background: #e8d6a8; box-shadow: inset 0 2px 0 #0002; accent-color: #f08a24; }
 .home-settings input[type=range]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border: 3px solid #fff7e0; border-radius: 50%; background: #f08a24; box-shadow: 0 2px 0 #b7621a, 0 4px 6px #0003; cursor: pointer; }
 .home-settings input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 3px solid #fff7e0; border-radius: 50%; background: #f08a24; cursor: pointer; }
 .home-settings .checks { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 14px; padding: 12px 14px; border: 2px dashed #dcc79a; border-radius: 10px; }
 .home-settings .checks label { display: flex; align-items: center; gap: 9px; font-weight: 800; color: #4a3b2a; cursor: pointer; }
 .home-settings .checks input { width: 20px; height: 20px; accent-color: #f08a24; }
-.home-settings .primary { justify-content: center; gap: 10px; margin-top: 18px; padding: 12px 20px; border: 3px solid #fdf3d6; border-radius: 12px; background: #a9d2f0; color: #25507a; font: 900 18px/1 'Trebuchet MS', sans-serif; box-shadow: 0 4px 0 #6d9fc6, 0 8px 10px #0002; }
+.home-settings .primary { justify-content: center; gap: 10px; margin-top: 18px; padding: 12px 20px; border: 3px solid #fdf3d6; border-radius: 12px; background: #a9d2f0; color: #25507a; font: 900 18px/1 'OW Fira Sans', sans-serif; box-shadow: 0 4px 0 #6d9fc6, 0 8px 10px #0002; }
 .home-settings .primary:hover { background: #bfe0f5; }
 .home-settings .primary span { font-size: 22px; line-height: 1; }
 .home-settings input:focus-visible, .home-settings .primary:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 3px; }
@@ -177,7 +177,7 @@
 .home-settings .primary:hover { background: radial-gradient(circle at 9px 9px, #d7b86a 3px, transparent 4px), radial-gradient(circle at calc(100% - 9px) 9px, #d7b86a 3px, transparent 4px), radial-gradient(circle at 9px calc(100% - 9px), #d7b86a 3px, transparent 4px), radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #d7b86a 3px, transparent 4px), #a9d2f0; }
 
 /* Botón principal de la vista de preparación: igual que los del menú principal. */
-.setup-folder .primary { width: 100%; min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 25px)/1.1 'Trebuchet MS', sans-serif; border: 3px solid #d9a93a; border-radius: 12px; color: #4a3410;
+.setup-folder .primary { width: 100%; min-height: 72px; display: flex; align-items: center; gap: 16px; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 25px)/1.1 'OW Fira Sans', sans-serif; border: 3px solid #d9a93a; border-radius: 12px; color: #4a3410;
   background: linear-gradient(#ffe07e, #ffd96a); box-shadow: inset 0 0 0 3px #ffffff55, inset 0 -6px 0 #00000015, 0 5px 0 #d9a93a, 0 9px 18px #152c3f44; transition: transform 160ms cubic-bezier(.22,1,.36,1), filter 160ms ease; cursor: pointer; }
 .setup-folder .primary span { margin-left: auto; font-size: 28px; line-height: 1; }
 .setup-folder .primary:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.08); background: linear-gradient(#ffe07e, #ffd96a); }
@@ -185,14 +185,14 @@
 .setup-folder .primary:disabled { opacity: .6; cursor: default; }
 .setup-folder .primary:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 4px; }
 .setup-folder .mode-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
-.setup-folder .mode-choice button { min-height: 48px; padding: 10px 12px; border: 3px solid #6d9fc6; border-radius: 12px; background: #fff0d4; color: #25507a; font: 800 15px 'Trebuchet MS', sans-serif; box-shadow: 0 4px 0 #6d9fc6; cursor: pointer; }
+.setup-folder .mode-choice button { min-height: 48px; padding: 10px 12px; border: 3px solid #6d9fc6; border-radius: 12px; background: #fff0d4; color: #25507a; font: 800 15px 'OW Fira Sans', sans-serif; box-shadow: 0 4px 0 #6d9fc6; cursor: pointer; }
 .setup-folder .mode-choice button[aria-pressed=true] { background: #a9d2f0; }
 .setup-folder .mode-choice button:disabled { opacity: .6; cursor: default; }
 .office-preparation .mode-choice button { color: #25507a; border: 3px solid #6d9fc6; border-radius: 12px; background: #fff0d4; font-size: 15px; }
 .office-preparation .mode-choice button[aria-pressed=true] { color: #25507a; background: #a9d2f0; border-color: #6d9fc6; box-shadow: 0 4px 0 #6d9fc6, inset 0 0 0 2px #fff8; }
 
 /* Entrada: mismo papel, colores y botones que el menú principal. */
-.office-login { --office-ink: #533728; --office-paper: #fff2d8; position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; color: var(--office-ink); font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; background: linear-gradient(160deg, #bdd8e1cc, #3f6275e6 60%, #152a3ef2); }
+.office-login { --office-ink: #533728; --office-paper: #fff2d8; position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; color: var(--office-ink); font-family: 'OW Fira Sans', sans-serif; background: linear-gradient(160deg, #bdd8e1cc, #3f6275e6 60%, #152a3ef2); }
 .office-login .office-logo { margin-bottom: 24px; }
 .login-folder { position: relative; width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 28px 28px 22px; background: var(--office-paper); border: 3px solid #b78d62; border-radius: 14px; box-shadow: 0 6px 0 #674731, 0 18px 34px #0f1f2f66; text-align: center; }
 .login-folder::before { content: ''; position: absolute; left: 50%; top: -13px; width: 86px; height: 20px; margin-left: -43px; border: 3px solid #8e949a; border-radius: 6px; background: #c7ccd1; }
@@ -205,7 +205,7 @@
 .login-divider::before, .login-divider::after { content: ''; flex: 1; border-top: 2px dashed #d6b588; }
 .login-folder .office-button { min-height: 64px; font-size: 18px; box-shadow: 0 4px 0 var(--rim); background: var(--fill); cursor: pointer; }
 /* Por encima de la portada (z-index 4): si queda debajo se ve, pero no recibe el clic. */
-.home-account { position: absolute; top: 78px; left: 24px; z-index: 6; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; color: #533728; background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; font: 700 12px 'Trebuchet MS', sans-serif; text-align: left; cursor: pointer; }
+.home-account { position: absolute; top: 78px; left: 24px; z-index: 6; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; color: #533728; background: #fff1d9ed; border: 2px solid #d6b588; border-radius: 8px; box-shadow: 0 4px 0 #715840; font: 700 12px 'OW Fira Sans', sans-serif; text-align: left; cursor: pointer; }
 .home-account span { font-size: 20px; line-height: 1; }
 .home-account small { color: inherit; font-size: 11px; line-height: 1.3; }
 .home-account b { display: block; font-size: 14px; }
@@ -213,13 +213,13 @@
 .home-account:active { transform: translateY(3px); box-shadow: 0 1px 0 #715840; }
 
 /* Clips ganados: nota amarilla encima de los resultados. */
-.reward-note { position: absolute; right: 24px; top: 90px; z-index: 9; width: min(280px, calc(100% - 48px)); padding: 18px 20px; background: #ffde83; color: #563a24; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; box-shadow: 3px 8px 18px #172b4466; transform: rotate(2deg); text-align: center; }
+.reward-note { position: absolute; right: 24px; top: 90px; z-index: 9; width: min(280px, calc(100% - 48px)); padding: 18px 20px; background: #ffde83; color: #563a24; font-family: 'OW Fira Sans', sans-serif; box-shadow: 3px 8px 18px #172b4466; transform: rotate(2deg); text-align: center; }
 .reward-note small { display: block; color: inherit; font-weight: 800; letter-spacing: 1px; font-size: 11px; }
 .reward-note strong { display: block; font-size: 38px; margin: 4px 0 8px; }
 .reward-note ul { list-style: none; margin: 0; padding: 8px 0; border-top: 2px dashed #b98f45; border-bottom: 2px dashed #b98f45; font-size: 13px; text-align: left; }
 .reward-note li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .reward-note p { margin: 8px 0; font-size: 14px; }
-.reward-note button { padding: 8px 18px; border: 2px solid #d9a93a; border-radius: 8px; background: #fff2d8; color: #563a24; font: 800 13px 'Trebuchet MS', sans-serif; cursor: pointer; }
+.reward-note button { padding: 8px 18px; border: 2px solid #d9a93a; border-radius: 8px; background: #fff2d8; color: #563a24; font: 800 13px 'OW Fira Sans', sans-serif; cursor: pointer; }
 .account-coins { margin-left: 8px; font-style: normal; color: #7a5a10; }
 
 /* Buceo */
@@ -233,10 +233,10 @@
 
 /* Salas: crear una o elegir a cuál entrar. */
 .room-browser { display: grid; gap: 10px; color: #533728; }
-.room-browser h3 { margin: 8px 0 0; font: 900 15px 'Trebuchet MS', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8a5a2b; }
+.room-browser h3 { margin: 8px 0 0; font: 900 15px 'OW Fira Sans', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8a5a2b; }
 .room-create { display: flex; gap: 8px; }
-.room-create input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; color: #533728; background: #fffaf0; border: 2px solid #c6a779; border-radius: 8px; font: 600 15px 'Trebuchet MS', sans-serif; }
-.room-create button, .room-list button { min-height: 44px; padding: 0 16px; color: #4a3410; background: linear-gradient(#ffdc77, #f1ad39); border: 2px solid #d9a93a; border-radius: 8px; font: 900 14px 'Trebuchet MS', sans-serif; cursor: pointer; white-space: nowrap; }
+.room-create input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; color: #533728; background: #fffaf0; border: 2px solid #c6a779; border-radius: 8px; font: 600 15px 'OW Fira Sans', sans-serif; }
+.room-create button, .room-list button { min-height: 44px; padding: 0 16px; color: #4a3410; background: linear-gradient(#ffdc77, #f1ad39); border: 2px solid #d9a93a; border-radius: 8px; font: 900 14px 'OW Fira Sans', sans-serif; cursor: pointer; white-space: nowrap; }
 .room-create button:hover:not(:disabled), .room-list button:hover:not(:disabled) { filter: brightness(1.08); }
 .room-create button:disabled, .room-list button:disabled { opacity: .55; cursor: default; filter: grayscale(.4); }
 .room-create input:focus-visible, .room-create button:focus-visible, .room-list button:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 2px; }
@@ -245,12 +245,18 @@
 .room-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(34vh, 300px); overflow-y: auto; }
 .room-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff6dc; border: 2px solid #e4cf9f; border-radius: 10px; }
 .room-list li > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.room-list strong { font: 900 16px 'Trebuchet MS', sans-serif; overflow-wrap: anywhere; }
+.room-list strong { font: 900 16px 'OW Fira Sans', sans-serif; overflow-wrap: anywhere; }
 .room-list small { font-size: 12px; color: #7a6a52; }
-.room-count { font: 900 16px 'Trebuchet MS', sans-serif; color: #2e6b4a; }
+.room-count { font: 900 16px 'OW Fira Sans', sans-serif; color: #2e6b4a; }
 @media (max-width: 700px) { .room-create { flex-direction: column; } .room-list { max-height: 30vh; } }
 
 .setup-help .help-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .setup-help .help-keys { display: inline-flex; gap: 2px; }
-.setup-help kbd { min-width: 20px; padding: 2px 5px 3px; font: 800 11px 'Trebuchet MS', sans-serif; text-align: center; color: #563a24; background: #fff6dc; border: 1px solid #c9a96e; border-bottom-width: 3px; border-radius: 5px; box-shadow: 0 1px 0 #fff inset; }
+.setup-help kbd { min-width: 20px; padding: 2px 5px 3px; font: 800 11px 'OW Fira Sans', sans-serif; text-align: center; color: #563a24; background: #fff6dc; border: 1px solid #c9a96e; border-bottom-width: 3px; border-radius: 5px; box-shadow: 0 1px 0 #fff inset; }
 .setup-help .help-mouse { width: 14px; height: 20px; fill: #fff6dc; stroke: #563a24; stroke-width: 1.6; stroke-linecap: round; }
+/* Calidad gráfica (Opciones, en el menú y en la pausa) */
+.view-options .graphics-quality { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; border: 0; }
+.view-options .graphics-quality legend { padding: 0 0 6px; font-weight: 800; }
+.view-options .graphics-quality button { padding: 8px 4px; border: 2px solid #6d9fc6; border-radius: 8px; background: #fffdf6; color: #25507a; font: inherit; font-weight: 800; cursor: pointer; }
+.view-options .graphics-quality button[aria-pressed='true'] { background: #a9d2f0; box-shadow: inset 0 0 0 2px #25507a; }
+.view-options .graphics-quality small { grid-column: 1 / -1; font-size: 12px; opacity: .8; }

@@ -26,6 +26,7 @@ export async function createWeaponArsenal(engine: AbstractEngine) {
     },
     play: (name: string) => models[current].play(name),
     hit: () => models[current].hit(),
+    matchFullAmmo: () => models[current].matchFullAmmo(),
     hold: (kind: Throwable | null, thrown: boolean) => hand.hold(kind, thrown),
     /** Al reaparecer: el cargador viene lleno, así que el teclado recupera todas sus teclas aunque no sea el arma en mano. */
     reset: () => { hand.reset(); models[current].reset(); for (const model of Object.values(models)) model.refillKeys(); },

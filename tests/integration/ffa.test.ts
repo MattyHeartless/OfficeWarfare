@@ -27,7 +27,6 @@ it('mantiene sala e identidad al cambiar de mapa, exige cargas y permite reconec
     b.send('lobby', { type: 'ready', ready: true }); await wait(a, s => !!s.lobby?.ready.includes(b.sessionId));
     a.send('lobby', { type: 'start' }); const loading = await wait(b, s => s.lobby?.phase === 'loading');
     expect(loading.mapId).toBe('corporate-floor-practice');
-    await expect(client.joinById(a.roomId, { ...options, name: 'Tarde' })).rejects.toThrow();
     const message = { type: 'loaded', mapId: loading.mapId, revision: loading.lobby!.ffa!.revision };
     a.send('lobby', message); await wait(b, s => s.lobby?.ffa?.loaded.length === 1);
     b.send('lobby', message); await wait(a, s => s.lobby?.phase === 'countdown'); await wait(a, s => s.lobby?.phase === 'playing');

@@ -21,6 +21,7 @@ import { createEjections } from './ejections';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { teclasVolando } from './teclasVolando.js';
 import { recargarTeclas } from './recargarTeclas.js';
+import { batchRigidParts } from './rigid-batch';
 
 export interface WeaponModelSnapshot { id: string; meshes: number; triangles: number; texturesReady: boolean; clips: string[]; activeClip: string | null; playing: boolean; elapsedSeconds: number; durationSeconds: number; sockets: string[]; pose: Record<string, number[]>; muzzleForward: boolean }
 /** Presentación exclusivamente visual. No decide disparos, munición, impactos o daño. */
@@ -66,6 +67,11 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
     // Las teclas que el modelo trae puestas: al pegar se apagan y vuelven al recargar; al reaparecer (cargador lleno) vuelven todas de golpe.
     const keycaps = keyboard ? keyboard.getChildTransformNodes(true).filter((n) => /Tecla\d/.test(n.name) && n.isEnabled(false)) : [];
     const refillKeys = () => { refill?.cancelar(); refill = null; for (const fx of flying) fx.dispose(); flying = []; for (const key of keycaps) key.setEnabled(true); };
+    /** Con el cargador lleno no puede faltar ninguna tecla (salvo mientras la recarga las va poniendo). */
+    const matchFullAmmo = () => { if ((!refill || refill.terminado) && keycaps.some((key) => !key.isEnabled(false))) refillKeys(); };
+    // El grupo "Impacto" del GLB (teclas y resortes encogidos a cero) no se usa y aun así se mandaba a dibujar.
+    if (keyboard) nodes.find((node) => node.name === 'Impacto')?.setEnabled(false);
+    const batch = keyboard ? batchRigidParts(keyboard as TransformNode) : null;
     const basePosition = anchor.position.clone(), { reloadOffset, rotation } = definition.firstPerson;
     // Solo en desarrollo: deja mover y escalar cada arma en mano desde la consola para afinar `firstPerson` a ojo.
     if (import.meta.env.DEV) { const tuning = ((window as unknown as { __weaponTuning?: Record<string, unknown> }).__weaponTuning ??= {}); tuning[id] = { anchor, basePosition }; }
@@ -99,7 +105,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
       refill?.cancelar(); refill = null;
       flying.push(teclasVolando({ Vector3, Quaternion }, new Vector3(0.08, -0.03, 0.55), new Vector3(-0.4, 0.2, 1), { teclado: keyboard, suelo: -10 }));
     };
-    return { play, hit, refillKeys, reset: () => { refill?.cancelar(); refill = null; restore(); }, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
+    return { play, hit, refillKeys, matchFullAmmo, reset: () => { refill?.cancelar(); refill = null; restore(); }, snapshot, muzzleView, metrics: () => ({ triangles: scene.getActiveIndices() / 3, meshes: scene.getActiveMeshes().length }),
       /** `lowered`: 0 = en su sitio, 1 = abajo, fuera de la vista (al cambiar de arma). */
       render: (dt: number, speed: number, aiming: boolean, sprinting: boolean, lowered = 0) => {
         clock += dt;
@@ -129,6 +135,7 @@ export async function createWeaponModel(engine: AbstractEngine, id: WeaponAssetI
         anchor.position.set(basePosition.x + o.position.x * gesture, basePosition.y + o.position.y * gesture, basePosition.z + o.position.z * gesture);
         anchor.rotation.set(rotation.x - recoil * 0.035 + o.rotation.x * gesture, rotation.y + o.rotation.y * gesture, rotation.z + o.rotation.z * gesture);
         if (lowered > 0) { anchor.position.y -= lowered * 0.26; anchor.rotation.x += lowered * 0.8; anchor.rotation.z += lowered * 0.25; }
+        batch?.sync();
         scene.render();
       },
       dispose: () => { restore(); container.dispose(); anchor.dispose(); scene.dispose(); }

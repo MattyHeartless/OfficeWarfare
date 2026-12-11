@@ -1,5 +1,5 @@
 import { it,expect } from 'vitest';
-import { shotMix } from '../../apps/client/src/game/combat-audio';
+import { burstTime, shotMix } from '../../apps/client/src/game/combat-audio';
 import { readFileSync } from 'node:fs';
 import { weaponSlots } from '../../packages/game-config/src/index';
 import { weaponAssets } from '../../packages/game-config/src/weapon-assets';
@@ -23,4 +23,15 @@ for (const [weapon,file] of fireFiles) it(`el sonido de disparo ${file} de ${wea
   // El rifle repite este sonido 10 veces por segundo: debe ser corto para no encimarse en un ruido.
   expect(seconds).toBeGreaterThan(0.2);expect(seconds).toBeLessThan(0.8);
   expect(peak).toBeLessThan(0.95);expect(Math.sqrt(energy/((bytes.length-44)/2))).toBeGreaterThan(0.03);
+});
+it('una ráfaga suena pareja aunque los avisos del servidor lleguen disparejos',()=>{
+  // Disparos cada 0.1 s; avisos cada 1/15 s con algo de atraso de red.
+  const late=[0,0.02,0,0.035,0.01,0,0.03,0.005,0.025,0,0.015,0.03];
+  let offset: number|undefined;const times=late.map((extra,i)=>{
+    const shot=i*0.1, arrival=Math.ceil(shot*15-1e-6)/15+0.05+extra, plan=burstTime(offset,shot,arrival);offset=plan.offset;
+    expect(plan.when).toBeGreaterThanOrEqual(arrival);return plan.when;
+  });
+  for(let i=2;i<times.length;i++)expect(times[i]!-times[i-1]!).toBeCloseTo(0.1,5);
+  // Tras una pausa larga empieza de nuevo cerca de ahora.
+  expect(burstTime(offset,30,100).when).toBeCloseTo(100.07);
 });

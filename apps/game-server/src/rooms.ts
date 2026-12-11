@@ -8,16 +8,13 @@ export interface RoomListing { name: string; host: string; mode: 'ffa' | 'prop-h
 
 interface Cached { roomId: string; clients: number; maxClients: number; locked?: boolean; private?: boolean; metadata?: unknown }
 
-/**
- * Una sala se puede unir si hay lugar y no está bloqueada. En Todos contra todos, además, solo antes de empezar
- * (igual que la comprobación al entrar); en Prop Hunt se puede entrar con la partida en marcha.
- */
+/** Una sala se puede unir si hay lugar y no está bloqueada, aunque la partida ya haya empezado. */
 export function toRoomInfo(room: Cached): RoomInfo | null {
   const meta = (room.metadata ?? {}) as Partial<RoomListing>;
   const parsed = roomInfoSchema.safeParse({
     id: room.roomId, name: meta.name || 'Sala', host: meta.host ?? '', mode: meta.mode ?? 'ffa', mapId: meta.mapId ?? 'office-tower', phase: meta.phase ?? 'lobby',
     players: room.clients, max: room.maxClients,
-    joinable: !room.locked && room.clients < room.maxClients && !((meta.mode ?? 'ffa') === 'ffa' && (meta.phase ?? 'lobby') !== 'lobby')
+    joinable: !room.locked && room.clients < room.maxClients
   });
   return parsed.success ? parsed.data : null;
 }

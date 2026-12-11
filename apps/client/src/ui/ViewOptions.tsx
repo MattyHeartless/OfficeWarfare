@@ -1,11 +1,22 @@
-import { fpsConfig } from '@office/game-config';
+import { useState } from 'react';
+import { fpsConfig, graphicsPresets } from '@office/game-config';
+import { KeySettings } from './KeySettings';
 import type { ViewSettings } from '@office/game-config';
 
 interface Props { settings: ViewSettings; onChange<K extends keyof ViewSettings>(key: K, value: ViewSettings[K]): void; onBack(): void }
 
 export function ViewOptions({ settings, onChange, onBack }: Props) {
+  const [keys, setKeys] = useState(false);
+  if (keys) return <KeySettings onBack={() => setKeys(false)} />;
   return <div className="view-options">
     <h2>Opciones</h2>
+    <button type="button" className="keys-open" onClick={() => setKeys(true)}>⌨ Configurar teclas</button>
+    <fieldset className="graphics-quality">
+      <legend>Calidad gráfica</legend>
+      {graphicsPresets.map((preset) => <button key={preset.id} type="button" aria-pressed={settings.renderScale === preset.renderScale && settings.shadows === preset.shadows}
+        onClick={() => { onChange('renderScale', preset.renderScale); onChange('shadows', preset.shadows); }}>{preset.label}</button>)}
+      <small>Si tu computadora se calienta o va lenta, baja la calidad.</small>
+    </fieldset>
     <label className="range-label" htmlFor="fov">Campo de visión <output>{settings.fov}°</output></label>
     <input id="fov" type="range" min={fpsConfig.minFov} max={fpsConfig.maxFov} value={settings.fov} onChange={(event) => onChange('fov', Number(event.target.value))} />
     <label className="range-label" htmlFor="sensitivity">Sensibilidad del mouse <output>{settings.sensitivity.toFixed(1)}</output></label>

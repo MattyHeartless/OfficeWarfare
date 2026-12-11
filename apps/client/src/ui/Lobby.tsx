@@ -1,6 +1,6 @@
 import type { MapId } from '@office/game-config/maps';
 import { useEffect, useRef, useState } from 'react';
-import { networkConfig } from '@office/game-config';
+import { roomSizeChoices } from '@office/game-config';
 import { huntConfig, huntSettingChoices } from '@office/game-config/prop-hunt';
 import type { HuntSettings } from '@office/game-config/prop-hunt';
 import { defaultCharacterLook } from '@office/game-config/characters';
@@ -23,6 +23,9 @@ interface Props {
   onChat?: ((text: string) => void) | undefined;
   /** Solo quien creó la sala: propone expulsar a alguien (los demás votan). */
   onKick?: ((id: string) => void) | undefined;
+  /** El engrane (Escape hace lo mismo) abre el menú de la sala; `blocked` apaga la sala mientras está abierto. */
+  onMenu(): void; blocked: boolean;
+  onMaxPlayers?: ((value: number) => void) | undefined;
 }
 const fields: { key: keyof HuntSettings; label: string; text(value: number): string }[] = [
   { key: 'huntSeconds', label: 'Tiempo de cacería', text: (s) => `${s / 60} min` },
@@ -30,7 +33,7 @@ const fields: { key: keyof HuntSettings; label: string; text(value: number): str
   { key: 'rounds', label: 'Rondas', text: (n) => String(n) }
 ];
 
-export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onHuntMap, onMode, solo, onLoadout, onChat, onKick }: Props) {
+export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onSettings, onFfaSettings, onHuntMap, onMode, solo, onLoadout, onChat, onKick, onMenu, blocked, onMaxPlayers }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -69,9 +72,13 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const modeField = <label>Modo<select aria-label="Modo" value={propHunt ? 'prop-hunt' : 'ffa'} onChange={e => onMode(e.target.value as 'ffa' | 'prop-hunt')}>
     <option value="ffa">Todos contra todos</option><option value="prop-hunt">Prop Hunt</option></select></label>;
 
-  return <section className="lobby" aria-label="Sala de espera">
+  const sizeField = <label>Máximo de jugadores<select aria-label="Máximo de jugadores" value={lobby.maxPlayers} onChange={e => onMaxPlayers?.(Number(e.target.value))}>
+    {roomSizeChoices.map(n => <option key={n} value={n} disabled={n < members.length}>{n}</option>)}</select></label>;
+
+  return <section className="lobby" aria-label="Sala de espera" inert={blocked}>
     <header><div><p className="eyebrow">{solo ? 'JUGANDO SOLO' : 'SALA DE ESPERA'}</p><h2>{title}</h2></div>
-      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{networkConfig.maxPlayers} personas</>}</p></header>
+      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{lobby.maxPlayers} personas</>}</p>
+      <button type="button" className="lobby-gear" aria-label="Configuraciones" title="Configuraciones (Esc)" onClick={onMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button></header>
     {solo && <fieldset className="lobby-settings">
       <legend>Elige qué recorrer</legend>
       {modeField}
@@ -82,6 +89,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
     {!solo && propHunt && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
       {modeField}
+      {sizeField}
       <label>Mapa<select aria-label="Mapa" value={network.mapId} onChange={e => onHuntMap(e.target.value as typeof huntMaps[number])}>
         {huntMaps.map(id => <option key={id} value={id}>{maps[id].name.replace('Prop Hunt · ', '')}</option>)}</select></label>
       {fields.map(({ key, label, text }) => <label key={key}>{label}
@@ -92,6 +100,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
     {!solo && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>
       {modeField}
+      {sizeField}
       <label>Mapa<select aria-label="Mapa" value={lobby.ffa.settings.mapId} onChange={e => onFfaSettings({ mapId: e.target.value as FfaSettings['mapId'] })}>
         {ffaMaps.map(id => <option key={id} value={id}>{maps[id].name}</option>)}</select></label>
       <label>Duración<select aria-label="Duración" value={lobby.ffa.settings.durationSeconds} onChange={e => onFfaSettings({ durationSeconds: Number(e.target.value) })}>

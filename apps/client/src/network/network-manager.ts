@@ -11,6 +11,7 @@ import { maps, isHuntMap } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MovementPredictor } from './predictor';
 import { SnapshotBuffer } from './snapshot-buffer';
+import { connectionQuality } from './connection-quality';
 import type { ConnectionPhase, NetworkStatus } from './network-status';
 const storageKey = 'office-warfare.reconnection';
 /** A qué sala entrar: una de la lista, una nueva (con nombre opcional) o, sin indicar, la primera con lugar. */
@@ -30,6 +31,7 @@ export class NetworkManager {
   private previousAlive = true;
   private lastReceived = 0;
   private latencyMs: number | null = null;
+  private recentPings: number[] = [];
   private lastPing = 0;
   private nonce = 0;
   private pings = new Map<number, number>();
@@ -75,13 +77,15 @@ export class NetworkManager {
     try {
       await this.open(() => !target ? client.joinOrCreate(roomConfig.name, parsed.data) : 'roomId' in target ? client.joinById(target.roomId, parsed.data) : client.create(roomConfig.name, parsed.data));
     } catch (error) {
-      if (target && 'roomId' in target) throw new Error('No se pudo entrar a esa sala. Puede que ya esté llena o haya empezado: actualiza la lista y elige otra.');
+      if (target && 'roomId' in target) throw new Error('No se pudo entrar a esa sala. Puede que ya esté llena o se haya cerrado: actualiza la lista y elige otra.');
       throw error;
     }
   }
   private async open(connect: () => Promise<Room>) {
     if (this.room || this.phase === 'connecting') throw new Error('Ya hay una conexión en curso.');
     const generation = ++this.generation;
+    // Cada sala empieza en blanco: nada del chat ni de las votaciones de la anterior.
+    this.chat = []; this.kickPoll = null; this.kickNote = null; this.kickedOut = false; this.snapshot = null; this.lastRoster = '';
     this.phase = 'connecting'; this.needsReset = true; this.publish();
     let joined: Room | null = null;
     let expired = false;
@@ -133,7 +137,7 @@ export class NetworkManager {
           const pong = pingSchema.safeParse(payload);
           if (!pong.success) return;
           const start = this.pings.get(pong.data.nonce);
-          if (start !== undefined) { this.latencyMs = performance.now() - start; this.pings.delete(pong.data.nonce); }
+          if (start !== undefined) { this.latencyMs = performance.now() - start; this.recentPings = [...this.recentPings.slice(-4), this.latencyMs]; this.pings.delete(pong.data.nonce); }
         });
         room.onMessage<unknown>('kick-poll', (payload) => {
           const message = kickPollSchema.safeParse(payload);
@@ -151,12 +155,13 @@ export class NetworkManager {
         room.onMessage('kicked', () => { this.kickedOut = true; this.publish(); });
         room.onMessage<unknown>('chat', (payload) => {
           const entry = chatEntrySchema.safeParse(payload);
-          if (!entry.success) return;
+          // Un mensaje rezagado de una sala que ya dejaste no se mezcla con la actual.
+          if (!entry.success || this.room !== room) return;
           this.chat = [...this.chat, entry.data].slice(-chatConfig.history); this.publish();
         });
         room.onMessage<{ total: number; balance: number; lines: { label: string; coins: number }[] }>('reward', (reward) => this.onReward?.(reward));
         room.onMessage('notice', () => this.onError('La sala rechazó una entrada. Si ocurre de nuevo, vuelve a conectar.'));
-        room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
+        room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.recentPings = []; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
         room.onReconnect(() => { this.needsReset = true; this.buffer.clear(); });
         room.onError((code) => {
           if (this.phase === 'reconnecting') console.warn('Se reintentará la conexión con la sala.');
@@ -165,7 +170,7 @@ export class NetworkManager {
         });
         room.onLeave(() => {
           if (this.room !== room) return;
-          this.room = null; this.phase = 'disconnected'; this.needsReset = true;
+          this.room = null; this.phase = 'disconnected'; this.needsReset = true; this.chat = [];
           this.saveToken(null); this.buffer.clear(); this.publish(); clearTimeout(snapshotTimeout);
           reject(new Error('Se cerró la conexión. Puedes volver a conectar.'));
         });
@@ -226,7 +231,7 @@ export class NetworkManager {
   status(): NetworkStatus {
     return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
       players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
-      latencyMs: this.latencyMs, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
+      latencyMs: this.latencyMs, connection: this.connected ? connectionQuality(this.recentPings, this.buffer.delayMs, performance.now() - this.lastReceived) : null, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };
   }
@@ -234,7 +239,7 @@ export class NetworkManager {
   async leave() {
     ++this.generation; const room = this.room; this.room = null;
     this.phase = 'local'; this.snapshot = null; this.buffer.clear(); this.needsReset = true; this.lastRoster = ''; this.chat = []; this.kickPoll = null; this.kickNote = null; this.kickedOut = false;
-    this.saveToken(null); this.pings.clear(); this.latencyMs = null; this.publish();
+    this.saveToken(null); this.pings.clear(); this.latencyMs = null; this.recentPings = []; this.publish();
     if (room) await room.leave();
   }
   dispose() {

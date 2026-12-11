@@ -1,0 +1,10 @@
+.connection-badge { position: fixed; left: 50%; top: 10px; z-index: 24; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 16px; background: #102326cc; color: #fff; font: 700 13px 'OW Fira Sans', sans-serif; white-space: nowrap; pointer-events: none; --tone: #55d66b; }
+.connection-badge.is-fair { --tone: #ffd23f; }
+.connection-badge.is-bad { --tone: #ff5a48; }
+.connection-badge span { display: flex; align-items: flex-end; gap: 2px; height: 13px; }
+.connection-badge i { width: 4px; border-radius: 1px; background: #ffffff40; }
+.connection-badge i:nth-child(1) { height: 5px; }
+.connection-badge i:nth-child(2) { height: 9px; }
+.connection-badge i:nth-child(3) { height: 13px; }
+.connection-badge i.on { background: var(--tone); }
+.connection-badge small { font-size: 12px; color: var(--tone); }

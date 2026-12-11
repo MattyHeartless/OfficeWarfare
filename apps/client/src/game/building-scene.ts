@@ -138,7 +138,7 @@ export async function createBuildingScene(engine: AbstractEngine, propHunt = fal
         if(!liftMoving&&moving) { sink?.play('ascensor_viaje',liftSource); clearTimeout(motorTimer); motorTimer=setTimeout(()=>sink?.motor.start(),1200); }
         if(moving) sink?.motor.move(liftSource);
         const label=`${moving?(state.lift.target!>previousFloor?'↑ ':'↓ '):''}${Math.round(state.lift.y/3.6)+1}`;
-        if(label!==text) { texture.drawText(label,null,88,'bold 70px monospace','#ff8855','#10151b',true); text=label; }
+        if(label!==text) { texture.drawText(label,null,88,"bold 70px 'OW Fira Sans', sans-serif",'#ff8855','#10151b',true); text=label; }
         liftMoving=moving; previousFloor=state.lift.floor;
       },
       snapshot: () => ({ id:'office-tower', meshes:container.meshes.filter(m=>m.getTotalVertices()>0).length, triangles:container.meshes.reduce((n,m)=>n+m.getTotalIndices()/3,0), texturesReady:container.textures.every(t=>t.isReady()), activeFloors, animations:container.animationGroups.length }),

@@ -1,4 +1,5 @@
 import type { HuntHUD } from '../game/hunt-presentation';
+import { useKeyNames } from './useBindings';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -9,7 +10,8 @@ export function HuntBlind({ hunt, quiet }: { hunt: HuntHUD; quiet: boolean }) {
   return <div className="hunt-blind">{!quiet && <><strong data-testid="hunt-countdown">{hunt.seconds}</strong>No mires: se están escondiendo</>}</div>;
 }
 
-export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {
+export function HuntOverlay({ hunt, freeCamera = false }: { hunt: HuntHUD; freeCamera?: boolean }) {
+  const key = useKeyNames();
   const hidden = hunt.role === 'hidden';
   let title: string, detail: string;
   if (hunt.phase === 'waiting') {
@@ -17,7 +19,7 @@ export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {
     detail = 'Mientras tanto puedes probar disfraces';
   } else if (hunt.phase === 'hiding') {
     title = hidden ? `¡Escóndete! ${hunt.seconds} s` : 'Te toca cazar';
-    detail = hidden ? 'Apunta a un objeto y pulsa F' : 'Espera a que se escondan';
+    detail = hidden ? `Apunta a un objeto y pulsa ${key('transform')}` : 'Espera a que se escondan';
   } else if (hunt.phase === 'hunting') {
     title = `${clock(hunt.seconds)} · ${hunt.hiddenLeft} ${hunt.hiddenLeft === 1 ? 'persona escondida' : 'personas escondidas'}`;
     detail = hidden
@@ -34,7 +36,9 @@ export function HuntOverlay({ hunt }: { hunt: HuntHUD }) {
   if (hunt.phase === 'ended' && hunt.rounds > 0) detail += ` · ${hunt.round < hunt.rounds ? `siguiente ronda en ${hunt.seconds} s` : `resultados en ${hunt.seconds} s`}`;
   const round = hunt.rounds > 0 ? `Ronda ${hunt.round} de ${hunt.rounds} · ` : '';
   return <>
-    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{round}{detail} {hunt.phase !== 'waiting' && '· Tab: puntos'}</small></div>
-    {hunt.hint && <div className="hunt-hint" data-testid="hunt-hint">{hunt.hint}</div>}
+    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{round}{detail} {hunt.phase !== 'waiting' && `· ${key('scores')}: puntos`}</small></div>
+    {freeCamera ? <div className="hunt-hint" data-testid="hunt-hint">Cámara libre: tu objeto no se mueve · {key('jump')} sube, {key('crouch')} baja · {key('freeCamera')} vuelve</div>
+      : hunt.hint && <div className="hunt-hint" data-testid="hunt-hint">{hunt.hint}{hidden && hunt.disguise ? ` · ${key('freeCamera')}: cámara libre` : ''}</div>}
+    {!freeCamera && !hunt.hint && hidden && hunt.disguise && <div className="hunt-hint">{key('freeCamera')}: cámara libre</div>}
   </>;
 }

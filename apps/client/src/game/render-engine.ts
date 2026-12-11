@@ -15,7 +15,9 @@ export async function createRenderEngine(host: HTMLElement) {
     if (!navigator.gpu) throw new Error('Este navegador no ofrece WebGPU.');
     const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
     if (!await WebGPUEngine.IsSupportedAsync) throw new Error('No se encontró un adaptador WebGPU compatible.');
-    const engine = new WebGPUEngine(freshSurface(), { antialias: true });
+    await import('@babylonjs/core/Engines/WebGPU/Extensions/engine.query');
+    // 'timestamp-query' permite medir la tarjeta gráfica; si no existe, Babylon lo descarta.
+    const engine = new WebGPUEngine(freshSurface(), { antialias: true, deviceDescriptor: { requiredFeatures: ['timestamp-query'] } });
     try { await engine.initAsync(); return engine; }
     catch (error) { engine.dispose(); throw error; }
   }, () => {

@@ -46,7 +46,7 @@ export class ArenaRoom extends Room {
     this.simulation = new ArenaSimulation(creator.mapId, randomInt(2 ** 31), this.useLobby);
     this.listingName = creator.roomName ?? `Sala de ${creator.name}`;
     this.metadata = this.listing();
-    this.maxClients = networkConfig.maxPlayers;
+    this.maxClients = this.simulation.lobby?.maxPlayers ?? networkConfig.defaultPlayers;
     this.maxMessagesPerSecond = networkConfig.maxMessagesPerSecond;
     this.onMessage('input', (client, payload: unknown) => {
       const gate = this.gates.get(client.sessionId);
@@ -66,8 +66,9 @@ export class ArenaRoom extends Room {
       else if (message.type === 'mode') this.simulation.setMode(client.sessionId, message.mode);
       else if (message.type === 'hunt-map') this.simulation.setHuntMap(client.sessionId, message.mapId);
       else if (message.type === 'loadout') this.simulation.setLoadout(client.sessionId, message.weapons);
-      else if (message.type === 'again') { this.simulation.again(client.sessionId); if (this.simulation.lobby?.phase === 'lobby') void this.unlock(); }
-      else if (this.simulation.start(client.sessionId) && this.simulation.lobby?.ffa) void this.lock();
+      else if (message.type === 'again') this.simulation.again(client.sessionId);
+      else if (message.type === 'max-players') { this.simulation.setMaxPlayers(client.sessionId, message.maxPlayers); this.maxClients = this.simulation.lobby?.maxPlayers ?? this.maxClients; }
+      else this.simulation.start(client.sessionId);
     });
     this.onMessage('chat', (client, payload: unknown) => {
       // Solo en la sala de espera: durante la partida el teclado es de los controles.
@@ -199,7 +200,6 @@ export class ArenaRoom extends Room {
     const parsed = guestSchema.safeParse(options);
     if (!parsed.success) throw new ServerError(400, 'Elige un nombre de 1 a 20 letras, números, espacios o guiones y una versión compatible.');
     if (!this.useLobby && parsed.data.mapId !== this.simulation.map.id) throw new ServerError(400, 'Esta sala usa otro mapa.');
-    if (this.simulation.lobby?.ffa && this.simulation.lobby.phase !== 'lobby') throw new ServerError(400, 'La partida ya comenzó. Espera a la siguiente.');
     // En una sala con espera el modo se elige dentro, así que quien entra no necesita acertarlo.
     if (!this.useLobby && (parsed.data.mode ?? (isHuntMap(parsed.data.mapId) ? 'prop-hunt' : 'ffa')) !== (this.simulation.hunt ? 'prop-hunt' : 'ffa')) throw new ServerError(400, 'Esta sala usa otro modo de juego.');
     // La cookie de sesión viaja con la conexión: así se sabe a qué cuenta pagarle, sin confiar en lo que mande el cliente.

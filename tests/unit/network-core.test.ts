@@ -68,7 +68,7 @@ describe('Predicción e interpolación', () => {
     for (let i = 0; i < 300; i++) predictor.predict(neutralInput(i), practiceMap.solids);
     expect(predictor.pendingCount).toBe(networkConfig.maxPendingInputs);
   });
-  it('interpola entre estados y no extrapola tras perder conexión', () => {
+  it('interpola entre estados y casi no adivina tras perder conexión', () => {
     const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');
     const snapshot = (tick: number, x: number): ArenaSnapshot => ({ version: networkConfig.protocolVersion, tick, mapId: 'corporate-floor-practice', mapState: new ArenaSimulation().environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...structuredClone(player), state: { ...player.state, position: { x, y: 0, z: 0 } } }] });
     const buffer = new SnapshotBuffer(); buffer.push(snapshot(0, 0), 0); buffer.push(snapshot(6, 6), 200);
@@ -76,6 +76,28 @@ describe('Predicción e interpolación', () => {
     buffer.push(snapshot(2, 100), 250); expect(buffer.sample(250)[0]?.state.position.x).toBeCloseTo(4.5);
     expect(buffer.sample(10000)[0]?.state.position.x).toBe(6);
     buffer.clear(); expect(buffer.sample(10001)).toEqual([]);
+  });
+  it('sigue el camino un instante si falta un envío y luego se detiene', () => {
+    const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');
+    const make = (tick: number, x: number): ArenaSnapshot => ({ version: networkConfig.protocolVersion, tick, mapId: 'corporate-floor-practice', mapState: world.environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [{ ...structuredClone(player), state: { ...player.state, position: { x, y: 0, z: 0 } } }] });
+    const buffer = new SnapshotBuffer(); buffer.push(make(0, 0), 0); buffer.push(make(2, 0.4), 2000 / 30);
+    // 0.2 m por paso. A los 200 ms se dibuja el paso 3: uno más allá de lo recibido.
+    expect(buffer.sample(200)[0]?.state.position.x).toBeCloseTo(0.6);
+    expect(buffer.sample(5000)[0]?.state.position.x).toBeCloseTo(1);
+    buffer.push(make(4, 90), 5000);
+    expect(buffer.sample(20000)[0]?.state.position.x).toBe(90);
+  });
+  it('agranda el colchón solo cuando los envíos llegan a tirones', () => {
+    const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');
+    const make = (tick: number): ArenaSnapshot => ({ version: networkConfig.protocolVersion, tick, mapId: 'corporate-floor-practice', mapState: world.environment.state, metrics: { simulationMs: 0, tickRate: 30, rejectedInputs: 0 }, players: [structuredClone(player)] });
+    const run = (late: (i: number) => number) => {
+      const buffer = new SnapshotBuffer();
+      for (let i = 0; i < 90; i++) { const at = i * 2000 / 30 + late(i); buffer.push(make(i * 2), at); buffer.sample(at); }
+      return buffer.delayMs;
+    };
+    expect(run(() => 0)).toBeCloseTo(networkConfig.interpolationMs);
+    expect(run((i) => i % 6 === 0 ? 60 : 0)).toBeGreaterThan(125);
+    expect(run((i) => i % 6 === 0 ? 900 : 0)).toBeLessThanOrEqual(networkConfig.maxInterpolationMs + 0.001);
   });
   it('interpola el giro por el camino corto al cruzar π', () => {
     const world = new ArenaSimulation(); const player = world.addPlayer('a', 'Ana');

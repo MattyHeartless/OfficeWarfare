@@ -1,17 +1,19 @@
 import { fpsConfig, weaponSlots } from '@office/game-config';
 import type { MovementInput } from '@office/simulation';
-const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ShiftLeft', 'ShiftRight', 'Space', 'Tab', 'KeyR', 'KeyE', 'KeyF', 'KeyX', 'KeyT', 'KeyQ', 'KeyG', 'KeyH', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']);
+import { getBindings, keyActions, normalizeCode } from './key-bindings';
+import type { KeyAction } from './key-bindings';
 const browserKeys = new Set(['F1', 'F3', 'F5', 'F6', 'F7', 'F10', 'F12', 'ContextMenu']);
 export class InputManager {
   private keys = new Set<string>();
-  private aiming = false;
-  private firing = false;
   private fireQueued = false;
   private reloadQueued = false;
   private grenadeQueued = false;
   private jugQueued = false;
   private drawQueued = false;
   private jumpQueued = false;
+  private viewQueued = false;
+  /** Se pulsó V (cámara libre) desde la última vez que se preguntó. */
+  takeViewToggle() { const queued = this.viewQueued; this.viewQueued = false; return queued; }
   private interactQueued = false;
   private liftQueued: number | null = null;
   private transformQueued = false;
@@ -55,41 +57,53 @@ export class InputManager {
     if (event.ctrlKey || event.metaKey || event.altKey || browserKeys.has(event.code)) {
       event.preventDefault(); this.clear(); return;
     }
-    if (handled.has(event.code)) {
-      event.preventDefault();
-      if (event.code === 'KeyE' && !event.repeat) this.interactQueued = true;
-      if (event.code === 'KeyF' && !event.repeat) this.transformQueued = true;
-      if (event.code === 'KeyX' && !event.repeat) this.revertQueued = true;
-      if (event.code === 'KeyT' && !event.repeat) this.freezeQueued = true;
-      if (/^Digit[1-6]$/.test(event.code) && !event.repeat) this.liftQueued = Number(event.code.slice(-1))-1;
-      const chosen = /^Digit[1-6]$/.test(event.code) && !event.repeat ? this.choices[Number(event.code.slice(-1)) - 1] : undefined;
-      if (chosen) { this.slot = weaponSlots.indexOf(chosen) + 1; this.drawQueued = true; }
-      if (event.code === 'KeyR' && !event.repeat) this.reloadQueued = true;
-      if (event.code === 'KeyG' && !event.repeat) this.grenadeQueued = true;
-      if (event.code === 'KeyH' && !event.repeat) this.jugQueued = true;
-      if (event.code === 'Space' && !this.keys.has(event.code)) this.jumpQueued = true;
-      this.keys.add(event.code);
-    }
+    const code = normalizeCode(event.code);
+    // Los números también eligen piso en el ascensor, aunque se hayan cambiado las teclas de las armas.
+    if (!this.actions(code).length && !/^Digit[1-6]$/.test(code)) return;
+    event.preventDefault();
+    this.press(code, event.repeat);
   };
-  private keyUp = (event: KeyboardEvent) => { this.keys.delete(event.code); if (this.locked && handled.has(event.code)) event.preventDefault(); };
+  private actions(code: string): KeyAction[] { const bindings = getBindings(); return keyActions.filter((a) => bindings[a.id] === code).map((a) => a.id); }
+  /** Una tecla o botón del mouse que se acaba de presionar. */
+  private press(code: string, repeat: boolean) {
+    const actions = this.actions(code);
+    if (!repeat) {
+      if (actions.includes('interact')) this.interactQueued = true;
+      if (actions.includes('transform')) this.transformQueued = true;
+      if (actions.includes('revert')) this.revertQueued = true;
+      if (actions.includes('freeze')) this.freezeQueued = true;
+      if (actions.includes('freeCamera')) this.viewQueued = true;
+      if (actions.includes('reload')) this.reloadQueued = true;
+      if (actions.includes('grenade')) this.grenadeQueued = true;
+      if (actions.includes('jug')) this.jugQueued = true;
+      if (actions.includes('fire')) this.fireQueued = true;
+      if (/^Digit[1-6]$/.test(code)) this.liftQueued = Number(code.slice(-1)) - 1;
+      const number = actions.find((a) => a.startsWith('weapon'));
+      const chosen = number ? this.choices[Number(number.slice(-1)) - 1] : undefined;
+      if (chosen) { this.slot = weaponSlots.indexOf(chosen) + 1; this.drawQueued = true; }
+    }
+    if (actions.includes('jump') && !this.keys.has(code)) this.jumpQueued = true;
+    this.keys.add(code);
+  }
+  private keyUp = (event: KeyboardEvent) => { const code = normalizeCode(event.code); this.keys.delete(code); if (this.locked && this.actions(code).length) event.preventDefault(); };
   private mouseMove = (event: MouseEvent) => {
     if (!this.locked) return;
     this.yaw = Math.atan2(Math.sin(this.yaw + event.movementX * fpsConfig.mouseRadians * this.sensitivity), Math.cos(this.yaw + event.movementX * fpsConfig.mouseRadians * this.sensitivity));
     this.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.pitch + event.movementY * fpsConfig.mouseRadians * this.sensitivity));
   };
-  private mouseDown = (event: MouseEvent) => { if (!this.locked) return; if (event.button === 2) this.aiming = true; if (event.button === 0) { this.firing = true; this.fireQueued = true; } };
-  private mouseUp = (event: MouseEvent) => { if (event.button === 2) this.aiming = false; if (event.button === 0) this.firing = false; };
+  private mouseDown = (event: MouseEvent) => { if (!this.locked || event.button > 2) return; if (event.button === 1) event.preventDefault(); this.press(`Mouse${event.button}`, false); };
+  private mouseUp = (event: MouseEvent) => { this.keys.delete(`Mouse${event.button}`); };
   private contextMenu = (event: Event) => event.preventDefault();
   private wheel = (event: WheelEvent) => { if (!this.locked) return; event.preventDefault(); if (event.deltaY === 0) return; const list = this.choices, at = Math.max(0, list.indexOf(weaponSlots[this.slot - 1]!)); this.slot = weaponSlots.indexOf(list[(at + (event.deltaY > 0 ? 1 : list.length - 1)) % list.length]!) + 1; };
   private lockError = () => this.onError('El navegador no pudo capturar el mouse. Vuelve a pulsar Entrar a la oficina.');
   private lockChange = () => { if (!this.locked) this.clear(); this.onLock(this.locked); };
   private blur = () => { this.clear(); if (this.locked) document.exitPointerLock(); };
   private visibility = () => { if (document.hidden) this.blur(); };
-  clear() { this.keys.clear(); this.aiming = false; this.jumpQueued = false; this.firing = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; }
+  clear() { this.keys.clear(); this.viewQueued = false; this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; }
   consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; return input; }
   read(): MovementInput & { fire: boolean; reload: boolean; grenade: boolean; jug: boolean; draw: boolean; slot: number; interact: boolean; liftFloor: number | null; transform: boolean; revert: boolean; freeze: boolean; turn: number } {
-    const pressed = (code: string) => this.locked && this.keys.has(code);
-    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, jug: this.locked && this.jugQueued, draw: this.locked && this.drawQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('KeyQ')) - Number(pressed('KeyR')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: this.locked && (this.firing || this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('KeyD')) - Number(pressed('KeyA')), moveZ: Number(pressed('KeyW')) - Number(pressed('KeyS')), yaw: this.yaw, jump: pressed('Space') || (this.locked && this.jumpQueued), sprint: pressed('ShiftLeft') || pressed('ShiftRight'), crouch: pressed('KeyC'), aim: this.locked && this.aiming };
+    const bindings = getBindings(), pressed = (action: KeyAction) => this.locked && this.keys.has(bindings[action]);
+    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, jug: this.locked && this.jugQueued, draw: this.locked && this.drawQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('turnLeft')) - Number(pressed('turnRight')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: pressed('fire') || (this.locked && this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('right')) - Number(pressed('left')), moveZ: Number(pressed('forward')) - Number(pressed('back')), yaw: this.yaw, jump: pressed('jump') || (this.locked && this.jumpQueued), sprint: pressed('sprint'), crouch: pressed('crouch'), aim: pressed('aim') };
   }
   dispose() {
     if (this.locked) document.exitPointerLock();

@@ -1,3 +1,5 @@
+import { useBindings } from './useBindings';
+import { keyLabel, normalizeCode } from '../game/key-bindings';
 import { useEffect, useState } from 'react';
 import type { NetworkStatus } from '../network/network-status';
 
@@ -9,6 +11,7 @@ export const isRoomHost = (network: NetworkStatus) => !!network.lobby && network
  * a quien van a votar le avisa que se está votando. El conteo y el resultado los pone el servidor.
  */
 export function KickVote({ network, onVote }: { network: NetworkStatus; onVote(yes: boolean): void }) {
+  const bindings = useBindings();
   const poll = network.kickPoll, me = network.sessionId;
   const isTarget = poll?.targetId === me, voted = !!poll && poll.voted.includes(me), canVote = !!poll && !isTarget && !voted;
   const [note, setNote] = useState<string | null>(null);
@@ -24,18 +27,19 @@ export function KickVote({ network, onVote }: { network: NetworkStatus; onVote(y
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (event.code === 'KeyY') onVote(true); else if (event.code === 'KeyN') onVote(false);
+      const code = normalizeCode(event.code);
+      if (code === bindings.voteYes) onVote(true); else if (code === bindings.voteNo) onVote(false);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [canVote, onVote]);
+  }, [canVote, onVote, bindings]);
   return <>
     {poll && <section className="kick-vote" role="alertdialog" aria-label="Votación para expulsar" data-testid="kick-vote">
       <h3>{isTarget ? 'Están votando para expulsarte' : `¿Expulsar a ${poll.targetName}?`}</h3>
       <p>{isTarget ? `${poll.byName} lo propuso.` : `Lo propone ${poll.byName}.`} Sí {poll.yes} · No {poll.no} · Se necesitan {poll.needed} · {poll.seconds} s</p>
       {canVote && <div className="kick-buttons">
-        <button type="button" className="kick-yes" onClick={() => onVote(true)}>Sí <kbd>Y</kbd></button>
-        <button type="button" className="kick-no" onClick={() => onVote(false)}>No <kbd>N</kbd></button>
+        <button type="button" className="kick-yes" onClick={() => onVote(true)}>Sí <kbd>{keyLabel(bindings.voteYes)}</kbd></button>
+        <button type="button" className="kick-no" onClick={() => onVote(false)}>No <kbd>{keyLabel(bindings.voteNo)}</kbd></button>
       </div>}
       {voted && !isTarget && <p className="kick-voted" role="status">Tu voto ya quedó.</p>}
     </section>}
