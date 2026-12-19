@@ -3,6 +3,7 @@ import ow2000Url from '../../../../assets/optimized/weapons/ow-2000/ow-2000.glb?
 import owM4Url from '../../../../assets/optimized/weapons/ow-m4/ow-m4.glb?url';
 import engrapadoraUrl from '../../../../assets/optimized/weapons/ow-engrapadora/ow-engrapadora.glb?url';
 import rayoUrl from '../../../../assets/optimized/weapons/ow-rayo/ow-rayo.glb?url';
+import ow50Url from '../../../../assets/optimized/weapons/ow-50/ow-50.glb?url';
 import impresoraUrl from '../../../../assets/optimized/weapons/ow-impresora/ow-impresora.glb?url';
 /** Vite sirve el recurso local y publica una URL con hash en el build. */
 import tecladoUrl from '../../../../assets/optimized/weapons/ow-teclado/ow-teclado.glb?url';
@@ -14,7 +15,7 @@ import teSientasUrl from '../../../../assets/optimized/weapons/ow-te-sientas/ow-
 import teSientasFireUrl from '../../../../assets/optimized/weapons/ow-te-sientas/fire.wav?url';
 import teSientasFire2Url from '../../../../assets/optimized/weapons/ow-te-sientas/fire_2.wav?url';
 import teSientasReloadUrl from '../../../../assets/optimized/weapons/ow-te-sientas/reload.wav?url';
-export const weaponResourceUrls = { 'ow-te-sientas': teSientasUrl, 'ow-teclado': tecladoUrl, 'ow-2000': ow2000Url, 'ow-m4': owM4Url, 'ow-engrapadora': engrapadoraUrl, 'ow-rayo': rayoUrl, 'ow-impresora': impresoraUrl } satisfies Record<WeaponAssetId, string>;
+export const weaponResourceUrls = { 'ow-te-sientas': teSientasUrl, 'ow-teclado': tecladoUrl, 'ow-2000': ow2000Url, 'ow-m4': owM4Url, 'ow-engrapadora': engrapadoraUrl, 'ow-rayo': rayoUrl, 'ow-impresora': impresoraUrl, 'ow-50': ow50Url } satisfies Record<WeaponAssetId, string>;
 
 import fireUrl from '../../../../assets/optimized/weapons/ow-2000/fire.wav?url';
 import m4FireUrl from '../../../../assets/optimized/weapons/ow-m4/fire.wav?url';
@@ -22,24 +23,27 @@ import engrapadoraFireUrl from '../../../../assets/optimized/weapons/ow-engrapad
 import rayoFireUrl from '../../../../assets/optimized/weapons/ow-rayo/fire.wav?url';
 import rayoFire2Url from '../../../../assets/optimized/weapons/ow-rayo/fire_2.wav?url';
 import rayoFire3Url from '../../../../assets/optimized/weapons/ow-rayo/fire_3.wav?url';
+import ow50FireUrl from '../../../../assets/optimized/weapons/ow-50/fire.wav?url';
 import impresoraFireUrl from '../../../../assets/optimized/weapons/ow-impresora/fire.wav?url';
 /** Variaciones del disparo de cada arma: la pistola de rayos trae tres, las demás una. */
-export const weaponAudioUrls = { 'ow-te-sientas': [teSientasFireUrl, teSientasFire2Url], 'ow-teclado': [tecladoFireUrl, tecladoFire2Url, tecladoFire3Url], 'ow-2000': [fireUrl], 'ow-m4': [m4FireUrl], 'ow-engrapadora': [engrapadoraFireUrl], 'ow-rayo': [rayoFireUrl, rayoFire2Url, rayoFire3Url], 'ow-impresora': [impresoraFireUrl] } satisfies Record<WeaponAssetId, readonly string[]>;
+export const weaponAudioUrls = { 'ow-te-sientas': [teSientasFireUrl, teSientasFire2Url], 'ow-teclado': [tecladoFireUrl, tecladoFire2Url, tecladoFire3Url], 'ow-2000': [fireUrl], 'ow-m4': [m4FireUrl], 'ow-engrapadora': [engrapadoraFireUrl], 'ow-rayo': [rayoFireUrl, rayoFire2Url, rayoFire3Url], 'ow-impresora': [impresoraFireUrl], 'ow-50': [ow50FireUrl] } satisfies Record<WeaponAssetId, readonly string[]>;
 
 import bulletUrl from '../../../../assets/optimized/effects/bullet.glb?url';
 import grapaUrl from '../../../../assets/optimized/effects/grapa.glb?url';
 import rayoLaserUrl from '../../../../assets/optimized/effects/rayo-laser.glb?url';
+import bala50Url from '../../../../assets/optimized/effects/bala-50.glb?url';
 import hojaUrl from '../../../../assets/optimized/effects/hoja.glb?url';
 export const bulletModelUrl = bulletUrl;
 /** Modelos de los proyectiles que se ven volar, por el id que usa `weaponEffects`. */
-export const projectileModelUrls: Record<ProjectileModelId, string> = { bullet: bulletUrl, grapa: grapaUrl, 'rayo-laser': rayoLaserUrl, hoja: hojaUrl };
+export const projectileModelUrls: Record<ProjectileModelId, string> = { bullet: bulletUrl, grapa: grapaUrl, 'rayo-laser': rayoLaserUrl, hoja: hojaUrl, bala50: bala50Url };
 
 import reloadUrl from '../../../../assets/optimized/weapons/ow-2000/reload.wav?url';
 import m4ReloadUrl from '../../../../assets/optimized/weapons/ow-m4/reload.wav?url';
 import engrapadoraReloadUrl from '../../../../assets/optimized/weapons/ow-engrapadora/reload.wav?url';
 import rayoReloadUrl from '../../../../assets/optimized/weapons/ow-rayo/reload.wav?url';
+import ow50ReloadUrl from '../../../../assets/optimized/weapons/ow-50/reload.wav?url';
 import impresoraReloadUrl from '../../../../assets/optimized/weapons/ow-impresora/reload.wav?url';
-export const weaponReloadUrls = { 'ow-te-sientas': teSientasReloadUrl, 'ow-teclado': tecladoReloadUrl, 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl, 'ow-engrapadora': engrapadoraReloadUrl, 'ow-rayo': rayoReloadUrl, 'ow-impresora': impresoraReloadUrl } satisfies Record<WeaponAssetId, string>;
+export const weaponReloadUrls = { 'ow-te-sientas': teSientasReloadUrl, 'ow-teclado': tecladoReloadUrl, 'ow-2000': reloadUrl, 'ow-m4': m4ReloadUrl, 'ow-engrapadora': engrapadoraReloadUrl, 'ow-rayo': rayoReloadUrl, 'ow-impresora': impresoraReloadUrl, 'ow-50': ow50ReloadUrl } satisfies Record<WeaponAssetId, string>;
 /** Sonidos sueltos de un arma, con la clave `arma:nombre` (el papel atorado de la impresora). */
 import impresoraJamUrl from '../../../../assets/optimized/weapons/ow-impresora/atorada.wav?url';
 export const weaponExtraAudioUrls: Record<string, string> = { 'ow-impresora:atorada': impresoraJamUrl };
@@ -75,4 +79,7 @@ const teSientasSounds = import.meta.glob<string>('../../../../assets/optimized/w
 export const teSientasSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(teSientasSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 const sniperSounds = import.meta.glob<string>('../../../../assets/optimized/effects/francotirador/*.wav', { eager: true, query: '?url', import: 'default' });
 /** Disparo de los francotiradores de «Corre por tu nómina»: francotirador. */
+const obstacleSounds = import.meta.glob<string>('../../../../assets/optimized/effects/obstaculos/*.wav', { eager: true, query: '?url', import: 'default' });
+/** Obstáculos móviles de «Corre por tu nómina»: obs_balanceo, obs_giro, obs_rodar, obs_golpe, obs_impacto… */
+export const obstacleSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(obstacleSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 export const sniperSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(sniperSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));

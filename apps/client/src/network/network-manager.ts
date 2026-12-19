@@ -120,7 +120,7 @@ export class NetworkManager {
           const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);
-          this.predictor.rule = { player: own, phase: data.hunt?.phase };
+          this.predictor.rule = { player: own, phase: data.hunt?.phase }; this.predictor.stun = own.stun;
           const solids = this.solids();
           // Al empezar o terminar una partida el servidor recoloca a todos.
           if (!this.needsReset && (mapChanged || previousLobby !== data.lobby?.phase)) this.predictor.reset(own.state, own.lastProcessedSequence);
@@ -234,7 +234,7 @@ export class NetworkManager {
   }
   status(): NetworkStatus {
     return { phase: this.phase, mapId: this.mapId, roomId: this.room?.roomId ?? '', sessionId: this.room?.sessionId ?? '',
-      players: (this.snapshot?.players ?? []).map(({ id, name, connected, appearance, points, combat, owned, loadout }) => ({ id, name, connected, appearance, points, owned, loadout, alive: combat.alive, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, payroll: this.snapshot?.payroll, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
+      players: (this.snapshot?.players ?? []).map(({ id, name, connected, bot, appearance, points, combat, owned, loadout }) => ({ id, name, connected, bot, appearance, points, owned, loadout, alive: combat.alive, eliminations: combat.eliminations, deaths: combat.deaths })), lobby: this.snapshot?.lobby, payroll: this.snapshot?.payroll, chat: this.chat, kickPoll: this.kickPoll, kickNote: this.kickNote, kickedOut: this.kickedOut,
       latencyMs: this.latencyMs, connection: this.connected ? connectionQuality(this.recentPings, this.buffer.delayMs, performance.now() - this.lastReceived) : null, receivedBytesPerSecond: this.receivedRate, sentBytesPerSecond: this.sentRate,
       corrections: this.predictor.corrections, serverTick: this.snapshot?.tick ?? 0,
       serverTickRate: this.snapshot?.metrics.tickRate ?? 0, serverSimulationMs: this.snapshot?.metrics.simulationMs ?? 0 };

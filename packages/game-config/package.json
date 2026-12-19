@@ -16,7 +16,10 @@
     "./shop": "./src/shop.ts",
     "./balneario-data": "./src/balneario-data.ts",
     "./payroll": "./src/payroll.ts",
-    "./nomina-data": "./src/nomina-data.ts"
+    "./nomina-obstaculos": "./src/nomina-obstaculos.ts",
+    "./nomina-obstaculos-data": "./src/nomina-obstaculos-data.ts",
+    "./nomina-data": "./src/nomina-data.ts",
+    "./vecindario-data": "./src/vecindario-data.ts"
   },
   "dependencies": {
     "@office/shared": "workspace:*"

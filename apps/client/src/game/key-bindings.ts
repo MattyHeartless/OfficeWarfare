@@ -14,7 +14,7 @@ export const keyActions = [
   { id: 'jump', label: 'Saltar / subir nadando', group: 'general', code: 'Space' },
   { id: 'crouch', label: 'Agacharte / hundirte', group: 'general', code: 'KeyC' },
   { id: 'sprint', label: 'Correr', group: 'general', code: 'ShiftLeft' },
-  { id: 'interact', label: 'Usar puertas y botones', group: 'general', code: 'KeyE' },
+  { id: 'interact', label: 'Usar puertas y botones · empujar', group: 'general', code: 'KeyE' },
   { id: 'scores', label: 'Ver puntos', group: 'general', code: 'Tab' },
   { id: 'voteYes', label: 'Votar sí', group: 'general', code: 'KeyY' },
   { id: 'voteNo', label: 'Votar no', group: 'general', code: 'KeyN' },

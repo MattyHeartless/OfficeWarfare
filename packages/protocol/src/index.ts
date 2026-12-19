@@ -2,7 +2,7 @@ import { parseCharacterLook, defaultCharacterLook } from '@office/game-config/ch
 import type { CharacterLook } from '@office/game-config/characters';
 import { mapIds } from '@office/game-config/maps';
 import { lobbyMaps, ffaChoices, huntMaps } from '@office/game-config/ffa';
-import { payrollChoices } from '@office/game-config/payroll';
+import { payrollChoices, botConfig } from '@office/game-config/payroll';
 import { huntSettingLimits as limits } from '@office/game-config/prop-hunt';
 import { z } from 'zod';
 import { chatConfig, kickConfig, networkConfig, roomSizeChoices, weaponSlots } from '@office/game-config';
@@ -106,7 +106,9 @@ export const ffaSettingsSchema = z.strictObject({
   mapId: z.enum(lobbyMaps),
   durationSeconds: z.number().int().refine(v => (ffaChoices.durationSeconds as readonly number[]).includes(v) || payrollChoices.timeSeconds.includes(v)),
   eliminationLimit: z.number().int().refine(v => (ffaChoices.eliminationLimit as readonly number[]).includes(v)),
-  meleeOnly: z.boolean()
+  meleeOnly: z.boolean(),
+  /** Solo «Corre por tu nómina»: bots que el servidor pone a correr. */
+  bots: z.number().int().min(0).max(botConfig.max)
 });
 export const lobbySchema = z.strictObject({
   phase: z.enum(['lobby', 'loading', 'countdown', 'playing', 'results']), host: z.string().max(64), ready: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
@@ -167,13 +169,19 @@ export const arenaPlayerSchema = z.strictObject({
   owned: z.array(z.enum(weaponSlots)).optional(),
   /** Equipo elegido en la sala de espera: lo único que se puede sacar durante la partida. */
   loadout: z.array(z.enum(weaponSlots)).optional(),
+  /** Lo maneja el servidor: no es una persona. */
+  bot: z.boolean().optional(),
+  /** «Corre por tu nómina»: cuándo puede volver a empujar y cuándo lo empujaron por última vez (protege unos segundos). */
+  /** Aturdido por un objeto que explotó: las entradas con secuencia entre `from` y `to` se vuelven pasos al azar (los calcula igual el cliente). */
+  stun: z.strictObject({ from: z.number().int().nonnegative(), to: z.number().int().nonnegative(), seed: z.number().int().nonnegative() }).optional(),
+  pushReadyTick: z.number().int().nonnegative().optional(), pushedTick: z.number().int().nonnegative().optional(),
   found: z.boolean().optional(), points: z.number().int().nonnegative().optional(),
   role: z.enum(['hunter', 'hidden']).optional(),
   disguise: disguiseSchema.nullable().optional(),
   changes: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),
   appearance: characterLookSchema.optional(),
   id: z.string().min(1).max(64), name: guestSchema.shape.name,
-  slot: z.number().int().min(0).max(networkConfig.maxPlayers - 1), connected: z.boolean(),
+  slot: z.number().int().min(0).max(networkConfig.maxParticipants - 1), connected: z.boolean(),
   yaw: z.number().finite(), pitch: z.number().finite(),
   lastProcessedSequence: z.number().int().min(-1), state: movementStateSchema, combat: combatStateSchema
 });
@@ -196,18 +204,26 @@ export const payrollStateSchema = z.strictObject({
   /** singing = canta de espaldas (se puede correr); watching = voltea y mira; returning = vuelve a darles la espalda. */
   phase: z.enum(['singing', 'watching', 'returning', 'intermission']),
   /** Ronda en curso (empieza en 1) y cuántas personas corren en ella. Las que cayeron antes miran con cámara libre. */
-  round: z.number().int().positive(), alive: z.number().int().nonnegative().max(networkConfig.maxPlayers),
+  round: z.number().int().positive(), alive: z.number().int().nonnegative().max(networkConfig.maxParticipants),
   phaseTick: z.number().int().nonnegative(), phaseEndsTick: z.number().int().nonnegative(),
   cycle: z.number().int().nonnegative(), songTicks: z.number().int().nonnegative(),
   /** El tiempo se acabó y Omino-Pal dispara a quien falta. */ closing: z.boolean(),
-  crossed: z.array(z.string().max(64)).max(networkConfig.maxPlayers),
+  crossed: z.array(z.string().max(64)).max(networkConfig.maxParticipants),
   /** Disparos recientes de los francotiradores (qué cañón y a quién), para dibujarlos. */
-  shots: z.array(z.strictObject({ id: z.string().max(64), tick: z.number().int().nonnegative(), cannon: z.number().int().nonnegative().max(63) })).max(64)
+  shots: z.array(z.strictObject({ id: z.string().max(64), tick: z.number().int().nonnegative(), cannon: z.number().int().nonnegative().max(63) })).max(64),
+  /** Empujones recientes (quién empujó a quién), para avisar y dibujar. */
+  /** Tick en que empezó la ronda: de aquí sale el momento de cada obstáculo móvil. */
+  startTick: z.number().int().nonnegative(),
+  /** Golpes recientes de obstáculos móviles (cuál de `nominaObstaculos`) y a quién aturdieron. */
+  hits: z.array(z.strictObject({ obstacle: z.number().int().nonnegative().max(255), id: z.string().max(64), tick: z.number().int().nonnegative() })).max(32),
+  /** Objetos que explotaron (posición en `nominaData.obstaculos`) y a quién aturdieron. */
+  blasts: z.array(z.strictObject({ prop: z.number().int().nonnegative().max(2047), id: z.string().max(64), tick: z.number().int().nonnegative() })).max(64),
+  pushes: z.array(z.strictObject({ by: z.string().max(64), to: z.string().max(64), tick: z.number().int().nonnegative() })).max(32)
 });
 export type PayrollState = z.infer<typeof payrollStateSchema>;
 export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
-  players: z.array(arenaPlayerSchema).max(networkConfig.maxPlayers),
+  players: z.array(arenaPlayerSchema).max(networkConfig.maxParticipants),
   payroll: payrollStateSchema.optional(),
   mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(128).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })

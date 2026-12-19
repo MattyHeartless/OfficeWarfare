@@ -355,3 +355,37 @@ Simulación de alguien corriendo a 5 m/s, 15 envíos por segundo y 60 cuadros, c
 | Cortes de 0.3 s | 7.4 → 3.0 % | 64 → 35 | 158 → 200 |
 
 Dos pruebas nuevas en `tests/unit/network-core.test.ts`.
+
+
+## Bots en «Corre por tu nómina» (2026-12-18)
+
+- `pnpm typecheck` sin errores.
+- `npx vitest run tests/unit/bots.test.ts tests/integration/bots.test.ts tests/unit/payroll.test.ts tests/unit/room-size.test.ts tests/unit/protocol.test.ts tests/unit/network-core.test.ts tests/integration/ffa.test.ts tests/integration/kick.test.ts tests/integration/rooms.test.ts`: 69 aprobadas.
+- Una partida completa con 50 bots y una persona quieta (4 rondas, unos 19 000 pasos): un paso de simulación con 51 jugadores tarda 2.27 ms de mediana y 4.79 ms en el peor 1 %, de 33 ms disponibles.
+- Snapshot con 50 bots: 54 KB en JSON sin comprimir (1.4 KB con ningún bot); validarlo en el cliente toma 0.35 ms.
+- En el navegador de la herramienta (panel oculto, sin GPU real): la sala con 50 bots muestra «1/8 personas · 50 bots», se inicia con una sola persona y la partida corre con la conexión estable. Antes de limitar los personajes nuevos por cuadro, esa misma prueba cortaba la conexión.
+- **No corrido:** la suite completa, `pnpm test:e2e` ni las pruebas de rendimiento con varias personas por el túnel.
+- 2026-12-18, optimización del cliente con muchos jugadores: `pnpm typecheck` sin errores y una partida de 50 bots en el navegador de la herramienta con la conexión estable (ronda 1, 45 siguen en pie a los 25 s). **FPS sin medir.**
+- 2026-12-18, tope bajado a 15 bots: pruebas de `bots` y relacionadas, ver el resultado más abajo.
+
+## Empujar en «Corre por tu nómina» (2026-12-18)
+
+- `pnpm typecheck` sin errores. `npx vitest run` de `tests/unit/push.test.ts` (9, nuevas), `payroll`, `bots`, `protocol`, `room-size`, `network-core` y de integración `bots`, `ffa`, `kick`: 85 aprobadas.
+- Cubierto: quién queda al alcance, nunca hacia delante, stamina y agotamiento, espera de quien empuja, protección de quien recibe, eliminación del empujado cuando Omino-Pal vigila (y quien empuja se salva), sin empujar entre rondas y que los bots no empujan.
+- **Sin probar:** el aviso en pantalla y la sensación con dos personas reales; `pnpm test:e2e`.
+
+## Objetos que explotan en «Corre por tu nómina» (2026-12-18)
+
+- `pnpm typecheck` sin errores. `npx vitest run` de `blast` (9, nuevas), `push`, `payroll`, `bots`, `protocol`, `room-size`, `network-core` y de integración `bots`, `ffa`, `kick`: 94 aprobadas.
+- Cubierto: sorteo (cantidad, excluidos, misma semilla), explosión por cercanía y una sola vez, sin efecto de lejos, camina solo aunque se quede quieto o corra, mismo resultado para servidor y cliente, respiro posterior, eliminación bajo vigilancia y bots aturdidos.
+- **Sin probar:** el aspecto del fuego, el sonido y la sensación con la red real; `pnpm test:e2e`.
+
+### Obstáculos móviles de nómina (18 de diciembre)
+- `npx vitest run tests/unit/obstaculos.test.ts` → 9 pruebas: datos por cuadro, golpe de cada forma (bola, barras, cilindro, caja), colocación girada, bola gigante fuera de ciclo, cajas fijas del archivero y golpe en el servidor (empujón hacia atrás, aturdimiento de 2.5 s, aviso en `hits`, nada antes de la salida).
+- Junto con las demás pruebas relacionadas (blast, push, payroll, bots, protocol, room-size, network-core, integration bots/ffa/kick): 11 archivos, 103 pruebas aprobadas. `pnpm typecheck` limpio. No se corrió la suite completa ni e2e.
+
+### OW-50 (18 de diciembre)
+- `pnpm typecheck` limpio. `npx vitest run tests/unit tests/integration/weapon-asset.test.ts tests/integration/shop.test.ts tests/integration/progreso.test.ts`: GLB del OW-50 con sus clips y sockets, sonido de disparo (límite de 3.2 s para este arma) y tienda; `tests/unit/ffa.test.ts` actualizado por los bots. No se corrió e2e.
+
+### Vecindario (18 de diciembre)
+- `tests/unit/vecindario.test.ts` (5): registrado y elegible en Todos contra todos, datos completos (2233 cajas, 65 puertas, 88 cristales, 26 apariciones), apariciones libres, caminar sin atravesar el piso, puertas cerradas como pared. Con `tests/unit` completo y `ffa`/`balneario` de integración: 41 archivos, 290 pruebas aprobadas; `pnpm typecheck` limpio. No se corrió e2e ni se midió el rendimiento.

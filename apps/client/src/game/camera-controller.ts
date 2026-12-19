@@ -14,15 +14,17 @@ export class CameraController {
   /** Al subir un escalón (el servidor sube al cuerpo de golpe) la vista alcanza al cuerpo en un instante, sin tirón. */
   private stepLift = 0; private lastY: number | null = null;
   private fov = Math.PI / 2;
+  /** Temblor de la vista (radianes): 0 = quieto. Lo sube el cliente cuando algo explota cerca o estás aturdido. */
+  shake = 0;
   constructor(scene: Scene) {
     this.camera = new UniversalCamera('fps-camera', Vector3.Zero(), scene);
     this.camera.inputs.clear(); this.camera.minZ = 0.05; this.camera.maxZ = 100;
     this.camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
   }
-  update(previous: MovementState, current: MovementState, alpha: number, yaw: number, pitch: number, aim: boolean, settings: ViewSettings, dt: number, running: boolean, solids: readonly BoxCollider[], followHeight: number | null = null) {
+  update(previous: MovementState, current: MovementState, alpha: number, yaw: number, pitch: number, aim: boolean, settings: ViewSettings, dt: number, running: boolean, solids: readonly BoxCollider[], followHeight: number | null = null, aimFov: number = fpsConfig.aimFovMultiplier) {
     const blend = 1 - Math.exp(-fpsConfig.cameraResponse * dt);
     this.eyeHeight += ((current.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset - this.eyeHeight) * blend;
-    this.fov += ((settings.fov * Math.PI / 180) * (aim ? fpsConfig.aimFovMultiplier : 1) - this.fov) * blend;
+    this.fov += ((settings.fov * Math.PI / 180) * (aim ? aimFov : 1) - this.fov) * blend;
     const speed = Math.hypot(current.velocity.x, current.velocity.z);
     this.bobPhase += dt * fpsConfig.bobFrequency * Math.min(1.5, speed / movementConfig.walkSpeed);
     const bob = settings.headBob && running && current.grounded ? Math.sin(this.bobPhase) * fpsConfig.bobAmplitude * Math.min(1, speed) : 0;
@@ -47,7 +49,8 @@ export class CameraController {
       for (const solid of solids) { const hit = rayBox(focus, back, solid, distance + 0.2); if (hit !== null) distance = Math.min(distance, Math.max(0.1, hit - 0.2)); }
       this.camera.position.set(focus.x + back.x * distance, focus.y + back.y * distance, focus.z + back.z * distance);
     }
-    this.camera.rotation.set(pitch, yaw, 0); this.camera.fov = this.fov;
+    const t = performance.now() / 1000, s = this.shake;
+    this.camera.rotation.set(pitch + (s ? Math.sin(t * 41) * s : 0), yaw + (s ? Math.sin(t * 37 + 1) * s : 0), s ? Math.sin(t * 29 + 2) * s * 1.6 : 0); this.camera.fov = this.fov;
   }
   dispose() { this.camera.dispose(); }
 }

@@ -49,7 +49,7 @@ export function KickVote({ network, onVote }: { network: NetworkStatus; onVote(y
 
 /** Dentro de la partida: lista de quienes se pueden proponer para expulsar (solo para quien creó la sala). */
 export function KickList({ network, onStart, onBack }: { network: NetworkStatus; onStart(id: string): void; onBack(): void }) {
-  const others = network.players.filter((player) => player.id !== network.sessionId && player.connected);
+  const others = network.players.filter((player) => player.id !== network.sessionId && player.connected && !player.bot);
   return <>
     <h2>Expulsar</h2>
     <p className="connection-status">{network.kickPoll ? 'Ya hay una votación en curso.' : 'Elige a quién proponer. Los demás votan y decide la mayoría.'}</p>

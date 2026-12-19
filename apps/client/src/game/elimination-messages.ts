@@ -5,7 +5,7 @@ import type { ArenaPlayer } from '@office/protocol';
 /** Con qué arma fue, ya con su artículo: «con el teclado». */
 const withWeapon: Record<WeaponId, string> = {
   'ow-2000': 'con la pistola OW-2000', 'ow-m4': 'con la M4', 'ow-engrapadora': 'con la engrapadora',
-  'ow-rayo': 'con el rayo', 'ow-impresora': 'con la impresora', 'ow-teclado': 'con el teclado', 'ow-te-sientas': 'con el Te Sientas'
+  'ow-rayo': 'con el rayo', 'ow-impresora': 'con la impresora', 'ow-teclado': 'con el teclado', 'ow-te-sientas': 'con el Te Sientas', 'ow-50': 'con el francotirador'
 };
 const how = (event: { cause: string; weapon?: WeaponId | undefined }) => event.cause === 'grenade' ? ' con una taza' : event.weapon ? ` ${withWeapon[event.weapon]}` : '';
 

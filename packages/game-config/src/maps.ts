@@ -5,8 +5,10 @@ import { towerData } from './office-tower-data';
 import { propHuntColliders } from './prop-hunt-data';
 import { balnearioData } from './balneario-data';
 import { nominaData } from './nomina-data';
+import { vecindarioData } from './vecindario-data';
+import { obstaculoSolidos } from './nomina-obstaculos';
 export { towerData };
-export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props', 'nomina'] as const;
+export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props', 'nomina', 'vecindario'] as const;
 export type MapId = typeof mapIds[number];
 /** Distancia preferida a jugadores vivos al aparecer; si no cabe, se usa el punto libre más lejano. */
 export const spawnConfig = Object.freeze({ preferredDistance: 6, floorTolerance: 1.8 });
@@ -18,6 +20,10 @@ export interface ArenaMap {
 /** Mapas del edificio de seis pisos: comparten puertas, ascensor y apariciones. */
 export const isTower = (id: MapId) => id.startsWith('office-tower');
 export const isBalneario = (id: MapId) => id.startsWith('balneario');
+/** Vecindario: calles, casas con puertas y un edificio de siete pisos, a cielo abierto (solo Todos contra todos). */
+export const isVecindario = (id: MapId) => id === 'vecindario';
+/** Puertas de cada mapa: el edificio y el vecindario las tienen (las corredizas son el elevador). */
+export const mapDoors = (id: MapId): readonly { nombre: string; piso: number; tipo: string; caja: readonly number[]; centro: readonly number[] }[] => isTower(id) ? towerData.puertas : isVecindario(id) ? vecindarioData.puertas : [];
 /** «Corre por tu nómina»: campo plano con obstáculos, sin puertas, ascensor, agua ni recogibles. */
 export const isPayroll = (id: MapId) => id === 'nomina';
 /** Versiones sin muebles para Prop Hunt: los objetos se reparten en cada ronda. */
@@ -36,7 +42,12 @@ const nominaPoint = (v: readonly number[]): Vec3 => ({ x: v[0]!, y: v[1]!, z: v[
 export const maps: Record<MapId, ArenaMap> = {
   nomina: { id: 'nomina', name: 'Corre por tu nómina', spawn: nominaPoint(nominaData.apariciones[0]!), spawnYaw: 0,
     spawns: nominaData.apariciones.map(nominaPoint),
-    solids: nominaData.colisiones.map((b, i) => ({ id: `nomina-solid-${i}`, min: { x: b[0]!, y: b[1]!, z: b[2]! }, max: { x: b[3]!, y: b[4]!, z: b[5]! } })), stepHeight: 0.22 },
+    solids: [...nominaData.colisiones.map((b, i) => ({ id: `nomina-solid-${i}`, min: { x: b[0]!, y: b[1]!, z: b[2]! }, max: { x: b[3]!, y: b[4]!, z: b[5]! } })), ...obstaculoSolidos().map((b, i) => ({ id: `nomina-obstaculo-${i}`, ...b }))], stepHeight: 0.22 },
+  vecindario: { id: 'vecindario', name: 'Vecindario Los Godines',
+    spawn: sourcePoint(vecindarioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
+    spawns: vecindarioData.apariciones.map(s => sourcePoint(s.pos)),
+    // Los cristales del edificio cuentan como pared (todavía no se rompen).
+    solids: [...vecindarioData.colisiones.map((box, i) => sourceBox(box, `vecindario-solid-${i}`)), ...vecindarioData.cristales.map(c => sourceBox(c.caja, `vecindario-${c.id}`))], stepHeight: arenaStepHeight },
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,

@@ -2,6 +2,8 @@ import type { Vec3 } from '@office/shared';
 import type { WeaponId } from './index';
 export interface WeaponAssetDefinition {
   readonly id: string; readonly name: string; readonly category: 'sidearm' | 'rifle' | 'smg' | 'shotgun' | 'precision' | 'grenade' | 'melee';
+  /** Cuánto se cierra el campo de visión al apuntar (la mira telescópica); sin valor se usa el de `fpsConfig`. */
+  readonly aimFovMultiplier?: number;
   readonly model: string;
   /** `fire` puede ser una lista de variaciones: se elige una al azar en cada disparo, sin repetir la misma dos veces seguidas. */
   readonly audio: { readonly fire: string | readonly string[]; readonly reload: string; readonly reloadGain: number; readonly gain: number; readonly referenceDistance: number; readonly maxDistance: number; readonly maxVoices: number;
@@ -72,6 +74,16 @@ export const weaponAssets = {
     firstPerson: { position: { x: 0.16, y: -0.2, z: 0.55 }, aimingPosition: { x: 0, y: -0.2, z: 0.55 }, rotation: { x: 0, y: Math.PI, z: 0 }, scale: 0.45, fovDegrees: 60,
       reloadOffset: { position: { x: -0.03, y: 0.06, z: 0.06 }, rotation: { x: -0.2, y: -0.3, z: 0.35 } } }
   },
+  'ow-50': {
+    id: 'ow-50', name: 'OW-50', category: 'precision', aimFovMultiplier: 0.25,
+    model: 'assets/optimized/weapons/ow-50/ow-50.glb',
+    // fire.wav (3 s) lleva el disparo y el cerrojo. reload.wav (4.2 s): cargador fuera, dentro y palanca; a 1.2x cabe en Reload (3.5 s) y a 0.93x en ReloadEmpty (4.5 s).
+    audio: { fire: 'assets/optimized/weapons/ow-50/fire.wav', reload: 'assets/optimized/weapons/ow-50/reload.wav', reloadGain: 0.8, gain: 1, referenceDistance: 4, maxDistance: 220, maxVoices: 6, reloadRate: 1.2, reloadEmptyRate: 0.93 },
+    sockets: { muzzle: 'Muzzle', eject: 'EjectPort' },
+    animations: { fire: 'Fire', fireLast: 'FireLast', reload: 'Reload', reloadEmpty: 'ReloadEmpty', equip: 'Equip' },
+    firstPerson: { position: { x: 0.17, y: -0.2, z: 0.6 }, aimingPosition: { x: 0, y: -0.2, z: 0.6 }, rotation: { x: 0, y: Math.PI, z: 0 }, scale: 0.7, fovDegrees: 60,
+      reloadOffset: { position: { x: -0.03, y: 0.06, z: 0.06 }, rotation: { x: -0.2, y: -0.3, z: 0.35 } } }
+  },
   'ow-teclado': {
     id: 'ow-teclado', name: 'TECLADO', category: 'melee',
     model: 'assets/optimized/weapons/ow-teclado/ow-teclado.glb',
@@ -100,7 +112,7 @@ export type WeaponAssetId = keyof typeof weaponAssets;
 export const initialWeaponAssetId: WeaponAssetId = 'ow-2000';
 
 /** Modelos de proyectil que se ven volar. Cada uno es un GLB pequeño de `assets/optimized/effects`. */
-export type ProjectileModelId = 'bullet' | 'grapa' | 'rayo-laser' | 'hoja';
+export type ProjectileModelId = 'bullet' | 'grapa' | 'rayo-laser' | 'hoja' | 'bala50';
 export interface ProjectileProfile {
   readonly model: ProjectileModelId;
   /** El proyectil real es diminuto: se agranda para poder verlo en vuelo. */
@@ -134,6 +146,9 @@ export const weaponEffects = {
   // La hoja va más lenta a propósito para que se vea; se queda pegada 30 s y se desvanece.
   'ow-impresora': { projectile: { model: 'hoja', scale: 1, speed: 100, spin: 5, trail: { color: '#ffffff', width: 0.02, maxLength: 1, alpha: 0.25 } },
     impact: { kind: 'sheet', size: 0.11, lifetimeSeconds: 30, flashColor: '#ffffff' } },
+  // Bala .50 grande y rapidísima, con estela larga; deja un agujero grande.
+  'ow-50': { projectile: { model: 'bala50', scale: 8, speed: 1500, spin: 0, trail: { color: '#ffe2a0', width: 0.05, maxLength: 6, alpha: 0.6 } },
+    impact: { kind: 'hole', size: 0.2, lifetimeSeconds: null, flashColor: '#ffd84a' } },
   // El teclado no dispara nada: estos valores no se usan.
   'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } },
   'ow-te-sientas': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } }

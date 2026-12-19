@@ -8,3 +8,5 @@ La prueba tests/integration/weapon-asset.test.ts importa el GLB real en Babylon 
 
 ## Edificio aportado
 Desde la raiz: `py tools/asset-pipeline/import_map.py`. Conserva el ZIP y valida GLB, cajas y clips antes de generar datos compartidos. No ejecuta nivel.js o visor.html ni necesita Three.js/Blender para correr el juego. Ver docs/adr/006-imported-building-map.md y docs/ASSET_PIPELINE.md.
+
+Obstáculos móviles de «Corre por tu nómina»: `node tools/asset-pipeline/import_obstaculos_nomina.mjs <carpeta obstaculos-nomina>`. Copia los .glb a assets/optimized/environments/nomina/obstaculos y genera packages/game-config/src/nomina-obstaculos-data.ts (zonas de golpe por cuadro). No ejecuta scripts ni visores del paquete.

@@ -8,7 +8,7 @@ export interface NetworkStatus {
   /** Color y ping del medidor; `null` fuera de una sala o antes del primer ping. */
   connection: Connection | null;
   phase: ConnectionPhase; roomId: string; sessionId: string; mapId?: MapId;
-  players: { id: string; name: string; connected: boolean; appearance?: CharacterLook | undefined; points?: number | undefined; alive?: boolean; eliminations?: number; deaths?: number; owned?: WeaponId[] | undefined; loadout?: WeaponId[] | undefined }[];
+  players: { id: string; name: string; connected: boolean; bot?: boolean | undefined; appearance?: CharacterLook | undefined; points?: number | undefined; alive?: boolean; eliminations?: number; deaths?: number; owned?: WeaponId[] | undefined; loadout?: WeaponId[] | undefined }[];
   lobby?: LobbyState | undefined; payroll?: PayrollState | undefined; chat: ChatEntry[];
   /** Votación para expulsar en curso, el último aviso de cómo terminó una y si a ti te expulsaron. */
   kickPoll: KickPoll | null; kickNote: { text: string; at: number } | null; kickedOut: boolean; latencyMs: number | null;

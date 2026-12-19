@@ -1,5 +1,5 @@
 import { defaultHuntSettings } from '@office/game-config/prop-hunt';
-import { maps, mapIds, isTower, isBalneario, isHuntMap, towerData } from '@office/game-config/maps';
+import { maps, mapIds, isTower, isBalneario, isVecindario, isHuntMap, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -69,7 +69,7 @@ export function App() {
   const [loadedMap, setLoadedMap] = useState<MapId | null>(null);
   const [sceneAttempt, setSceneAttempt] = useState(0);
   const inTower = isTower(selectedMap), propHunt = isHuntMap(selectedMap);
-  const flatArea = isBalneario(selectedMap) ? 'Alberca y palapas' : 'Piso corporativo';
+  const flatArea = isBalneario(selectedMap) ? 'Alberca y palapas' : isVecindario(selectedMap) ? 'Calles y casas' : 'Piso corporativo';
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -95,6 +95,8 @@ export function App() {
 
   const [started, setStarted] = useState(false);
   const [stamina, setStamina] = useState<{ value: number; tired: boolean } | null>(null);
+  /** «Corre por tu nómina»: a quién puedes empujar ahora y si ya está lista la espera. */
+  const [push, setPush] = useState<{ name: string; ready: boolean } | null>(null);
 
   const [error, setError] = useState('');
 
@@ -167,6 +169,7 @@ export function App() {
       onUnderwater: (value) => { if (!disposed) setUnderwater(value); },
       onFreeCamera: (value) => { if (!disposed) setFreeCamera(value); },
       onStamina: (value, tired) => { if (!disposed) setStamina({ value, tired }); },
+      onPush: (value) => { if (!disposed) setPush(value); },
       onHunt: (value) => { if (!disposed) setHunt(value); },
 
       onLock: (value) => { if (!disposed) { setLocked(value); if (value) { setStarted(true); setError(''); } } },
@@ -353,6 +356,7 @@ export function App() {
     {error && (inLobby || inResults || preparing) && <div className="room-error" role="alert">{error}{fatal && <button type="button" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar el mapa</button>}</div>}
     {network.phase !== 'local' && <KickVote network={network} onVote={(yes) => connection.sendKick({ type: 'vote', yes })} />}
     {network.lobby?.ffa && <FfaMatch network={network} showScores={showScores} onAgain={() => connection.sendLobby({ type: 'again' })} onLeave={() => { void leave(); }} />}
+    {payrollMode && push && locked && <div className={`push-prompt ${push.ready ? '' : 'is-waiting'}`} role="status" aria-live="polite"><kbd>{keyLabel(bindings.interact)}</kbd> {push.ready ? `Empujar a ${push.name}` : `Empujar a ${push.name} (esperando)`}</div>}
     {payrollMode && stamina && locked && network.players.find(p => p.id === network.sessionId)?.alive !== false && <div className={`stamina ${stamina.tired ? 'is-tired' : ''}`} role="meter" aria-label="Aire para correr" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(stamina.value * 100)}><span><i style={{ width: `${stamina.value * 100}%` }} /></span><small>{stamina.tired ? 'AGOTADO: solo caminas' : 'Shift: correr'}</small></div>}
 
     {propHunt && hunt && <HuntBlind hunt={hunt} quiet={!locked} />}
@@ -361,7 +365,7 @@ export function App() {
 
       <a className="wordmark" href="/" aria-label="Office Warfare, volver al inicio">OW<span>OFFICE<br />WARFARE</span></a>
 
-      <div className="map-tag"><i />{maps[selectedMap].name}<span>{inTower ? towerData.pisos[area]?.nombre : isBalneario(selectedMap) ? 'TEAM BUILDING' : 'ARENA DE PRÁCTICA'}</span></div>
+      {!(payrollMode && network.lobby?.phase !== 'lobby') && <div className="map-tag"><i />{maps[selectedMap].name}<span>{inTower ? towerData.pisos[area]?.nombre : isBalneario(selectedMap) ? 'TEAM BUILDING' : isVecindario(selectedMap) ? 'COLONIA LOS GODINES' : 'ARENA DE PRÁCTICA'}</span></div>}
 
       <div className="build-tag">{connectionLabels[network.phase]} <span>{mode === 'group' ? (propHunt ? 'PROP HUNT' : 'TODOS CONTRA TODOS') : 'PRÁCTICA'}</span></div>
 
@@ -378,7 +382,7 @@ export function App() {
         </div>}
 
         {!(propHunt && hunt?.role === 'hidden') && <>
-          <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />
+          {!payrollMode && <HudBadge combat={combat} name={guestName} modeLabel={propHunt ? 'Prop Hunt' : mode === 'group' ? 'Todos contra todos' : 'Práctica'} />}
           {!payrollMode && <><HudAmmo combat={combat} />
           <HudWeaponBar active={combat.weaponId} loadout={combat.loadout} />
           <HudScoreNote eliminations={combat.eliminations} deaths={combat.deaths} />
@@ -387,7 +391,7 @@ export function App() {
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}
 
-        {!combat.alive && <div className="respawn-message" role="status">{network.lobby?.ffa?.settings.mapId === 'nomina' ? 'Caíste. Mira con cámara libre: WASD para volar, Espacio sube, C baja, Shift más rápido' : propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
+        {!combat.alive && <div className={`respawn-message ${network.lobby?.ffa?.settings.mapId === 'nomina' ? 'is-free-camera' : ''}`} role="status">{network.lobby?.ffa?.settings.mapId === 'nomina' ? 'WASD: volar · Espacio / C: subir y bajar' : propHunt && hunt?.role === 'hunter' ? `Sales a cazar en ${combat.respawnSeconds} s` : `Vuelves en ${combat.respawnSeconds} s`}</div>}
 
         {/* Un solo aviso: si te sacaron a ti, sale en segunda persona («X te sacó…»); si no, el de quien salió. */}
         {(combat.deathNotice || combat.feed) && <HudFeedNote text={combat.deathNotice || combat.feed} />}
@@ -417,7 +421,7 @@ export function App() {
         <h2>Menú</h2>
         <button type="button" autoFocus className="primary wb-btn wb-yellow" onClick={() => setLobbyMenu(null)}>Seguir en la sala <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setLobbyMenu('options')}>Opciones<WbIcon name="gear" /></button>
-        {inLobby && isRoomHost(network) && network.players.length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setLobbyMenu('kick')}>Expulsar a alguien</button>}
+        {inLobby && isRoomHost(network) && network.players.filter(p => !p.bot).length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setLobbyMenu('kick')}>Expulsar a alguien</button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={() => { setLobbyMenu(null); if (inLobby) void leave(); else setStep('home'); }}>{inLobby ? 'Salir de la sala' : 'Volver al menú'}<WbIcon name="exit" /></button>
       </>}
     </PauseBoard></div>}
@@ -430,12 +434,12 @@ export function App() {
     {paused && ((started && !pauseHidden) || showOptions) && <div className="menu-backdrop pause-backdrop"><PauseBoard>
       {showOptions ? <ViewOptions settings={settings} onChange={update} onBack={() => setShowOptions(false)} /> : showKick ? <KickList network={network} onStart={(id) => connection.sendKick({ type: 'start', targetId: id })} onBack={() => setShowKick(false)} /> : <>
         <h2>{started ? 'Pausa' : '¡Empezó la partida!'}</h2>
-        {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.length}/{network.lobby?.maxPlayers ?? networkConfig.defaultPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
+        {network.phase !== 'local' && <p className="connection-status" role="status">{connectionLabels[network.phase]}{inRoom && <> · <span data-testid="player-count">{network.players.filter(p => !p.bot).length}/{network.lobby?.maxPlayers ?? networkConfig.defaultPlayers}</span> personas · Sala <strong>{network.roomId}</strong></>}</p>}
         {error && <p role="alert" className="error-message">{error}</p>}
         <button className="primary wb-btn wb-yellow" disabled={!ready || pending} onClick={() => { void enter(); }}>{pending ? connectionLabels[network.phase] : network.phase === 'local' ? 'Continuar recorrido' : !network.lobby ? 'Entrar a la sala' : started ? 'Seguir jugando' : 'Entrar a la partida'} <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setShowOptions(true)}>Opciones<WbIcon name="gear" /></button>
         {isRoomHost(network) && network.lobby && network.lobby.phase !== 'lobby' && network.lobby.phase !== 'results' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => { connection.sendLobby({ type: 'stop' }); setStarted(false); }}>Terminar y volver a la sala de espera<WbIcon name="undo" /></button>}
-        {isRoomHost(network) && network.players.length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setShowKick(true)}>Expulsar a alguien</button>}
+        {isRoomHost(network) && network.players.filter(p => !p.bot).length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setShowKick(true)}>Expulsar a alguien</button>}
         {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => session.current?.reset()}>Volver al punto de inicio<WbIcon name="undo" /></button>}
         {network.phase === 'local' && <button type="button" className="secondary wb-btn wb-ink" onClick={() => { setStarted(false); setShowOptions(false); setMode('solo'); setStep('setup'); session.current?.reset(); }}>Volver a la sala de espera<WbIcon name="undo" /></button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={quitToMenu}>{network.phase === 'local' ? 'Salir al menú principal' : 'Salir de la partida'}<WbIcon name="exit" /></button>

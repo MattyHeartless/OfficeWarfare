@@ -28,7 +28,7 @@ it('importa el GLB real y conserva geometría, clips y puntos de efectos', async
   } finally { scene.dispose(); engine.dispose(); }
 });
 
-for (const id of ['ow-engrapadora', 'ow-rayo', 'ow-impresora'] as const) it(`el GLB de ${id} trae todos sus clips y puntos de efectos`, async () => {
+for (const id of ['ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-50'] as const) it(`el GLB de ${id} trae todos sus clips y puntos de efectos`, async () => {
   registerBuiltInLoaders(); const engine = new NullEngine(); const scene = new Scene(engine);
   try {
     const bytes = await readFile(`assets/optimized/weapons/${id}/${id}.glb`);

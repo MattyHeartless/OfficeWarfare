@@ -288,6 +288,138 @@
           "sha256": "7da8e0608ff243b4e38b17444ac47189cca7ea601be1e6e90c8135790cd3639d"
         }
       ]
+    },
+    {
+      "id": "nomina-obstaculos-moviles",
+      "type": "model",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Paquete nuevosModelosOW.zip (carpeta obstaculos-nomina) entregado el 18 de diciembre de 2026: 8 modelos con animación (bola demoledora, torniquete, engrapadora, archivero, silla, rollo de papel, bola gigante, grúa). Solo se tomaron los .glb; no se ejecutaron sus scripts ni visores. Las zonas de golpe se generan con tools/asset-pipeline/import_obstaculos_nomina.mjs.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/ArchiveroEmbolo.glb",
+          "sha256": "3da504d46fb063a7b2908cb584b259352a9213b4384234fc18ffc28d017edacf"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/BolaDemoledora.glb",
+          "sha256": "2f3a9b2986dbe1b1bb5b320be8d99eb32f7044457809e6b24c964210126ce665"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/BolaGiganteRodante.glb",
+          "sha256": "c456919e7f2e427b42e80e5be176cfb9dc58507a47238a85b7f71ce352d4c6b8"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/Engrapadora.glb",
+          "sha256": "2e4dc5c32117e83ceb973129fe6f23e37b64fa91e8e563e824265062a7c9df8a"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/GruaDemoledora.glb",
+          "sha256": "b52772e991536d8054766dd4ee99309776982ec6d360dd79846d3410f50c723e"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/RolloDePapel.glb",
+          "sha256": "b30b8bff2eed19558d9dec05d2a13ce2fa10cbbd7cb022f5a970d0daa0526121"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/SillaRodante.glb",
+          "sha256": "a2b7e25a0c853bd8632e8ce157dc8d0460a12aae60c0740bea385f8d3a368d8f"
+        },
+        {
+          "path": "assets/optimized/environments/nomina/obstaculos/Torniquete.glb",
+          "sha256": "e52e7057d4e611910c4894a96884a071ffcc7ec7af386b9e00a9a2b8c9653be9"
+        }
+      ]
+    },
+    {
+      "id": "nomina-obstaculos-sonidos",
+      "type": "audio",
+      "providedBy": "Creado en este proyecto",
+      "provenance": "Generados por código con tools/asset-pipeline/generar_sonidos_obstaculos.mjs (ruido filtrado y tonos sintéticos), sin grabaciones de terceros.",
+      "projectPermission": "Obra propia del proyecto.",
+      "licenseDocument": null,
+      "redistributionTerms": "Sin restricciones externas.",
+      "files": [
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_balanceo.wav",
+          "sha256": "bd7cf9c3f4f4e5c2ad0d56635928da7800bc0048e9b1e4e4898b4061668b2f99"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_embolo.wav",
+          "sha256": "89d54d25cb5d66b4502935a9feb2aff79975a6511ab6bf32dd0c4236caea9e28"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_giro.wav",
+          "sha256": "30cd8177c0881d759bbfe89e7d59b35fb5da7905666b0f3a327a283f94dbc23b"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_golpe.wav",
+          "sha256": "7485928752daab7198ce690641020b17cd975e5b92c36fd722da4509412c7263"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_impacto.wav",
+          "sha256": "e738306b91f1291273166f4eef59d02aac4532dc8176edee94d4958c1fe5051f"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_rodar.wav",
+          "sha256": "d69821f48d3f4e1a2beadcadf070348b9af423367bae7feb89f11663b905197b"
+        },
+        {
+          "path": "assets/optimized/effects/obstaculos/obs_rodar_grande.wav",
+          "sha256": "0d2e8380a8bfd842abb7e65c36aef89992e3e840872af18811029e98bc0751d6"
+        }
+      ]
+    },
+    {
+      "id": "ow-50",
+      "type": "weapon-model",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Paquete nuevosModelosOW.zip (carpeta sniper-50) entregado el 18 de diciembre de 2026: modelo OW50.glb (inspirado en un rifle .50 de referencia, hecho en Blender), proyectil_50.glb, vista lado_derecho.png y los sonidos sueltos de disparo, cerrojo, cargador y palanca. fire.wav y reload.wav se armaron con tools/asset-pipeline/preparar_sonidos_ow50.mjs. No se ejecutaron scripts ni visores del paquete. humo_disparo.glb y casquillo_50.glb no se usan todavía.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/weapons/ow-50/ow-50.glb",
+          "sha256": "1a343a1c40d9ff9784a02e3426eae29611cc5b237d2885142552756f476a87d5"
+        },
+        {
+          "path": "assets/optimized/weapons/ow-50/preview.png",
+          "sha256": "4e927ff53312f2517145bbc29f0c45d2c2f1980769b1edae1a0b2d2b6fccb104"
+        },
+        {
+          "path": "assets/optimized/effects/bala-50.glb",
+          "sha256": "24431e74dd9dc998c5352269d4c40d50092d0de231a0bea46bb6c5fde0fb721d"
+        },
+        {
+          "path": "assets/optimized/weapons/ow-50/fire.wav",
+          "sha256": "ca9216a2582e4355f653e32fce0f0b6981e25e780bf6a7b88448421510981c45"
+        },
+        {
+          "path": "assets/optimized/weapons/ow-50/reload.wav",
+          "sha256": "3c1ce467cf13ba176ab91834049d2d963086cbaa141c65f5c1cefe55edbafd8e"
+        }
+      ]
+    },
+    {
+      "id": "vecindario",
+      "type": "map-model",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "Paquete nuevosModelosOW.zip (carpeta vecindario) entregado el 18 de diciembre de 2026: OWVecindario.glb, OWVecindarioCielo.glb y vecindario.json (generados con Blender según la LEEME del paquete). Los datos del juego salen de tools/asset-pipeline/import_vecindario.mjs. No se ejecutaron visor.html ni scripts del paquete.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/vecindario/vecindario.glb",
+          "sha256": "99082b31df05f8561d7b3ff233bf3f8f0a88b38a47ce1a02f92807599c71a85e"
+        },
+        {
+          "path": "assets/optimized/environments/vecindario/cielo.glb",
+          "sha256": "fe03523957e5daf9a4cfc3653de50b392a5b7d25b02fb591f4443c90fbfda152"
+        }
+      ]
     }
   ]
 }

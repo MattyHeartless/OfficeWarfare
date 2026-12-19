@@ -7,7 +7,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
 import { ffaChoices, ffaMaps, huntMaps, ffaConfig } from '@office/game-config/ffa';
-import { payrollChoices, payrollConfig } from '@office/game-config/payroll';
+import { payrollChoices, payrollConfig, botConfig } from '@office/game-config/payroll';
 import type { FfaSettings } from '@office/game-config/ffa';
 import { maps } from '@office/game-config/maps';
 import type { WeaponId } from '@office/game-config';
@@ -52,7 +52,9 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
     return () => { disposed = true; preview.current?.dispose(); preview.current = null; };
   }, []);
 
-  const members = network.players;
+  // Los bots no se listan ni se muestran en la sala: solo se cuentan.
+  const members = network.players.filter((p) => !p.bot);
+  const botCount = network.players.length - members.length;
   const looks = JSON.stringify(members.map((p) => [p.id, p.appearance]));
   useEffect(() => {
     if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })), network.sessionId);
@@ -64,7 +66,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const connected = members.filter((p) => p.connected);
   const missing = connected.filter((p) => p.id !== lobby.host && !lobby.ready.includes(p.id)).length;
   const payroll = lobby.ffa?.settings.mapId === 'nomina';
-  const tooFew = !solo && !lobby.solo && connected.length < (propHunt ? huntConfig.minPlayers : payroll ? payrollConfig.minPlayers : ffaConfig.minPlayers);
+  const tooFew = !solo && !lobby.solo && connected.length + botCount < (propHunt ? huntConfig.minPlayers : payroll ? payrollConfig.minPlayers : ffaConfig.minPlayers);
   const status = tooFew ? 'Falta al menos otra persona'
     : missing ? (missing === 1 ? 'Falta 1 persona por estar lista' : `Faltan ${missing} personas por estar listas`)
       : isHost ? 'Todos listos: puedes iniciar' : 'Todos listos: esperando a quien creó la sala';
@@ -79,7 +81,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
 
   return <section className="lobby" aria-label="Sala de espera" inert={blocked}>
     <header><div><p className="eyebrow">{solo ? 'JUGANDO SOLO' : 'SALA DE ESPERA'}</p><h2>{title}</h2></div>
-      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{lobby.maxPlayers} personas</>}</p>
+      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{lobby.maxPlayers} personas{botCount > 0 && <> · {botCount} bots</>}</>}</p>
       <button type="button" className="lobby-gear" aria-label="Configuraciones" title="Configuraciones (Esc)" onClick={onMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button></header>
     {solo && <fieldset className="lobby-settings">
       <legend>Elige qué recorrer</legend>
@@ -105,7 +107,10 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
       {!lobby.solo && sizeField}
       <label>Tiempo para llegar<select aria-label="Tiempo para llegar" value={lobby.ffa.settings.durationSeconds} onChange={e => onFfaSettings({ durationSeconds: Number(e.target.value) })}>
         {payrollChoices.timeSeconds.map(s => <option key={s} value={s}>{s} s</option>)}</select></label>
-      <p>Corre a la meta mientras Omino-Pal canta de espaldas y quédate quieto (ni caminar ni mover la cámara) cuando se voltea: quien se mueva, cae. Correr con Shift gasta tu stamina. Quien no cruce la meta a tiempo cae y mira con cámara libre; los que llegan repiten en otra ronda con menos tiempo. Gana el último en pie.</p>
+      <label>Bots<select aria-label="Bots" value={lobby.ffa.settings.bots} onChange={e => onFfaSettings({ bots: Number(e.target.value) })}>
+        {[...new Set([...botConfig.choices, lobby.ffa.settings.bots])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n === 0 ? 'Sin bots' : n === 1 ? '1 bot' : `${n} bots`}</option>)}</select></label>
+      <p>Bots: compañeros que corren solos (hasta {botConfig.max}). <strong>No pagan clips: son máquinas, no cobran quincena.</strong></p>
+      <p>Corre cuando canta, congélate cuando mira. Gana el último en pie.</p>
     </fieldset>}
     {!solo && !payroll && lobby.ffa && <fieldset className="lobby-settings" disabled={!isHost}>
       <legend>{isHost ? 'Configura la partida' : 'La configura quien creó la sala'}</legend>

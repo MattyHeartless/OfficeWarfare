@@ -1,11 +1,35 @@
-import type { ArenaPlayer, PayrollState } from '@office/protocol';
+import type { ArenaPlayer, PayrollState, PlayerInput } from '@office/protocol';
 import { networkConfig } from '@office/game-config';
-import { payrollConfig, songSecondsFor } from '@office/game-config/payroll';
+import { blastConfig, payrollConfig, pushConfig, songSecondsFor } from '@office/game-config/payroll';
 import { nominaData } from '@office/game-config/nomina-data';
+import { nominaObstaculos, obstaculoConfig } from '@office/game-config/nomina-obstaculos';
+import { obstaculoToca } from './obstaculos';
 
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 /** Disparos que se conservan en el estado para que el cliente los dibuje. */
 const shotMemoryTicks = ticks(8);
+const pushMemoryTicks = ticks(pushConfig.memorySeconds);
+const blastMemoryTicks = ticks(blastConfig.memorySeconds);
+const hitMemoryTicks = ticks(obstaculoConfig.memorySeconds);
+
+/**
+ * A quién alcanzaría el empujón de `pusher`: el corredor más cercano al frente suyo y a su alcance. No cuenta quien ya cruzó la meta,
+ * quien sigue detrás de la salida (ahí nadie corre peligro) ni quien ya no vive. Lo usa el servidor para empujar y el cliente para el aviso.
+ */
+export function findPushTarget<T extends Pick<ArenaPlayer, 'id' | 'state' | 'combat'>>(pusher: Pick<ArenaPlayer, 'id' | 'yaw' | 'state'>, players: readonly T[], crossed: readonly string[]): T | undefined {
+  const fx = Math.sin(pusher.yaw), fz = Math.cos(pusher.yaw), minCos = Math.cos(pushConfig.coneDegrees * Math.PI / 180), me = pusher.state.position;
+  let best: T | undefined, bestDistance: number = pushConfig.rangeMeters;
+  for (const p of players) {
+    const at = p.state.position;
+    if (p.id === pusher.id || !p.combat.alive || crossed.includes(p.id) || at.z < nominaData.salidaZ || Math.abs(at.y - me.y) > pushConfig.heightMeters) continue;
+    const dx = at.x - me.x, dz = at.z - me.z, distance = Math.hypot(dx, dz);
+    if (distance > bestDistance) continue;
+    // Casi encimados cuenta como al frente.
+    if (distance > 0.05 && (dx * fx + dz * fz) / distance < minCos) continue;
+    best = p; bestDistance = distance;
+  }
+  return best;
+}
 
 /**
  * «Corre por tu nómina»: Omino-Pal canta de espaldas (se puede correr), voltea y mira (a quien se mueve le dispara un
@@ -19,7 +43,9 @@ export class PayrollRun {
   private turnDelayTicks() { return ticks(this.random() * payrollConfig.turnDelayMaxSeconds); }
   /** Cuánto vigila Omino-Pal esta vez: cambia en cada vuelta. */
   private watchTicks() { return ticks(payrollConfig.watchMinSeconds + this.random() * (payrollConfig.watchMaxSeconds - payrollConfig.watchMinSeconds)); }
-  state: PayrollState = { phase: 'singing', phaseTick: 0, phaseEndsTick: 0, cycle: 1, songTicks: 0, closing: false, crossed: [], shots: [], round: 1, alive: 0 };
+  state: PayrollState = { phase: 'singing', phaseTick: 0, phaseEndsTick: 0, cycle: 1, songTicks: 0, closing: false, crossed: [], shots: [], pushes: [], blasts: [], hits: [], startTick: 0, round: 1, alive: 0 };
+  /** Objetos armados esta ronda (posición en `nominaData.obstaculos`): solo el servidor lo sabe hasta que explotan. */
+  private armed = new Set<number>();
   /** Cuántas personas empezaron la partida y en qué ronda cayó cada una (para el podio y los premios). */
   initial = 0; readonly out = new Map<string, number>();
   /** El tiempo se acabó (y no todos habían terminado antes). */
@@ -39,9 +65,85 @@ export class PayrollRun {
   /** Empieza una ronda con quienes siguen vivos (los demás ya miran con cámara libre). */
   begin(tick: number, players: readonly ArenaPlayer[], round: number) {
     const songTicks = ticks(songSecondsFor(1));
-    this.state = { phase: 'singing', phaseTick: tick, phaseEndsTick: tick + songTicks + this.turnDelayTicks(), cycle: 1, songTicks, closing: false, crossed: [], shots: [], round, alive: players.length };
+    this.state = { phase: 'singing', phaseTick: tick, phaseEndsTick: tick + songTicks + this.turnDelayTicks(), cycle: 1, songTicks, closing: false, crossed: [], shots: [], pushes: [], blasts: [], hits: [], startTick: tick, round, alive: players.length };
+    // Se sortean los objetos que explotan esta ronda.
+    const pool = nominaData.obstaculos.map((o, i) => (blastConfig.excluded as readonly string[]).includes(o.id) ? -1 : i).filter(i => i >= 0);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
+    this.armed = new Set(pool.slice(0, blastConfig.count));
     this.timedOut = false; this.queue = []; this.nextShotTick = 0; this.lastShotTick = 0; this.last.clear(); this.aim.clear();
-    for (const p of players) this.last.set(p.id, { ...p.state.position });
+    for (const p of players) { this.last.set(p.id, { ...p.state.position }); delete p.pushReadyTick; delete p.pushedTick; delete p.stun; }
+  }
+
+  /**
+   * Obstáculos móviles de este paso: si el cuerpo de un corredor toca la zona peligrosa de uno, sale despedido (hacia atrás o de lado, nunca
+   * hacia delante) y queda aturdido unos segundos, igual que con una explosión. Después tiene un respiro. Los bots también.
+   */
+  hazards(tick: number, players: readonly ArenaPlayer[]) {
+    const s = this.state;
+    s.hits = s.hits.filter(h => tick - h.tick < hitMemoryTicks);
+    if (s.phase === 'intermission' || s.closing) return;
+    const seconds = (tick - s.startTick) / networkConfig.simulationHz, stunTicks = ticks(obstaculoConfig.stunSeconds), shield = ticks(obstaculoConfig.shieldSeconds);
+    for (const p of [...players].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!this.running(p) || p.state.position.z < nominaData.salidaZ || (p.stun && p.lastProcessedSequence <= p.stun.to + shield)) continue;
+      for (let i = 0; i < nominaObstaculos.length; i++) {
+        const where = obstaculoToca(nominaObstaculos[i]!, seconds, p.state.position, p.state.crouched);
+        if (!where) continue;
+        const at = p.state.position, length = Math.hypot(at.x - where.x, at.z - where.z) || 1;
+        let kx = (at.x - where.x) / length, kz = Math.min((at.z - where.z) / length, -obstaculoConfig.minBackward);
+        const norm = Math.hypot(kx, kz); kx /= norm; kz /= norm;
+        p.state = { ...p.state, velocity: { x: kx * obstaculoConfig.knockSpeed, y: p.state.velocity.y, z: kz * obstaculoConfig.knockSpeed }, stamina: Math.min(p.state.stamina ?? 1, 0.4), tired: true };
+        p.stun = { from: p.lastProcessedSequence, to: p.lastProcessedSequence + stunTicks, seed: ((s.round * 7919 + i * 104729 + tick * 31) >>> 0) & 0x7fffffff };
+        s.hits = [...s.hits, { obstacle: i, id: p.id, tick }].slice(-32);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Explosiones de este paso: quien pasa cerca de un objeto armado lo hace explotar y queda aturdido (camina solo unos segundos).
+   * Después de aturdirse tiene unos segundos de respiro. Cada objeto explota una sola vez por ronda.
+   */
+  blast(tick: number, players: readonly ArenaPlayer[]) {
+    const s = this.state;
+    s.blasts = s.blasts.filter(b => tick - b.tick < blastMemoryTicks);
+    if (s.phase === 'intermission' || s.closing || this.armed.size === 0) return;
+    const stunTicks = ticks(blastConfig.stunSeconds), shield = ticks(blastConfig.shieldSeconds);
+    for (const p of [...players].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!this.running(p) || p.state.position.z < nominaData.salidaZ || (p.stun && p.lastProcessedSequence <= p.stun.to + shield)) continue;
+      const at = p.state.position;
+      for (const index of this.armed) {
+        const prop = nominaData.obstaculos[index]!;
+        if (Math.hypot(prop.x - at.x, prop.z - at.z) > blastConfig.radiusMeters || at.y > blastConfig.heightMeters) continue;
+        this.armed.delete(index);
+        p.stun = { from: p.lastProcessedSequence, to: p.lastProcessedSequence + stunTicks, seed: ((s.round * 7919 + index * 104729 + tick * 31) >>> 0) & 0x7fffffff };
+        s.blasts = [...s.blasts, { prop: index, id: p.id, tick }].slice(-64);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Empujones de este paso: quien pidió empujar (tecla de usar) y tiene a alguien al alcance lo manda hacia atrás o de lado (nunca hacia delante)
+   * y lo deja agotado. Quien lo recibe queda protegido unos segundos y quien empuja espera antes de volver a hacerlo.
+   */
+  push(tick: number, players: readonly ArenaPlayer[], inputs: ReadonlyMap<string, PlayerInput>) {
+    const s = this.state;
+    s.pushes = s.pushes.filter(p => tick - p.tick < pushMemoryTicks);
+    if (s.phase === 'intermission' || s.closing) return;
+    const shield = ticks(pushConfig.shieldSeconds), cooldown = ticks(pushConfig.cooldownSeconds);
+    for (const pusher of [...players].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (!inputs.get(pusher.id)?.interact || !this.running(pusher) || (pusher.pushReadyTick ?? 0) > tick) continue;
+      const target = findPushTarget(pusher, players.filter(p => this.running(p) && (p.pushedTick === undefined || tick >= p.pushedTick + shield)), s.crossed);
+      if (!target) continue;
+      const from = pusher.state.position, at = target.state.position, length = Math.hypot(at.x - from.x, at.z - from.z) || 1;
+      // Siempre con algo de salida hacia atrás: el empujón estorba, no ayuda.
+      let kx = (at.x - from.x) / length, kz = Math.min((at.z - from.z) / length, -pushConfig.minBackward);
+      const norm = Math.hypot(kx, kz); kx /= norm; kz /= norm;
+      target.state = { ...target.state, velocity: { x: kx * pushConfig.speed, y: target.state.velocity.y, z: kz * pushConfig.speed },
+        stamina: Math.min(target.state.stamina ?? 1, pushConfig.staminaLeft), tired: true };
+      target.pushedTick = tick; pusher.pushReadyTick = tick + cooldown;
+      s.pushes = [...s.pushes, { by: pusher.id, to: target.id, tick }].slice(-32);
+    }
   }
   remove(id: string) { this.last.delete(id); this.aim.delete(id); }
 

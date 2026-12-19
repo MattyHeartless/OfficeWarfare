@@ -439,3 +439,31 @@ Pendiente:
 - Tamaño de las armas en tercera persona y balance de daño.
 - Los recogibles usan los puntos de aparición de jugadores; conviene darles posiciones propias.
 - Cómo correr sin pnpm: `tsx src/main.ts` en `apps/game-server` y `vite` en `apps/client`, con los binarios de `node_modules/.bin`.
+
+
+## Bots en «Corre por tu nómina» (2026-12-18)
+
+- **Objetivo:** poder llenar el modo con hasta 15 bots, elegidos en la configuración de la sala.
+- **Alcance:** solo «Corre por tu nómina». Sin bots en otros modos.
+- **Decisiones:** `docs/adr/020-payroll-bots.md`. Con bots no se pagan clips.
+- **Archivos:** `packages/simulation/src/bots.ts` (nuevo), `arena.ts`, `packages/game-config/src/{payroll,ffa,index}.ts`, `packages/protocol/src/index.ts` (protocolo 33), `apps/game-server/src/arena-room.ts`, `apps/client/src/ui/{Lobby,App,FfaMatch,KickVote}.tsx`, `apps/client/src/game/remote-avatars.ts`, `apps/client/src/network/*`.
+- **Pruebas y resultados:** ver `docs/TESTING.md`.
+- **Limitaciones:** sin medir el consumo de red ni los FPS del cliente en una partida real con varias personas; los bots no tienen inteligencia más allá de correr, frenar y rodear.
+- **Aceptación:** 69 pruebas relacionadas aprobadas; partida de 50 bots comprobada en el navegador.
+
+## Empujar en «Corre por tu nómina» (2026-12-18)
+
+- **Objetivo:** estorbar a otros corredores con un empujón cerca de ellos; si Omino-Pal vigila, el empujado cae.
+- **Decisiones:** el servidor decide todo; se usa la tecla de usar; el empujón nunca adelanta; el efecto es agotar (reutiliza la stamina, que el cliente ya predice); los bots no empujan. Protocolo 34.
+- **Archivos:** `packages/game-config/src/payroll.ts` (`pushConfig`), `packages/protocol/src/index.ts`, `packages/simulation/src/{payroll,arena,index}.ts`, `apps/client/src/{game/game-session.ts,ui/App.tsx,ui/FfaMatch.tsx,game/key-bindings.ts,style.css}`, `tests/unit/push.test.ts`.
+- **Limitaciones:** sin animación ni sonido de empujón; números sin ajustar jugando.
+
+## Objetos que explotan en «Corre por tu nómina» (2026-12-18)
+
+- **Objetivo:** que pasar pegado a los objetos tenga riesgo y no se llegue a la meta sin sobresaltos.
+- **Decisiones:** 60 de 320 objetos armados por ronda, sin aviso; aturdimiento de 3 s por entradas sustituidas de forma determinista (servidor y cliente igual); bots incluidos. Protocolo 35.
+- **Archivos:** `packages/game-config/src/payroll.ts` (`blastConfig`), `packages/protocol/src/index.ts`, `packages/simulation/src/{stun,payroll,arena,index}.ts`, `apps/client/src/{network/predictor.ts,network/network-manager.ts,game/nomina-scene.ts,game/game-session.ts,game/remote-avatars.ts,ui/FfaMatch.tsx,style.css}`, `tests/unit/blast.test.ts`.
+- **Limitaciones:** efecto visual sencillo, sin partículas ni sonido propio.
+
+## Obstáculos móviles en nómina (18 de diciembre)
+Objetivo: más peligro en el recorrido. Alcance: 8 tipos / 17 colocados, golpe que empuja y aturde, protocolo 36. Decisión: el estado de cada obstáculo sale solo de la hora de la ronda (nada que sincronizar); zonas de golpe generadas desde los modelos. Archivos: ver `docs/RELEVO.md`. Limitaciones: sin sonido propio, bots sin esquivar, sin revisión visual a velocidad real. Siguiente: sniper OW-50, mapa Vecindario y helicóptero Mi-24 (estos dos para Todos contra todos).

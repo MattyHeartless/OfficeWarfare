@@ -109,7 +109,7 @@ export class ArenaRoom extends Room {
     this.patchRate = null;
   }
   /** Quienes pueden votar: los conectados, sin contar a quien se quiere expulsar. */
-  private voters(targetId: string) { return [...this.simulation.players.values()].filter((p) => p.connected && p.id !== targetId).map((p) => p.id); }
+  private voters(targetId: string) { return [...this.simulation.players.values()].filter((p) => p.connected && !p.bot && p.id !== targetId).map((p) => p.id); }
   private deny(client: Client, text: string) { const result: KickResult = { type: 'kick-result', outcome: 'denied', targetName: '', text }; client.send('kick-result', result); }
   private handleKick(client: Client, message: ReturnType<typeof kickMessageSchema.parse>) {
     const lobby = this.simulation.lobby, now = Date.now();
@@ -122,7 +122,7 @@ export class ArenaRoom extends Room {
     // Solo quien creó la sala propone.
     if (lobby.host !== client.sessionId) { this.deny(client, 'Solo quien creó la sala puede proponer expulsar.'); return; }
     const target = this.simulation.players.get(message.targetId);
-    if (!target) { this.deny(client, 'Esa persona ya no está en la sala.'); return; }
+    if (!target || target.bot) { this.deny(client, 'Esa persona ya no está en la sala.'); return; }
     const by = this.simulation.players.get(client.sessionId);
     if (!by) return;
     const started = this.kick.start({ id: by.id, name: by.name }, { id: target.id, name: target.name }, this.voters(target.id), now);

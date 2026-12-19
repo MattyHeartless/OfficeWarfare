@@ -7,21 +7,31 @@ import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
+import '@babylonjs/core/Particles/particleSystemComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { fpsConfig, networkConfig } from '@office/game-config';
 import { nominaData } from '@office/game-config/nomina-data';
+import { blastConfig } from '@office/game-config/payroll';
+import { nominaObstaculos, obstaculoDatos } from '@office/game-config/nomina-obstaculos';
+import { obstaculoCuadro } from '@office/simulation';
 import { propTypes } from '@office/simulation';
 import type { PayrollState, MapState } from '@office/protocol';
 import type { BuildingAudioSink } from './building-scene';
 import minoUrl from '../../../../assets/optimized/environments/nomina/mino.glb?url';
 import propsUrl from '../../../../assets/optimized/environments/prop-hunt/props.glb?url';
+
+/** Los .glb de los obstáculos móviles, por nombre de archivo. */
+const obstacleUrls = import.meta.glob<string>('../../../../assets/optimized/environments/nomina/obstaculos/*.glb', { eager: true, query: '?url', import: 'default' });
+const obstacleUrl = (file: string) => Object.entries(obstacleUrls).find(([key]) => key.endsWith(`/${file}`))?.[1];
 
 interface Part { mesh: Mesh; position: Vector3; rotation: Quaternion; scaling: Vector3 }
 type Point = { x: number; y: number; z: number };
@@ -91,6 +101,41 @@ export async function createNominaScene(engine: AbstractEngine) {
   const goal = MeshBuilder.CreateGround('linea-meta-cuadros', { width: ancho, height: 1.2 }, scene); goal.position.set(0, 0.025, metaZ);
   const goalMaterial = new StandardMaterial('linea-meta-cuadros', scene); goalMaterial.diffuseTexture = checks; goalMaterial.emissiveTexture = checks; goalMaterial.specularColor = Color3.Black(); goal.material = goalMaterial; goal.isPickable = false;
 
+  // El premio: pegado a la pared del fondo, montones de lingotes, fajos de billetes, monedas y letreros de «AGUINALDO», para que se vea qué se gana.
+  {
+    const wallZ = fondoZ, rng = (() => { let seed = 20241218; return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); })();
+    const gold = material('lingote', [1, 0.78, 0.15], 0.55), bill = material('billetes', [0.25, 0.65, 0.3], 0.35), band = material('faja', [0.95, 0.92, 0.8], 0.4), coin = material('moneda', [1, 0.82, 0.2], 0.6);
+    const batch = (mesh: Mesh, matrices: Matrix[]) => { mesh.isPickable = false; mesh.thinInstanceAdd(matrices); mesh.alwaysSelectAsActiveMesh = true; };
+    const at = (x: number, y: number, z: number, yaw = 0) => Matrix.Compose(Vector3.One(), Quaternion.FromEulerAngles(0, yaw, 0), new Vector3(x, y, z));
+    const bar = MeshBuilder.CreateBox('premio-lingote', { width: 2.4, height: 0.8, depth: 1.2 }, scene); bar.material = gold;
+    const bundle = MeshBuilder.CreateBox('premio-fajo', { width: 1.8, height: 0.55, depth: 0.9 }, scene); bundle.material = bill;
+    const strip = MeshBuilder.CreateBox('premio-faja', { width: 0.3, height: 0.58, depth: 0.94 }, scene); strip.material = band;
+    const disc = MeshBuilder.CreateCylinder('premio-moneda', { diameter: 1.1, height: 0.14, tessellation: 18 }, scene); disc.material = coin;
+    const bars: Matrix[] = [], bundles: Matrix[] = [], strips: Matrix[] = [], discs: Matrix[] = [];
+    /** Pirámide de lingotes: cada piso un lingote menos por lado. */
+    const pyramid = (cx: number, cz: number, base: number) => { for (let l = 0; l < base; l++) { const n = base - l; for (let i = 0; i < n; i++) for (let j = 0; j < Math.max(1, n - 1); j++) bars.push(at(cx + (i - (n - 1) / 2) * 2.5, 0.4 + l * 0.8, cz + (j - (Math.max(1, n - 1) - 1) / 2) * 1.3)); } };
+    /** Pila de fajos de billetes, algo desordenada. */
+    const stack = (cx: number, cz: number, rows: number, high: number) => { for (let l = 0; l < high; l++) for (let i = 0; i < rows - (l >> 1); i++) { const x = cx + (i - (rows - (l >> 1) - 1) / 2) * 2, y = 0.275 + l * 0.55, yaw = (rng() - 0.5) * 0.3 + (l % 2 ? Math.PI / 2 * 0 : 0); bundles.push(at(x, y, cz, yaw)); strips.push(at(x, y, cz, yaw)); } };
+    /** Montón de monedas tiradas, en tres capas. */
+    const coins = (cx: number, cz: number, radius: number) => { for (let l = 0; l < 3; l++) for (let k = 0; k < 36 - l * 10; k++) { const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * (radius - l * 0.9); discs.push(Matrix.Compose(new Vector3(1, 1, 1), Quaternion.FromEulerAngles((rng() - 0.5) * 0.5, rng() * 6.28, (rng() - 0.5) * 0.5), new Vector3(cx + Math.cos(a) * r, 0.1 + l * 0.18, cz + Math.sin(a) * r))); } };
+    for (const side of [-1, 1]) {
+      pyramid(side * 14, wallZ - 3.2, 6); pyramid(side * 25, wallZ - 3.2, 7); pyramid(side * 35, wallZ - 3.2, 5);
+      stack(side * 19.5, wallZ - 2.2, 4, 6); stack(side * 30, wallZ - 2.2, 4, 5); stack(side * 10.5, wallZ - 2, 3, 4);
+      coins(side * 16.5, wallZ - 8, 3.2); coins(side * 27.5, wallZ - 8.5, 3.6); coins(side * 22, wallZ - 6.5, 2.4);
+    }
+    batch(bar, bars); batch(bundle, bundles); batch(strip, strips); batch(disc, discs);
+    // Letreros grandes en la pared, debajo de las ventanas de los cañones.
+    for (const side of [-1, 1]) {
+      const sign = new DynamicTexture(`premio-letrero-${side}`, { width: 1024, height: 256 }, scene, true), c = sign.getContext() as unknown as CanvasRenderingContext2D;
+      c.fillStyle = '#7a1018'; c.fillRect(0, 0, 1024, 256); c.strokeStyle = '#f7c948'; c.lineWidth = 14; c.strokeRect(14, 14, 996, 228);
+      c.fillStyle = '#f7c948'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 150px Arial Black, Arial, sans-serif'; c.fillText('AGUINALDO', 512, 112); c.font = 'bold 56px Arial, sans-serif'; c.fillText('$ $ $   ¡TE LO GANASTE!   $ $ $', 512, 218);
+      sign.update();
+      const board = MeshBuilder.CreatePlane(`premio-letrero-${side}`, { width: 15, height: 3.75 }, scene), boardMaterial = new StandardMaterial(`premio-letrero-${side}`, scene);
+      boardMaterial.diffuseTexture = sign; boardMaterial.emissiveTexture = sign; boardMaterial.specularColor = Color3.Black(); boardMaterial.backFaceCulling = false;
+      board.material = boardMaterial; board.position.set(side * 22, 8.6, wallZ - 0.05); board.rotation.y = 0; board.isPickable = false;
+    }
+  }
+
   // Obstáculos: los objetos de oficina que ya existen (props.glb), repartidos igual que en el servidor.
   const container = await LoadAssetContainerAsync(propsUrl, scene, { pluginExtension: '.glb' });
   container.addAllToScene();
@@ -139,6 +184,93 @@ export async function createNominaScene(engine: AbstractEngine) {
   const lamp = MeshBuilder.CreateSphere('mino-luz', { diameter: 0.4 }, scene); lamp.parent = mino; lamp.position.set(0, 3.3, 0); lamp.isPickable = false;
   const lampMaterial = material('mino-luz', [0.2, 0.9, 0.3], 1); lamp.material = lampMaterial;
 
+  // Explosiones: un fogonazo que crece y se apaga, y una llama que parpadea sobre el objeto mientras dura el aturdimiento.
+  const blastFlash = material('nomina-explosion', [1, 0.55, 0.12], 1), blastFlame = material('nomina-llama', [1, 0.3, 0.05], 1);
+  blastFlash.alpha = 0.85; blastFlame.alpha = 0.8;
+  const blastSlots = Array.from({ length: 12 }, (_, i) => {
+    const flash = MeshBuilder.CreateSphere(`explosion-${i}`, { diameter: 2.4, segments: 8 }, scene); flash.material = blastFlash; flash.isVisible = false; flash.isPickable = false;
+    const flame = MeshBuilder.CreateSphere(`llama-${i}`, { diameter: 0.9, segments: 6 }, scene); flame.material = blastFlame; flame.isVisible = false; flame.isPickable = false;
+    return { flash, flame };
+  });
+  // Partículas: bola de fuego, humo que sube y chispas que caen. Se reutilizan 6 juegos; cada explosión dispara una sola vez.
+  const puff = new DynamicTexture('nomina-bocanada', { width: 64, height: 64 }, scene, true), puffContext = puff.getContext() as unknown as CanvasRenderingContext2D;
+  const glowGradient = puffContext.createRadialGradient(32, 32, 0, 32, 32, 32); glowGradient.addColorStop(0, 'rgba(255,255,255,1)'); glowGradient.addColorStop(0.45, 'rgba(255,255,255,0.55)'); glowGradient.addColorStop(1, 'rgba(255,255,255,0)');
+  puffContext.fillStyle = glowGradient; puffContext.fillRect(0, 0, 64, 64); puff.hasAlpha = true; puff.update();
+  const makeSystem = (name: string, capacity: number, setup: (system: ParticleSystem) => void) => {
+    const system = new ParticleSystem(name, capacity, scene); system.particleTexture = puff; system.emitter = new Vector3(0, -50, 0);
+    system.emitRate = 0; system.manualEmitCount = -1; system.disposeOnStop = false; system.isLocal = false; setup(system); system.start(); return system;
+  };
+  const blastParticles = Array.from({ length: 6 }, (_, i) => ({
+    fire: makeSystem(`fuego-${i}`, 80, s => {
+      s.minSize = 0.7; s.maxSize = 1.8; s.minLifeTime = 0.25; s.maxLifeTime = 0.7; s.blendMode = ParticleSystem.BLENDMODE_ONEONE;
+      s.createSphereEmitter(0.5); (s.particleEmitterType as { radiusRange?: number }).radiusRange = 1; s.minEmitPower = 1.5; s.maxEmitPower = 4.5; s.gravity = new Vector3(0, 3, 0);
+      s.color1 = new Color4(1, 0.75, 0.25, 1); s.color2 = new Color4(1, 0.35, 0.05, 1); s.colorDead = new Color4(0.3, 0.03, 0, 0);
+    }),
+    smoke: makeSystem(`humo-${i}`, 50, s => {
+      s.minSize = 1.2; s.maxSize = 2.8; s.minLifeTime = 1.4; s.maxLifeTime = 3; s.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      s.createSphereEmitter(0.4); s.minEmitPower = 0.6; s.maxEmitPower = 1.8; s.gravity = new Vector3(0, 1.1, 0);
+      s.addSizeGradient(0, 0.4); s.addSizeGradient(1, 1.7);
+      s.color1 = new Color4(0.28, 0.27, 0.26, 0.75); s.color2 = new Color4(0.12, 0.12, 0.12, 0.65); s.colorDead = new Color4(0.05, 0.05, 0.05, 0);
+    }),
+    sparks: makeSystem(`chispas-${i}`, 80, s => {
+      s.minSize = 0.07; s.maxSize = 0.18; s.minLifeTime = 0.4; s.maxLifeTime = 1.1; s.blendMode = ParticleSystem.BLENDMODE_ONEONE;
+      s.createSphereEmitter(0.2); s.minEmitPower = 5; s.maxEmitPower = 11; s.gravity = new Vector3(0, -16, 0);
+      s.color1 = new Color4(1, 0.9, 0.45, 1); s.color2 = new Color4(1, 0.55, 0.15, 1); s.colorDead = new Color4(0.4, 0.1, 0, 0);
+    })
+  }));
+  let particleCursor = 0; const burst = new Set<string>();
+  const explodeAt = (x: number, z: number) => {
+    const set = blastParticles[particleCursor++ % blastParticles.length]!;
+    for (const [system, count] of [[set.fire, 45], [set.smoke, 22], [set.sparks, 55]] as const) { (system.emitter as Vector3).set(x, 0.9, z); system.manualEmitCount = count; }
+  };
+  const drawBlasts = (state: PayrollState | undefined, tick: number) => {
+    for (const b of state?.blasts ?? []) {
+      const key = `${b.prop}:${b.tick}`, prop = nominaData.obstaculos[b.prop];
+      if (burst.has(key)) continue; burst.add(key);
+      if (prop && tick - b.tick < networkConfig.simulationHz) explodeAt(prop.x, prop.z);
+    }
+    if (burst.size > 400) burst.clear();
+    const recent = [...(state?.blasts ?? [])].slice(-blastSlots.length);
+    blastSlots.forEach((slot, i) => {
+      const blast = recent[i], prop = blast && nominaData.obstaculos[blast.prop], age = blast ? (tick - blast.tick) / networkConfig.simulationHz : 99;
+      if (!blast || !prop || age < 0 || age > blastConfig.memorySeconds) { slot.flash.isVisible = false; slot.flame.isVisible = false; return; }
+      const t = performance.now() / 1000;
+      slot.flash.isVisible = age < 0.45; slot.flash.position.set(prop.x, 1.1, prop.z); slot.flash.scaling.setAll(0.4 + age * 3.2);
+      blastFlash.alpha = Math.max(0, 0.9 - age * 2);
+      slot.flame.isVisible = age < blastConfig.memorySeconds - 0.5; slot.flame.position.set(prop.x, 1.2 + Math.sin(t * 17 + i) * 0.12, prop.z);
+      slot.flame.scaling.set(1 + Math.sin(t * 23 + i) * 0.25, 1.4 + Math.sin(t * 31 + i) * 0.35, 1 + Math.cos(t * 19 + i) * 0.25);
+    });
+  };
+
+  // Obstáculos móviles: cada uno sigue el reloj de la ronda (el mismo que usa el servidor para los golpes), así todos ven lo mismo.
+  const obstacleContainers = new Map<string, Awaited<ReturnType<typeof LoadAssetContainerAsync>>>();
+  for (const placed of nominaObstaculos) {
+    if (obstacleContainers.has(placed.tipo)) continue;
+    const url = obstacleUrl(obstaculoDatos(placed.tipo).archivo);
+    if (!url) throw new Error(`Falta el obstáculo ${placed.tipo} para el mapa de nómina.`);
+    obstacleContainers.set(placed.tipo, await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } }));
+  }
+  const obstacles = nominaObstaculos.map((placed, index) => {
+    const root = new TransformNode(`obstaculo-movil-${index}`, scene); root.position.set(placed.x, 0, placed.z); root.rotation.y = placed.yaw;
+    const instance = obstacleContainers.get(placed.tipo)!.instantiateModelsToScene(name => `${name}-mov-${index}`, false);
+    for (const node of instance.rootNodes) (node as TransformNode).parent = root;
+    for (const mesh of root.getChildMeshes()) { mesh.isPickable = false; shadows.addShadowCaster(mesh, false); mesh.receiveShadows = true; }
+    for (const group of instance.animationGroups) group.stop();
+    const group = instance.animationGroups.find(g => g.name.startsWith(`${obstaculoDatos(placed.tipo).clip}-mov-`)) ?? null;
+    if (group) { group.start(false, 1, group.from, group.to); group.pause(); }
+    return { placed, root, group };
+  });
+  /** Pone cada obstáculo en el cuadro que le toca a los `seconds` de la ronda; los muy lejanos no se dibujan ni se animan. */
+  const updateObstacles = (seconds: number, where: { x: number; z: number }) => {
+    for (const o of obstacles) {
+      const near = Math.abs(o.placed.z - where.z) < 170;
+      o.root.setEnabled(near);
+      if (!near || !o.group) continue;
+      const frames = obstaculoDatos(o.placed.tipo).cuadros - 1;
+      o.group.goToFrame(o.group.from + (o.group.to - o.group.from) * (obstaculoCuadro(o.placed, seconds) / frames));
+    }
+  };
+
   let angle = 0;
   const aim = new Vector3(), muzzle = new Vector3(), mid = new Vector3();
   /** Gira a Omino-Pal según la fase y dibuja los disparos. `where` da dónde está cada persona para apuntarle. */
@@ -148,6 +280,7 @@ export async function createNominaScene(engine: AbstractEngine) {
     mino.rotation.y = angle;
     lampMaterial.emissiveColor = watching ? new Color3(1, 0.1, 0.1) : new Color3(0.2, 0.9, 0.3);
     lamp.scaling.setAll(1 + 0.12 * Math.sin(performance.now() / (state ? Math.max(60, state.songTicks * 3) : 300)));
+    drawBlasts(state, tick);
     for (const c of cannons) { c.flash.isVisible = false; c.trace.isVisible = false; c.aimed = 0; }
     for (const shot of state?.shots ?? []) {
       const c = cannons[shot.cannon], target = where?.(shot.id); const age = (tick - shot.tick) / networkConfig.simulationHz;
@@ -165,7 +298,7 @@ export async function createNominaScene(engine: AbstractEngine) {
   };
   return { scene, shadows, enableAudio: () => {}, setAudioSink: (_sink: BuildingAudioSink | null) => {},
     setShadows: (enabled: boolean) => { scene.shadowsEnabled = enabled; }, setDynamicShadows: (_enabled: boolean) => {},
-    update: (_y: number, _state: MapState, _tick: number, _liftY: number) => {}, updatePayroll,
+    update: (_y: number, _state: MapState, _tick: number, _liftY: number) => {}, updatePayroll, updateObstacles,
     snapshot: () => ({ id: 'nomina', meshes: scene.meshes.length, triangles: 0, texturesReady: true }),
     dispose: () => {} };
 }

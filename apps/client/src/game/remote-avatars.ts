@@ -44,6 +44,10 @@ interface Avatar {
   hammer: TransformNode | null;
   vest: TransformNode[];
   alive: boolean;
+  /** Con muchos jugadores: lejos de la cámara no se dibuja ni se anima. */
+  far?: boolean;
+  /** Empujón (por código, sobre los huesos): cuándo empezó y terminó el de quien empuja y el tropiezo de quien lo recibe. */
+  shoveStart: number; shoveUntil: number; staggerStart: number; staggerUntil: number;
   deathName: string;
   deathUntil: number;
   weaponId: WeaponAssetId;
@@ -70,9 +74,23 @@ interface Avatar {
   swim: number; stroke: number; swimMoving: boolean; stroking: boolean;
 }
 
+/** Cuántos personajes nuevos se arman por cuadro como máximo (con bots llegan decenas de golpe). */
+const avatarsPerFrame = 3;
+/**
+ * Con muchos jugadores (bots), lo lejano no se dibuja ni se anima y no hace sombra: con 50 personajes completos la computadora no alcanza.
+ * Con pocos jugadores (salas normales) nada cambia.
+ */
+const crowdSize = 12, farMeters = 70, labelMeters = 30;
+/** Duración (s) y fuerza (radianes) de la pose de empujar y del tropiezo de quien recibe. El signo de `forward` es el sentido que levanta los brazos al frente. */
+const shoveSeconds = 0.5, staggerSeconds = 0.9, forward = -1;
+const shoveArms = 1.45, shoveLean = 0.22, staggerArms = 1.1, staggerLean = 0.38;
+
 /** La apariencia y la pose se dibujan a partir del estado oficial de la sala. */
 export class RemoteAvatars {
   private avatars = new Map<string, Avatar>();
+  /** Hay tantos jugadores que se ahorra trabajo con los lejanos (ver `crowdSize`). */
+  private crowded = false;
+  private nowSeconds = 0;
   private previousTime: number | null = null;
   private readonly beforeAnimation: Observer<Scene>;
   private readonly afterAnimation: Observer<Scene>;
@@ -83,11 +101,13 @@ export class RemoteAvatars {
   ) {
     this.beforeAnimation = scene.onBeforeAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
+        if (avatar.far) continue;
         for (const { node, rest } of [...avatar.spine, ...avatar.limbs]) node.rotationQuaternion?.copyFrom(rest);
       }
     });
     this.afterAnimation = scene.onAfterAnimationsObservable.add(() => {
       for (const avatar of this.avatars.values()) {
+        if (avatar.far) continue;
         // Siempre la inclinación completa: con una parte, los demás no te veían mirar al piso y al disparar brincabas.
         const angle = avatar.alive ? avatar.pitch - (avatar.crouched ? Math.PI / 15 : 0) : 0;
         for (const item of avatar.spine) {
@@ -103,6 +123,7 @@ export class RemoteAvatars {
           node.computeWorldMatrix(true);
         }
         this.poseSwim(avatar);
+        this.posePush(avatar);
       }
     });
   }
@@ -111,6 +132,39 @@ export class RemoteAvatars {
    * El personaje no trae animación de nado, así que se mueve aquí sobre la que tenga: patada siempre, y brazada de
    * crol al avanzar si no está apuntando. Flotando, los brazos siguen sosteniendo el arma.
    */
+  /** Gira un hueso alrededor del costado del cuerpo, sobre la pose que ya traía la animación. */
+  private rotateSide(avatar: Avatar, node: TransformNode, angle: number) {
+    if (!node.rotationQuaternion || !node.parent || Math.abs(angle) < 0.001) return;
+    node.parent.computeWorldMatrix(true);
+    const parentWorld = node.parent.getWorldMatrix();
+    const axis = Vector3.TransformNormal(new Vector3(Math.cos(avatar.yaw), 0, -Math.sin(avatar.yaw)), Matrix.Invert(parentWorld)).normalize();
+    node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * (parentWorld.determinant() < 0 ? -1 : 1)).multiply(node.rotationQuaternion);
+    node.computeWorldMatrix(true);
+  }
+  /**
+   * Empujar: quien empuja estira los dos brazos al frente con un impulso del torso; quien lo recibe se echa hacia atrás con los brazos arriba.
+   * Va por código sobre los huesos del mismo personaje (como el nado), así que se suma a lo que esté haciendo.
+   */
+  private posePush(avatar: Avatar) {
+    if (!avatar.alive) return;
+    const now = this.nowSeconds;
+    const shove = (now - avatar.shoveStart) / shoveSeconds, stagger = (now - avatar.staggerStart) / staggerSeconds;
+    const giving = shove >= 0 && shove <= 1 ? Math.sin(Math.PI * shove) : 0;
+    // Entra rápido y se suelta despacio.
+    const receiving = stagger >= 0 && stagger <= 1 ? Math.min(1, stagger * 8) * (1 - stagger) ** 1.5 : 0;
+    if (!giving && !receiving) return;
+    for (const { node } of avatar.spine) this.rotateSide(avatar, node, forward * (giving * shoveLean - receiving * staggerLean) * -1);
+    for (const { node, arm } of avatar.limbs) if (arm) this.rotateSide(avatar, node, forward * (giving * shoveArms + receiving * staggerArms));
+  }
+  /** Aturdido por una explosión: se tambalea como el empujado, pero más tiempo. */
+  stagger(id: string, nowSeconds: number) { const a = this.avatars.get(id); if (a) { a.staggerStart = nowSeconds; a.staggerUntil = nowSeconds + staggerSeconds; } }
+  /** Empujón de `by` a `to`: arranca la pose de empujar y el tropiezo. */
+  shove(by: string, to: string, nowSeconds: number) {
+    const pusher = this.avatars.get(by), pushed = this.avatars.get(to);
+    if (pusher) { pusher.shoveStart = nowSeconds; pusher.shoveUntil = nowSeconds + shoveSeconds; }
+    if (pushed) { pushed.staggerStart = nowSeconds; pushed.staggerUntil = nowSeconds + staggerSeconds; }
+  }
+
   private poseSwim(avatar: Avatar) {
     for (const limb of avatar.limbs) {
       const { node, rest, side, arm } = limb;
@@ -207,7 +261,7 @@ export class RemoteAvatars {
     for (const node of weapon.rootNodes) {
       for (const mesh of node.getChildMeshes()) {
         mesh.isPickable = false;
-        if (mesh.isVisible) this.shadows.addShadowCaster(mesh);
+        if (mesh.isVisible && !this.crowded) this.shadows.addShadowCaster(mesh);
       }
     }
     return { weapon, batch, hammer, weaponPose: weaponNodes.map((node) => ({ node, position: node.position.clone(), quaternion: node.rotationQuaternion?.clone() ?? null })), flash, flashMaterial, weaponId: id, grip };
@@ -219,7 +273,7 @@ export class RemoteAvatars {
     for (const node of model.rootNodes) node.parent = root;
     // El personaje aportado mira hacia +Z tras la conversión del cargador glTF.
     const descendants = model.rootNodes.flatMap((node) => [node, ...node.getDescendants()]);
-    const materials = dressCharacter(root, player.appearance ?? defaultCharacterLook, player.id, (mesh) => this.shadows.addShadowCaster(mesh));
+    const materials = dressCharacter(root, player.appearance ?? defaultCharacterLook, player.id, (mesh) => { if (!this.crowded) this.shadows.addShadowCaster(mesh); });
     const upperPattern = /^(Spine|Chest|Neck|Head|Shoulder|UpperArm|Elbow|LowerArm|Hand|Fingers|Thumb)/;
     const lowerClips: AnimationGroup[] = [];
     const upperClips: AnimationGroup[] = [];
@@ -259,7 +313,7 @@ export class RemoteAvatars {
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       ...held, grips, swingName: 'Golpe_Teclado_A', swingUntil: 0, hitTick: player.combat.lastShot?.tick ?? -1, weaponClip: null,
       spine, limbs, swim: 0, stroke: 0, swimMoving: false, stroking: false, shots: player.combat.shots, reloads: player.combat.reloads,
-      vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, crouched: player.state.crouched, airborne: false, landingUntil: 0 };
+      vest: descendants.filter((node): node is TransformNode => node instanceof TransformNode && node.name === 'Equipo_chaleco'), alive: player.combat.alive, deathName: 'Muerte_1', deathUntil: 0, flashUntil: 0, yaw: player.yaw, pitch: player.pitch, crouched: player.state.crouched, airborne: false, landingUntil: 0, shoveStart: -10, shoveUntil: 0, staggerStart: -10, staggerUntil: 0 };
   }
 
   /** Sin armas (Corre por tu nómina): los demás se ven con las manos vacías. */
@@ -271,22 +325,34 @@ export class RemoteAvatars {
     }
     this.flying = this.flying.filter((fx) => { fx.update(0.016); if (fx.terminado) fx.dispose(); return !fx.terminado; });
     const elapsed = this.previousTime === null ? 0 : Math.max(0, Math.min(0.1, nowSeconds - this.previousTime));
-    this.previousTime = nowSeconds;
+    this.previousTime = nowSeconds; this.nowSeconds = nowSeconds;
     const ids = new Set(players.filter((p) => p.id !== ownId).map((p) => p.id));
     for (const [id, avatar] of this.avatars) if (!ids.has(id)) { this.destroy(avatar); this.avatars.delete(id); }
+    // Armar un personaje cuesta (esqueleto, arma, etiqueta): con decenas de bots se arman unos cuantos por cuadro, o la página se congela y se pierde la conexión.
+    let built = 0;
+    this.crowded = players.length > crowdSize;
+    const eye = this.crowded ? this.scene.activeCamera?.globalPosition : undefined;
     for (const player of players) {
       if (player.id === ownId) continue;
       let avatar = this.avatars.get(player.id);
-      if (!avatar) { avatar = this.create(player); this.avatars.set(player.id, avatar); }
+      if (!avatar) {
+        if (built >= avatarsPerFrame) continue;
+        built++; avatar = this.create(player); this.avatars.set(player.id, avatar);
+      }
       // Al morir se elige al azar una de las 3 caídas y el cuerpo se queda tirado unos segundos.
       if (avatar.alive && !player.combat.alive) { avatar.deathName = `Muerte_${1 + Math.floor(Math.random() * 3)}`; avatar.deathUntil = nowSeconds + 6; }
       avatar.alive = player.combat.alive;
       // Con armadura se les ve el chaleco puesto.
       for (const node of avatar.vest) node.setEnabled(player.combat.armor > 0);
-      avatar.root.setEnabled((player.combat.alive || nowSeconds < avatar.deathUntil) && !player.disguise);
+      // Lejos de la cámara (solo con muchos jugadores): ni se dibuja ni se anima; al acercarse vuelve como estaba.
+      const distance = eye ? Math.hypot(player.state.position.x - eye.x, player.state.position.z - eye.z) : 0;
+      const far = distance > farMeters;
+      if (far !== !!avatar.far) { avatar.far = far; avatar.lower.setPaused(far); avatar.upper.setPaused(far); }
+      avatar.root.setEnabled((player.combat.alive || nowSeconds < avatar.deathUntil) && !player.disguise && !far);
+      if (far) continue;
       // Un escondido no lleva nombre ni arma: delatarían dónde está.
       const hiding = player.role === 'hidden';
-      avatar.label.setEnabled(!hiding);
+      avatar.label.setEnabled(!hiding && distance <= labelMeters || !hiding && !this.crowded);
       if (player.combat.weapon !== avatar.weaponId) {
         avatar.weapon.dispose(); avatar.flash.dispose(); avatar.flashMaterial.dispose();
         Object.assign(avatar, this.buildWeapon(weaponCategory(player.combat.weapon) === 'melee' ? avatar.grips.keyboard : avatar.grips.gun, player.combat.weapon)); avatar.weaponClip = null; avatar.swingUntil = 0;

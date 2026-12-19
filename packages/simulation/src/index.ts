@@ -5,6 +5,10 @@ export { createMovementState, stepMovement } from './movement';
 export type { MovementInput, MovementState } from './movement';
 export { canOccupy, sweepAxis } from './collision';
 export { ArenaSimulation, playerCollider } from './arena';
+export { findPushTarget } from './payroll';
+export { obstaculoCuadro, obstaculoToca, obstaculoAlCampo } from './obstaculos';
+export { stumbleInput, isStunned } from './stun';
+export type { Stun } from './stun';
 /** Los contratos no contienen Babylon, React, sockets ni tiempo de pared. */
 export interface CollisionWorld { overlaps(min: Vec3, max: Vec3): boolean }
 export interface Simulation {

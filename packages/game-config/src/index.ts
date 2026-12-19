@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 32, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 36, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, /* personas (32) + bots (15) que puede tener una partida a la vez */ maxParticipants: 47, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 /** Medidor de conexión: desde cuándo se pone amarillo o rojo (ida y vuelta, colchón del suavizado y silencio del servidor). */
 export const connectionConfig = Object.freeze({ fairPingMs: 100, badPingMs: 180, fairCushionMs: 135, badCushionMs: 180, silenceMs: 600 });
 /** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
@@ -101,19 +101,22 @@ export const weaponStats = {
   'ow-teclado': { id: 'ow-teclado', name: 'TECLADO', magazineSize: 104, reserveAmmo: 999, damage: 45, shotsPerSecond: 1.667,
     reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.6, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
     melee: { range: 1.6, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 18, emptyDamage: 22 } },
+  // Francotirador .50: un tiro lento y casi mortal (con chaleco no mata de uno), cargador corto y mucho alcance. Los tiempos salen de las animaciones del modelo.
+  'ow-50': { id: 'ow-50', name: 'OW-50', magazineSize: 10, reserveAmmo: 30, damage: 85, shotsPerSecond: 0.9,
+    reloadSeconds: 3.5, reloadEmptySeconds: 4.5, equipSeconds: 2.1, range: 300, fireType: 'semi', shotVisualSeconds: 0.2, hitMarkerSeconds: 0.25 },
   // Te Sientas: tajo flácido, un poco más lento que el teclado; la «munición» son las pilas (una por golpe).
   'ow-te-sientas': { id: 'ow-te-sientas', name: 'TE SIENTAS', magazineSize: 8, reserveAmmo: 999, damage: 40, shotsPerSecond: 1.667,
     reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.7, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
     melee: { range: 1.7, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 1, emptyDamage: 20 } }
 } as const satisfies Record<string, WeaponStats>;
 export type WeaponId = keyof typeof weaponStats;
-export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado', 'ow-te-sientas'] as const satisfies readonly WeaponId[];
+export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado', 'ow-te-sientas', 'ow-50'] as const satisfies readonly WeaponId[];
 /** Categorías de arma: a distancia (disparan o se lanzan) y cuerpo a cuerpo (las que traen `melee`: teclado, bates, cuchillos…). */
 export type WeaponCategory = 'ranged' | 'melee';
 export const weaponCategory = (id: WeaponId): WeaponCategory => (weaponStats[id] as WeaponStats).melee ? 'melee' : 'ranged';
 export const initialWeaponId: WeaponId = 'ow-2000';
 /** Tesorería: precio en clips de cada arma que se compra (una sola vez). La pistola y la taza son de todos; el garrafón sale en el mapa. */
-export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-te-sientas': 250, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800 });
+export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-te-sientas': 250, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800, 'ow-50': 1200 });
 export const freeWeapons: readonly WeaponId[] = weaponSlots.filter((id) => weaponPrices[id] === undefined);
 /** Cuántas armas de cada tipo entran a una partida en sala (más el arrojable). */
 export const loadoutLimits: Readonly<Record<WeaponCategory, number>> = Object.freeze({ ranged: 2, melee: 1 });

@@ -4,6 +4,7 @@ import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 export class AvatarAnimationLayer {
   private active = new Map<AnimationGroup, number>();
   current: AnimationGroup | null = null;
+  private paused = false;
 
   constructor(readonly clips: readonly AnimationGroup[]) {}
 
@@ -31,6 +32,13 @@ export class AvatarAnimationLayer {
         this.active.delete(clip);
       }
     }
+  }
+
+  /** Congela los clips en marcha (personajes lejanos que no se ven) y los suelta al volver, para no gastar en animar lo que nadie mira. */
+  setPaused(paused: boolean) {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    for (const clip of this.active.keys()) { if (paused) clip.pause(); else clip.play(clip.loopAnimation); }
   }
 
   snapshot() {
