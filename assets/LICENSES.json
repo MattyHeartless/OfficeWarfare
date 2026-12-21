@@ -406,18 +406,18 @@
       "id": "vecindario",
       "type": "map-model",
       "providedBy": "Persona usuaria del proyecto",
-      "provenance": "Paquete nuevosModelosOW.zip (carpeta vecindario) entregado el 18 de diciembre de 2026: OWVecindario.glb, OWVecindarioCielo.glb y vecindario.json (generados con Blender según la LEEME del paquete). Los datos del juego salen de tools/asset-pipeline/import_vecindario.mjs. No se ejecutaron visor.html ni scripts del paquete.",
+      "provenance": "Paquete nuevosModelosOW.zip (carpeta vecindario) entregado el 18 de diciembre de 2026: OWVecindario.glb, OWVecindarioCielo.glb y vecindario.json (generados con Blender según la LEEME del paquete). Los datos del juego salen de tools/asset-pipeline/import_vecindario.mjs. No se ejecutaron visor.html ni scripts del paquete. 2026-12-21: el mapa se volvió a generar con art/scripts/vecindario_build.py (muebles, escaleras, helipuerto) e incluye el Mi-24 (art/models/OWMi24.glb, modelado en Blender para este proyecto).",
       "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
       "licenseDocument": null,
       "redistributionTerms": "No se adjuntaron condiciones.",
       "files": [
         {
           "path": "assets/optimized/environments/vecindario/vecindario.glb",
-          "sha256": "99082b31df05f8561d7b3ff233bf3f8f0a88b38a47ce1a02f92807599c71a85e"
+          "sha256": "5007bc3e1e8abe9f21daea8a218b59b8733b3ebaea2aeb911a75a74e8f9da67b"
         },
         {
           "path": "assets/optimized/environments/vecindario/cielo.glb",
-          "sha256": "fe03523957e5daf9a4cfc3653de50b392a5b7d25b02fb591f4443c90fbfda152"
+          "sha256": "fe50cc0005342f5a0b6623f1ba9570007ef4a11a0ca7aabe922bb062c2f5b9af"
         }
       ]
     }

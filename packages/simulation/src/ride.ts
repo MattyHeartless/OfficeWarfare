@@ -10,9 +10,9 @@ import type { MovementInput, MovementState } from './movement';
  * Movimiento dentro de la cabina mientras sube o baja: se camina libremente, pero sin salir de ella ni saltar,
  * y la altura la manda la cabina. Lo comparten el servidor y la predicción del cliente.
  */
-export function rideMove(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: HuntState['phase'] | undefined, state: MovementState, input: MovementInput, liftY: number): MovementState {
+export function rideMove(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: HuntState['phase'] | undefined, state: MovementState, input: MovementInput, liftY: number, interior: readonly number[] = towerData.ascensor.interior): MovementState {
   const moved = movePlayer(player, phase, { ...state, position: { ...state.position, y: liftY }, grounded: true }, { ...input, jump: false }, [], 0);
-  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number], half = player.disguise ? propHalf(player.disguise.prop, player.disguise.yaw) : { x: movementConfig.radius, z: movementConfig.radius };
+  const [x0, z0, x1, z1] = interior as [number, number, number, number], half = player.disguise ? propHalf(player.disguise.prop, player.disguise.yaw) : { x: movementConfig.radius, z: movementConfig.radius };
   const minX = x0 + half.x, maxX = x1 - half.x, minZ = -z1 + half.z, maxZ = -z0 - half.z;
   // Si el objeto es más ancho que la cabina, se queda en el centro.
   const fit = (v: number, lo: number, hi: number) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
@@ -21,8 +21,8 @@ export function rideMove(player: Pick<ArenaPlayer, 'role' | 'disguise'>, phase: 
 }
 
 /** Paredes y techo de la cabina a una altura: sirven para que la cámara en tercera persona (disfrazado) no salga de ella. */
-export function cabinShell(liftY: number): BoxCollider[] {
-  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number], t = 0.1, top = liftY + 2.4;
+export function cabinShell(liftY: number, interior: readonly number[] = towerData.ascensor.interior): BoxCollider[] {
+  const [x0, z0, x1, z1] = interior as [number, number, number, number], t = 0.1, top = liftY + 2.4;
   const minZ = -z1, maxZ = -z0;
   return [
     { id: 'cabin-wall-w', min: { x: x0 - t, y: liftY, z: minZ - t }, max: { x: x0, y: top, z: maxZ + t } },

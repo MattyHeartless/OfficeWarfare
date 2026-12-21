@@ -386,7 +386,7 @@ export function App() {
           {!payrollMode && <><HudAmmo combat={combat} />
           <HudWeaponBar active={combat.weaponId} loadout={combat.loadout} />
           <HudScoreNote eliminations={combat.eliminations} deaths={combat.deaths} />
-          <HudHint inTower={inTower} /></>}
+          <HudHint inTower={inTower || isVecindario(selectedMap)} /></>}
         </>}
 
         {combat.hit && <div className="hit-marker" data-testid="hit-marker">×</div>}

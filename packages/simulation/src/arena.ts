@@ -1,7 +1,7 @@
 import { strike } from './combat';
 import { stepWaterBullets } from './water-bullets';
 import type { WaterBullet } from './water-bullets';
-import { combatConfig, waterConfig } from '@office/game-config';
+import { combatConfig, waterConfig, grenadeConfig } from '@office/game-config';
 import { airTicks, headUnderWater } from './water';
 import { cleanLoadout, meleeWeapons, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
@@ -433,12 +433,16 @@ export class ArenaSimulation {
       this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt,
         this.map.water && { water: this.map.water, launch: (bullet) => this.waterBullets.push(bullet) });
+      // Un balazo o golpe que llega a un cristal lo rompe (la bala se queda en él).
+      const shot = player.combat.lastShot;
+      if (shot && shot.tick === this.tick) this.environment.shatter(shot.origin, shot.point);
       if (this.ffaLimit()) return;
     }
     if (this.waterBullets.length) this.waterBullets = stepWaterBullets(this.waterBullets, [...this.players.values()], this.map.water ?? [], !!this.hunt,
       (bullet, target) => { strike(this.players.get(bullet.ownerId), target, bullet.damage, bullet.origin, this.tick, this.hunt); });
     if (this.ffaLimit()) return;
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
+    for (const g of this.grenades.list) if (g.exploded && g.kind !== 'jug') this.environment.blast(g.position, grenadeConfig.blastRadius * 0.6);
     for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.step([...this.players.values()], this.tick);
     for (const player of this.players.values()) this.grenades.recharge(player, this.tick);
     this.ffaLimit();

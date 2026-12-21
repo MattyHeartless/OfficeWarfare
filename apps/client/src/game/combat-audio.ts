@@ -23,6 +23,8 @@ const effectProfile: Record<string, { base: number; reference: number; maximum: 
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`brazada_${i + 1}`, { base: 0.5, reference: 2, maximum: 16 }])),
   puerta_abrir: { base: 0.8, reference: 2, maximum: 18 }, puerta_cerrar: { base: 0.8, reference: 2, maximum: 18 },
   boton: { base: 0.7, reference: 1.5, maximum: 12 },
+  // Opcional: suena cuando exista `office-tower/sonidos/cristal_roto.wav`.
+  cristal_roto: { base: 0.9, reference: 4, maximum: 40 },
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
 };
 /** Un disparo llega más lejos que un ruido cualquiera: su volumen cae más despacio con la distancia. */

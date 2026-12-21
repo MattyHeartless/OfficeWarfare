@@ -467,3 +467,6 @@ Pendiente:
 
 ## Obstáculos móviles en nómina (18 de diciembre)
 Objetivo: más peligro en el recorrido. Alcance: 8 tipos / 17 colocados, golpe que empuja y aturde, protocolo 36. Decisión: el estado de cada obstáculo sale solo de la hora de la ronda (nada que sincronizar); zonas de golpe generadas desde los modelos. Archivos: ver `docs/RELEVO.md`. Limitaciones: sin sonido propio, bots sin esquivar, sin revisión visual a velocidad real. Siguiente: sniper OW-50, mapa Vecindario y helicóptero Mi-24 (estos dos para Todos contra todos).
+
+## Vecindario completo para Todos contra todos (21 de diciembre)
+Elevador, cristales rompibles, luces, muebles y helipuerto. Decisión en `docs/adr/021-vecindario-elevador-cristales.md`, pruebas en `docs/TESTING.md`, límites en `docs/VECINDARIO.md`.

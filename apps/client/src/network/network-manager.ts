@@ -7,7 +7,7 @@ import type { ArenaSnapshot, ChatEntry, LobbyMessage, PlayerInput, RoomInfo } fr
 import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { chatConfig, networkConfig, roomConfig } from '@office/game-config';
-import { maps, isHuntMap, isPayroll } from '@office/game-config/maps';
+import { maps, isHuntMap, isPayroll, mapLift } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MovementPredictor } from './predictor';
 import { SnapshotBuffer } from './snapshot-buffer';
@@ -49,7 +49,7 @@ export class NetworkManager {
   private kickedOut = false;
   // Siempre por el mismo puerto de la página: Vite (dev y preview) reenvía /game al servidor. Así funciona por localhost, por la IP de la red y por el túnel.
   private readonly endpoint = import.meta.env.VITE_GAME_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/game`;
-  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.predictor.water = maps[mapId].water ?? []; this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
+  constructor(private readonly onStatus: (status: NetworkStatus) => void, private readonly onError: (message: string) => void, public mapId: MapId = 'corporate-floor-practice') { this.predictor = new MovementPredictor(createMovementState(maps[mapId].spawn), maps[mapId].stepHeight); this.predictor.water = maps[mapId].water ?? []; this.predictor.liftInterior = mapLift(mapId)?.interior; this.storageKey = `${storageKey}.${mapId === 'office-tower-props' ? 'prop-hunt' : 'ffa'}`; }
   private publish() { const status = this.status(); this.onStatus(status); this.listener?.(status); }
   private saveToken(token: string | null) {
     try { if (token) sessionStorage.setItem(this.storageKey, JSON.stringify({ endpoint: this.endpoint, token })); else sessionStorage.removeItem(this.storageKey); }
@@ -116,7 +116,7 @@ export class NetworkManager {
           const mapChanged = data.mapId !== this.mapId;
           if (mapChanged) { this.mapId = data.mapId; this.buffer.clear(); }
           // Siempre: en solo se puede cambiar de mapa antes de conectarse.
-          this.predictor.tiring = isPayroll(data.mapId); this.predictor.stepHeight = maps[data.mapId].stepHeight; this.predictor.water = maps[data.mapId].water ?? [];
+          this.predictor.tiring = isPayroll(data.mapId); this.predictor.stepHeight = maps[data.mapId].stepHeight; this.predictor.water = maps[data.mapId].water ?? []; this.predictor.liftInterior = mapLift(data.mapId)?.interior;
           const previousLobby = this.snapshot?.lobby?.phase;
           const now = performance.now(); this.received += new TextEncoder().encode(JSON.stringify(payload)).byteLength;
           this.lastReceived = now; this.snapshot = data; this.buffer.push(data, now);

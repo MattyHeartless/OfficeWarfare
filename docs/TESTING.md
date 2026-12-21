@@ -389,3 +389,8 @@ Dos pruebas nuevas en `tests/unit/network-core.test.ts`.
 
 ### Vecindario (18 de diciembre)
 - `tests/unit/vecindario.test.ts` (5): registrado y elegible en Todos contra todos, datos completos (2233 cajas, 65 puertas, 88 cristales, 26 apariciones), apariciones libres, caminar sin atravesar el piso, puertas cerradas como pared. Con `tests/unit` completo y `ffa`/`balneario` de integración: 41 archivos, 290 pruebas aprobadas; `pnpm typecheck` limpio. No se corrió e2e ni se midió el rendimiento.
+
+### Vecindario: elevador, cristales y recorrido (21 de diciembre)
+- `tsc --noEmit` limpio y `vitest run`: 55 archivos, 342 pruebas aprobadas (nuevas: subir a pie hasta el helipuerto, elevador hasta la azotea, cristal que se rompe).
+- En el navegador integrado (práctica): helipuerto, elevador de planta baja a azotea, un interior y un cristal roto de un disparo.
+- **No corrido:** `pnpm test:e2e`, dos personas en línea ni rendimiento (en el navegador integrado los cuadros por segundo variaron de 6 a 34 y no sirven como medida).

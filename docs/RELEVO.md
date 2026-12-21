@@ -383,3 +383,9 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 4. **Obstáculos de nómina:** ver a ojo que las zonas de golpe coincidan con lo dibujado; afinar lugares y ritmo; sonidos sintéticos que se pueden reemplazar; los bots no esquivan.
 5. **Premio de la meta (nómina):** revisar a ojo tamaños y que no tape a Omino-Pal ni las ventanas de los cañones.
 6. **Pruebas:** no se corrió `pnpm test:e2e` ni la suite completa de integración en esta tanda.
+
+### Vecindario: elevador, cristales, luces, muebles y helipuerto (21 de diciembre)
+- **Hecho:** elevador de 8 paradas (teclas 1 a 8), cristales rompibles, luces de farolas e interiores, escaleras del edificio y puertas tapadas corregidas, muebles reacomodados (además había un error que dibujaba respaldos y cabeceras como placas enormes), helipuerto con el Mi-24 posado. Protocolo 37. Detalle en `docs/VECINDARIO.md` y `docs/adr/021-vecindario-elevador-cristales.md`. Sustituye lo que arriba dice que faltaba del Vecindario (salvo Prop Hunt, sonidos y rendimiento).
+- **Falta:** volar el helicóptero, sonido `cristal_roto.wav`, medir rendimiento, probar con dos personas en línea.
+- **Git:** sin commit ni subida, por petición de la persona usuaria (su amigo está haciendo otros cambios).
+

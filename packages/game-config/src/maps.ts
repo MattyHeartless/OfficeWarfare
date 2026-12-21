@@ -24,6 +24,18 @@ export const isBalneario = (id: MapId) => id.startsWith('balneario');
 export const isVecindario = (id: MapId) => id === 'vecindario';
 /** Puertas de cada mapa: el edificio y el vecindario las tienen (las corredizas son el elevador). */
 export const mapDoors = (id: MapId): readonly { nombre: string; piso: number; tipo: string; caja: readonly number[]; centro: readonly number[] }[] => isTower(id) ? towerData.puertas : isVecindario(id) ? vecindarioData.puertas : [];
+/** Elevador de cada mapa (null si no tiene). `levels`: altura de los pies en cada parada. */
+export interface LiftSpec {
+  readonly interior: readonly number[];
+  readonly botones: readonly { readonly tipo: string; readonly piso: number; readonly pos: readonly number[]; readonly normal: readonly number[] }[];
+  readonly levels: readonly number[];
+}
+const towerLift: LiftSpec = { interior: towerData.ascensor.interior, botones: towerData.ascensor.botones, levels: towerData.pisos.map((_, i) => i * 3.6) };
+const vecindarioLiftData = vecindarioData.ascensor as unknown as { interior: number[]; botones: LiftSpec['botones']; pisos: { y: number }[] };
+const vecindarioLift: LiftSpec = { interior: vecindarioLiftData.interior, botones: vecindarioLiftData.botones, levels: vecindarioLiftData.pisos.map(p => p.y) };
+export const mapLift = (id: MapId): LiftSpec | null => isTower(id) ? towerLift : isVecindario(id) ? vecindarioLift : null;
+/** Cristales que se rompen, en el orden en que el servidor los numera (`mapState.broken`). */
+export const mapPanes = (id: MapId): readonly { readonly id: string; readonly box: BoxCollider }[] => isVecindario(id) ? vecindarioPanes : [];
 /** «Corre por tu nómina»: campo plano con obstáculos, sin puertas, ascensor, agua ni recogibles. */
 export const isPayroll = (id: MapId) => id === 'nomina';
 /** Versiones sin muebles para Prop Hunt: los objetos se reparten en cada ronda. */
@@ -35,6 +47,7 @@ export function sourcePoint(v: readonly number[]): Vec3 { return { x: v[0]!, y: 
 export function sourceBox(v: readonly number[], id: string): BoxCollider {
   return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };
 }
+const vecindarioPanes = vecindarioData.cristales.map(c => ({ id: c.id, box: sourceBox(c.caja, `vecindario-${c.id}`) }));
 const balnearioWater: readonly WaterVolume[] = balnearioData.agua.map(a => ({ box: sourceBox(a.caja, a.nombre), surface: a.superficie }));
 /** Cuánto se sube sin saltar. En Todos contra todos (edificio y balneario) cubre los estorbos bajos del piso (cajas, botes, bases) para no tropezar con ellos; los escritorios (0.75 m) siguen siendo pared. */
 export const arenaStepHeight = 0.5;
@@ -46,8 +59,8 @@ export const maps: Record<MapId, ArenaMap> = {
   vecindario: { id: 'vecindario', name: 'Vecindario Los Godines',
     spawn: sourcePoint(vecindarioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: vecindarioData.apariciones.map(s => sourcePoint(s.pos)),
-    // Los cristales del edificio cuentan como pared (todavía no se rompen).
-    solids: [...vecindarioData.colisiones.map((box, i) => sourceBox(box, `vecindario-solid-${i}`)), ...vecindarioData.cristales.map(c => sourceBox(c.caja, `vecindario-${c.id}`))], stepHeight: arenaStepHeight },
+    // Los cristales no van aquí: se suman en `mapSolids` mientras no estén rotos.
+    solids: [...vecindarioData.colisiones.map((box, i) => sourceBox(box, `vecindario-solid-${i}`))], stepHeight: arenaStepHeight },
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
