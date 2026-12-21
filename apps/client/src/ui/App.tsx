@@ -457,7 +457,7 @@ export function App() {
       <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button>
     </div>}
 
-    {homeScreen && <HomeMenu blocked={showOptions || loginOpen} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} map={selectedMap} floor={inTower ? towerData.pisos[session.current?.menuFloor ?? 0]?.nombre ?? '' : flatArea} ready={ready} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)}>
+    {homeScreen && <HomeMenu blocked={showOptions || loginOpen} hideGodin={creatingCharacter} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)} onExit={toggleAccount}>
       {step === 'setup' && <div className="office-preparation">
         <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>En grupo</h2></div>
         {mode === 'group' && (network.phase === 'local' || network.phase === 'disconnected') && !fatal ? <>
