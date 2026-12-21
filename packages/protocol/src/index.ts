@@ -191,7 +191,7 @@ export const mapStateSchema = z.strictObject({
   // Cristales ya rotos (su posición en `mapPanes`).
   broken: z.array(z.number().int().min(0).max(127)).max(128),
   lift: z.strictObject({ floor: z.number().int().min(0).max(7), y: z.number().finite(),
-    target: z.number().int().min(0).max(7).nullable(), fromY: z.number().finite(), toY: z.number().finite(), startedTick: z.number().int().nonnegative(),
+    target: z.number().int().min(0).max(7).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
     arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(7)).max(8), riders: z.array(z.string()).max(networkConfig.maxPlayers) })
 });
 export type MapState = z.infer<typeof mapStateSchema>;

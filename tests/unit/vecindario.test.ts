@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { maps, mapIds, mapDoors, mapLift, mapPanes, isVecindario, sourceBox } from '../../packages/game-config/src/maps';
+import { maps, mapIds, mapDoors, isVecindario, sourceBox, mapPanes } from '../../packages/game-config/src/maps';
 import { ffaMaps } from '../../packages/game-config/src/ffa';
 import { movementConfig } from '../../packages/game-config/src';
 import { vecindarioData } from '../../packages/game-config/src/vecindario-data';
 import { ArenaSimulation, canOccupy, createMovementState, stepMovement } from '../../packages/simulation/src';
-import { neutralInput } from '../../packages/protocol/src';
+import { neutralInput } from '@office/protocol';
+import { liftSpec } from '../../packages/game-config/src/maps';
 import { MapRuntime, mapSolids } from '../../packages/simulation/src/map-runtime';
 
 describe('Vecindario', () => {
@@ -32,6 +33,22 @@ describe('Vecindario', () => {
     expect(mapSolids('vecindario', runtime.state, 100).some(s => s.min.x === box.min.x && s.max.z === box.max.z && s.min.y === box.min.y)).toBe(true);
     expect(runtime.state.doors).toHaveLength(65); expect(sim.map.id).toBe('vecindario');
   });
+  it('el elevador sube con quien va dentro, hasta el piso pedido, y lo deja en el piso', () => {
+    const spec = liftSpec('vecindario')!;
+    expect(spec.floors).toBe(8); expect(spec.floorHeight).toBeCloseTo(3.4, 5); expect(spec.baseY).toBeCloseTo(0.12, 5);
+    const w = new ArenaSimulation('vecindario'); const a = w.addPlayer('a', 'Ana'); w.tick = 40;
+    const [x0, z0, x1, z1] = spec.interior;
+    a.state = createMovementState({ x: (x0 + x1) / 2, y: spec.baseY, z: -(z0 + z1) / 2 });
+    w.step(new Map([['a', { ...neutralInput(1, 0), liftFloor: 5 }]]));
+    for (let i = 0; i < 40; i++) w.step(new Map([['a', neutralInput(2 + i, 0)]]));
+    expect(w.environment.state.lift.target).toBe(5); expect(w.environment.state.lift.riders).toContain('a');
+    for (let i = 0; i < 400; i++) w.step(new Map([['a', neutralInput(20 + i, 0)]]));
+    const lift = w.environment.state.lift;
+    expect(lift.target).toBeNull(); expect(lift.floor).toBe(5); expect(lift.y).toBeCloseTo(5 * 3.4, 3);
+    expect(a.state.position.y).toBeCloseTo(5 * 3.4 + spec.baseY, 3);
+    const door = w.environment.state.doors[vecindarioData.puertas.findIndex(d => d.nombre === 'Ascensor_P6')]!;
+    expect(door.open).toBe(true);
+  });
   it('se sube a pie por las escaleras del edificio hasta el helipuerto', () => {
     // La torre está girada 180°: de coordenadas del plano a las del juego.
     const at = (lx: number, ly: number) => ({ x: 23 - lx, z: -18 - ly });
@@ -48,14 +65,6 @@ describe('Vecindario', () => {
     }
     walk(2.5, 0.6); walk(8.4, 0.9); walk(9.1, 1.05); walk(15.2, 1.05);
     expect(state.position.y).toBeCloseTo(0.12 + 3.4 * 7 + 3.6, 1);
-  });
-  it('el elevador lleva de la planta baja a la azotea', () => {
-    const sim = new ArenaSimulation('vecindario'); const player = sim.addPlayer('a', 'Ana'); sim.tick = 40;
-    player.state = createMovementState({ x: 15, y: 0.12, z: -26.8 });
-    sim.step(new Map([['a', { ...neutralInput(1, 0), liftFloor: 7 }]]));
-    for (let i = 0; i < 900; i++) sim.step(new Map([['a', neutralInput(2 + i, 0)]]));
-    expect(sim.environment.state.lift.floor).toBe(7);
-    expect(player.state.position.y).toBeCloseTo(mapLift('vecindario')!.levels[7]!, 1);
   });
   it('un balazo rompe el cristal y deja de estorbar', () => {
     const runtime = new MapRuntime('vecindario'), { box } = mapPanes('vecindario')[0]!;

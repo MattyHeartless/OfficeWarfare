@@ -260,3 +260,22 @@
 .view-options .graphics-quality button { padding: 8px 4px; border: 2px solid #6d9fc6; border-radius: 8px; background: #fffdf6; color: #25507a; font: inherit; font-weight: 800; cursor: pointer; }
 .view-options .graphics-quality button[aria-pressed='true'] { background: #a9d2f0; box-shadow: inset 0 0 0 2px #25507a; }
 .view-options .graphics-quality small { grid-column: 1 / -1; font-size: 12px; opacity: .8; }
+
+/* Pantalla inicial con escena 3D: escritorio a la izquierda, anaquel de cajones a la derecha. */
+.home-stage { position: absolute; inset: 0; }
+.home-stage-canvas { position: absolute; inset: 0; }
+.home-stage-canvas canvas { width: 100%; height: 100%; display: block; }
+.home-stage-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 12px 22px; background: var(--office-paper); border: 3px solid #b78d62; border-radius: 12px; font-weight: 800; }
+.home-drawers { position: absolute; inset: 0; pointer-events: none; }
+.home-drawer { position: absolute; left: 0; top: 0; white-space: nowrap; overflow: hidden; display: flex; align-items: center; gap: .5em; padding: 0 .7em; pointer-events: auto; cursor: pointer; text-align: left; text-transform: uppercase; font: 900 1em/1 'OW Fira Sans', sans-serif; color: #fffaf0; -webkit-text-stroke: 0.2em #3b2616; paint-order: stroke fill; text-shadow: 0 0.08em 0 #3b2616; border: 0; border-radius: 6px; background: transparent; will-change: transform; }
+.home-drawer span { font-size: 1.15em; width: 1.3em; text-align: center; }
+.home-drawer b { margin-left: auto; font-size: 1.1em; }
+.home-drawer:hover, .home-drawer:focus-visible { background: #ffffff33; outline: 3px solid #fff8dc; outline-offset: 2px; }
+.home-title { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); width: min(44%, 560px); pointer-events: none; }
+.home-title .office-logo { margin: 0; transform: rotate(-2deg); }
+.home-name { position: absolute; left: 24px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 10px 16px; background: #fff2d8e6; border: 3px solid #b78d62; border-radius: 10px; }
+.home-name small { font-size: 11px; letter-spacing: 1.2px; font-weight: 800; }
+.home-name strong { font-size: 20px; overflow-wrap: anywhere; }
+.home-name button { margin-top: 4px; padding: 4px 10px; font: 800 13px 'OW Fira Sans', sans-serif; color: #4a3322; background: #ffe9a8; border: 2px solid #b78d62; border-radius: 8px; cursor: pointer; }
+.home-actions { z-index: 2; }
+@media (max-width: 700px) { .home-title { width: 62%; } }

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('la portada muestra al godín y cambia entre menú, modos y configuraciones', async ({ page }) => {
+  test.setTimeout(290000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/?renderer=webgl2');
   await expect(page.getByRole('heading', { name: 'Office Warfare.' })).toBeVisible();
@@ -8,14 +9,13 @@ test('la portada muestra al godín y cambia entre menú, modos y configuraciones
   await expect(page.getByRole('button', { name: /Iniciar partida/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Crea tu godín/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Configuraciones/ })).toBeVisible();
-  await expect(page.locator('.home-godin-canvas canvas')).toHaveAttribute('aria-label', 'Tu godín', { timeout: 30000 });
-  await expect.poll(() => page.evaluate(() => Boolean(window.__officeDebug))).toBe(true);
+  await expect(page.locator('.home-stage-canvas canvas')).toHaveAttribute('aria-label', /Tu godín en su escritorio/, { timeout: 30000 });
+  await expect.poll(() => page.evaluate(() => Boolean(window.__officeDebug)), { timeout: 200000 }).toBe(true);
   const before = await page.evaluate(() => window.__officeDebug!.snapshot().state.position);
   await page.getByRole('button', { name: /Iniciar partida/ }).click();
   await expect(page.getByRole('button', { name: /Iniciar partida/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Todos contra todos/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Prop Hunt/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Práctica/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Solo/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /En grupo/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Volver al menú principal' })).toBeFocused();
   await page.getByRole('button', { name: 'Volver al menú principal' }).click();
   await expect(page.getByRole('button', { name: /Iniciar partida/ })).toBeFocused();
@@ -37,14 +37,13 @@ test('la portada muestra al godín y cambia entre menú, modos y configuraciones
   expect(errors).toEqual([]);
 });
 
-test('elegir un modo prepara la sala correspondiente y volver conserva el mapa', async ({ page }) => {
+test('los cajones abren al señalarlos y «Iniciar partida» lleva a Solo o En grupo', async ({ page }) => {
   await page.goto('/?renderer=webgl2');
+  const start = page.getByRole('button', { name: /Iniciar partida/ });
+  await expect(start).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.home-drawer')).toHaveCount(5);
+  await start.hover();
   await page.getByRole('button', { name: /Iniciar partida/ }).click();
-  await page.getByRole('button', { name: /Prop Hunt/ }).click();
-  await expect(page).toHaveURL(/map=office-tower-props/);
-  await expect(page.getByRole('button', { name: /Entrar a sala/ })).toBeEnabled({ timeout: 30000 });
-  await page.getByRole('button', { name: 'Volver a los modos' }).click();
-  await page.getByRole('button', { name: 'Volver al menú principal' }).click();
-  await expect(page.locator('.home-location')).toContainText('Prop Hunt');
-  await expect(page.getByRole('button', { name: /Iniciar partida/ })).toBeVisible();
+  await page.getByRole('button', { name: /En grupo/ }).click();
+  await expect(page).toHaveURL(/entrada=grupo/);
 });

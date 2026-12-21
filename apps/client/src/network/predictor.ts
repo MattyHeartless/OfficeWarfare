@@ -18,10 +18,10 @@ export class MovementPredictor {
   stun: ArenaPlayer['stun'];
   /** Stamina (solo «Corre por tu nómina»): igual que en el servidor. */
   tiring = false;
-  /** Interior de la cabina del mapa actual. */
-  liftInterior: readonly number[] | undefined;
   /** Albercas del mapa actual. */
   water: readonly WaterVolume[] = [];
+  /** Interior de la cabina del mapa (si tiene elevador). */
+  liftInterior: readonly [number, number, number, number] | undefined;
   constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
   predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {

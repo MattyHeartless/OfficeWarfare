@@ -420,6 +420,34 @@
           "sha256": "fe50cc0005342f5a0b6623f1ba9570007ef4a11a0ca7aabe922bb062c2f5b9af"
         }
       ]
+    },
+    {
+      "id": "celular",
+      "type": "prop-model",
+      "providedBy": "Generado para este proyecto",
+      "provenance": "Modelo original hecho con Blender por línea de comandos: art/scripts/celular_build.py. Sin recursos ni referencias de terceros.",
+      "projectPermission": "Creado para el uso solicitado en Office Warfare.",
+      "licenseDocument": null,
+      "files": [
+        {
+          "path": "assets/optimized/effects/celular/celular.glb",
+          "sha256": "018633c0be4939e1886b9c5a62df2f0a6fa5067023ffaacb7d4da0620658ba20"
+        }
+      ]
+    },
+    {
+      "id": "pantalla-inicial",
+      "type": "environment-model",
+      "providedBy": "Generado para este proyecto",
+      "provenance": "Escena original hecha con Blender por línea de comandos: art/scripts/inicio_build.py (escritorio, silla, teléfono de cable, objetos de oficina y anaquel de cajones). La ilustración de referencia del menú solo se usó para decidir la composición; no se copió ningún recurso de ella.",
+      "projectPermission": "Creado para el uso solicitado en Office Warfare.",
+      "licenseDocument": null,
+      "files": [
+        {
+          "path": "assets/optimized/home/inicio.glb",
+          "sha256": "ca3521a51d124b841daba8db3211c322477a43340be2e6849b34ad3a1840af4c"
+        }
+      ]
     }
   ]
 }

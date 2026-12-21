@@ -6,19 +6,21 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
+import { Light } from '@babylonjs/core/Lights/light';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Meshes/instancedMesh';
-import { PointLight } from '@babylonjs/core/Lights/pointLight';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
-import { mapInteractionConfig, mapLift, mapPanes, sourcePoint } from '@office/game-config/maps';
+import { mapInteractionConfig, mapPanes } from '@office/game-config/maps';
 import { vecindarioData } from '@office/game-config/vecindario-data';
+import { liftSpec } from '@office/game-config/maps';
 import { doorPlane } from '@office/game-config/door-swing';
 import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
@@ -28,8 +30,15 @@ import skyUrl from '../../../../assets/optimized/environments/vecindario/cielo.g
 
 const horizon = new Color3(0.78, 0.88, 0.97);
 /**
+ * Luces de interiores y farolas: el mapa trae más de 150 puntos de luz y un material solo admite unas cuantas a la vez, así que se usa un
+ * grupo chico de luces que se reparte entre las más cercanas a la cámara (cada medio segundo; se pasan de una a otra sin saltos bruscos al apagarse y encenderse).
+ */
+const lightPool = { count: 6, refreshSeconds: 0.4,
+  interior: { range: 7, intensity: 1.2, color: new Color3(1, 0.94, 0.85) },
+  calle: { range: 12, intensity: 1.5, color: new Color3(1, 0.75, 0.38) } };
+/**
  * Vecindario a cielo abierto: calles, casas con puertas que abren y un edificio de siete pisos. Devuelve lo mismo que las demás escenas.
- * El elevador lleva por las ocho paradas, los cristales se rompen y las farolas y lámparas alumbran lo que tienen cerca.
+ * El elevador lleva por las ocho paradas y los cristales se rompen.
  */
 export async function createVecindarioScene(engine: AbstractEngine) {
   registerBuiltInLoaders();
@@ -49,12 +58,45 @@ export async function createVecindarioScene(engine: AbstractEngine) {
     for (const root of [...container.rootNodes, ...sky.rootNodes]) root.parent = anchor;
     // El cielo, las nubes y la ciudad lejana no se iluminan ni dan sombra: se ven tal cual y sin neblina.
     for (const mesh of sky.meshes) { mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.infiniteDistance = false; if (mesh.material) { mesh.material.fogEnabled = false; } }
+    // Posición de cada luz ya en el mundo del juego (la z cambia de signo, igual que las colisiones).
+    const lamps = vecindarioData.luces.map(l => ({ position: new Vector3(l.pos[0]!, l.pos[1]!, -l.pos[2]!), kind: l.tipo === 'calle' ? lightPool.calle : lightPool.interior }));
+    const pool = Array.from({ length: lightPool.count }, (_, i) => {
+      const light = new PointLight(`vecindario-lamp-${i}`, new Vector3(0, -100, 0), scene);
+      light.specular = new Color3(0.3, 0.27, 0.22); light.falloffType = Light.FALLOFF_STANDARD; light.intensity = 0;
+      return light;
+    });
+    for (const material of container.materials) (material as unknown as { maxSimultaneousLights: number }).maxSimultaneousLights = 2 + lightPool.count;
+    const targets: (typeof lamps[number] | null)[] = pool.map(() => null);
+    // Los focos se ven encendidos aunque no les toque una de las luces.
+    for (const material of container.materials) {
+      const glow = material.name === 'luz_calle' ? new Color3(1, 0.78, 0.4) : material.name === 'luz_int' ? new Color3(1, 0.92, 0.75) : null;
+      if (glow) (material as unknown as { emissiveColor: Color3 }).emissiveColor = glow;
+    }
+    let sinceRefresh = lightPool.refreshSeconds;
+    scene.onBeforeRenderObservable.add(() => {
+      const camera = scene.activeCamera; if (!camera) return;
+      const dt = scene.getEngine().getDeltaTime() / 1000;
+      sinceRefresh += dt;
+      const eye = camera.globalPosition;
+      if (sinceRefresh >= lightPool.refreshSeconds) {
+        sinceRefresh = 0;
+        const near = lamps.map(lamp => ({ lamp, d: Vector3.DistanceSquared(lamp.position, eye) })).filter(l => l.d < (l.lamp.kind.range + 6) ** 2).sort((a, b) => a.d - b.d).slice(0, lightPool.count);
+        pool.forEach((light, i) => { const pick = near[i]; if (pick && light.intensity === 0) light.position.copyFrom(pick.lamp.position); targets[i] = pick ? pick.lamp : null; });
+      }
+      // Cada luz se desliza hacia su lámpara (o se apaga si no le toca ninguna): así no hay saltos de luz al cambiar de cuarto.
+      const step = Math.min(1, dt * 6);
+      for (const [i, light] of pool.entries()) {
+        const target = targets[i];
+        if (target) { Vector3.LerpToRef(light.position, target.position, step, light.position); light.diffuse.copyFrom(target.kind.color); light.range = target.kind.range; light.intensity += (target.kind.intensity - light.intensity) * step; }
+        else { light.intensity += (0 - light.intensity) * step; if (light.intensity < 0.02) light.intensity = 0; }
+      }
+    });
     const groups = new Map(container.animationGroups.map(g => [g.name, g]));
-    // Puertas de las casas, del edificio y del elevador (corredizas).
+    // Puertas de las casas y del edificio, y las corredizas del elevador.
     const doorClips = vecindarioData.puertas.map(door => {
       const open = groups.get(`${door.nombre}_Abrir`), close = groups.get(`${door.nombre}_Cerrar`);
       if (!open || !close) return null;
-      const plane = door.tipo === 'corrediza' ? null : doorPlane(door), mirrors: { node: TransformNode; local: 'x' | 'z'; center: number }[] = [];
+      const plane = doorPlane(door), mirrors: { node: TransformNode; local: 'x' | 'z'; center: number }[] = [];
       if (plane) {
         const leaves = [...new Set(open.targetedAnimations.map(t => t.target as TransformNode))];
         for (const leaf of leaves.filter(l => !leaves.some(o => o !== l && l.isDescendantOf(o)))) {
@@ -74,16 +116,26 @@ export async function createVecindarioScene(engine: AbstractEngine) {
     shadows.usePercentageCloserFiltering = true; shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     // Lo fijo del mapa proyecta sombra una sola vez; las puertas se mueven pero son pequeñas y no la proyectan.
     const shadowMap = shadows.getShadowMap(); if (shadowMap) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-    const doorMeshes = new Set(doorClips.flatMap(c => c ? c.open.targetedAnimations.flatMap(t => [t.target as TransformNode, ...(t.target as TransformNode).getChildMeshes(false)]) : []));
+    const doorMeshes = new Set(doorClips.flatMap(c => c ? c.open.targetedAnimations.flatMap(t => (t.target as TransformNode).getChildMeshes(false)) : []));
     for (const mesh of container.meshes) {
       mesh.isPickable = false;
       if (!mesh.getTotalVertices()) continue;
       mesh.receiveShadows = true;
       if (!doorMeshes.has(mesh as never) && !/^Cristal_|^Cabina/.test(mesh.name)) shadows.addShadowCaster(mesh, false);
     }
-    // ---- elevador: cabina, sus puertas, indicadores de piso y luces de los botones
-    const node = (name: string) => { const found = [...container.transformNodes, ...container.meshes].find(n => n.name === name); if (!found) throw new Error(`Falta ${name} en el mapa.`); return found as TransformNode; };
-    const lift = mapLift('vecindario')!, base = lift.levels[0]!, cabin = node('Cabina'), cabinDoors = [node('Cabina_Puerta_A'), node('Cabina_Puerta_B')];
+    // Elevador: la cabina sube con la altura que manda el servidor y sus puertas siguen a las del piso donde está.
+    const nodes = [...container.meshes, ...container.transformNodes], find = (name: string) => nodes.find(n => n.name === name);
+    const cabin = find('Cabina'), cabinDoors = ['A', 'B'].map(suffix => find(`Cabina_Puerta_${suffix}`));
+    const lift = liftSpec('vecindario')!, liftCenter = { x: (lift.interior[0] + lift.interior[2]) / 2, z: -(lift.interior[1] + lift.interior[3]) / 2 };
+    // Luz de cada botón: se enciende al elegir un piso y se apaga al llegar (los de la cabina suben con ella).
+    const lampMaterial = new StandardMaterial('lift-button-lamp', scene);
+    lampMaterial.emissiveColor = new Color3(1, 0.55, 0.12); lampMaterial.disableLighting = true; lampMaterial.alpha = 0.6; lampMaterial.backFaceCulling = false; lampMaterial.zOffset = -3;
+    const buttonLamps = lift.botones.map((b) => {
+      const mesh = MeshBuilder.CreatePlane('lift-button-lamp', { width: 0.3, height: 0.17 }, scene);
+      mesh.rotation.y = Math.PI / 2; mesh.material = lampMaterial; mesh.isPickable = false; mesh.setEnabled(false);
+      return { mesh, piso: b.piso, cabin: b.tipo === 'cabina', x: b.pos[0]! + b.normal[0]! * 0.015, y: b.pos[1]!, z: -b.pos[2]! };
+    });
+    // Pantalla con el piso: una sobre cada puerta y otra dentro de la cabina.
     const data = vecindarioData.ascensor as unknown as { indicadorCabina: number[]; indicadores: number[][] };
     const texture = new DynamicTexture('lift-floor-display', { width: 256, height: 128 }, scene, false);
     const displayMaterial = new StandardMaterial('lift-floor-display', scene); displayMaterial.diffuseTexture = texture; displayMaterial.emissiveColor = Color3.White(); displayMaterial.backFaceCulling = false;
@@ -92,62 +144,17 @@ export async function createVecindarioScene(engine: AbstractEngine) {
       screen.position.set(pos[0]! + 0.004, pos[1]!, pos[2]!); screen.rotation.y = rotation; screen.material = displayMaterial; screen.isPickable = false;
     };
     for (const pos of data.indicadores) display(pos, -Math.PI / 2, anchor);
-    display(data.indicadorCabina, Math.PI / 2, cabin);
-    const lampMaterial = new StandardMaterial('lift-button-lamp', scene);
-    lampMaterial.emissiveColor = new Color3(1, 0.55, 0.12); lampMaterial.disableLighting = true; lampMaterial.alpha = 0.6; lampMaterial.backFaceCulling = false; lampMaterial.zOffset = -3;
-    const lamps = lift.botones.map((b) => {
-      const mesh = MeshBuilder.CreatePlane('lift-button-lamp', { width: 0.19, height: 0.14 }, scene);
-      const p = sourcePoint(b.pos); mesh.rotation.y = Math.PI / 2; mesh.material = lampMaterial; mesh.isPickable = false; mesh.setEnabled(false);
-      return { mesh, piso: b.piso, cabin: b.tipo === 'cabina', x: p.x + b.normal[0]! * 0.015, y: p.y, z: p.z };
-    });
-    // ---- cristales rompibles
-    const panes = mapPanes('vecindario').map(p => ({ node: node(`Cristal_${p.id}`), center: { x: (p.box.min.x + p.box.max.x) / 2, y: (p.box.min.y + p.box.max.y) / 2, z: (p.box.min.z + p.box.max.z) / 2 } }));
+    if (cabin) display(data.indicadorCabina, Math.PI / 2, cabin as TransformNode);
+    let label = '';
+    // Cristales: se esconden al romperse (y vuelven al empezar otra partida).
+    const panes = mapPanes('vecindario').map(p => ({ node: find(`Cristal_${p.id}`), center: { x: (p.box.min.x + p.box.max.x) / 2, y: (p.box.min.y + p.box.max.y) / 2, z: (p.box.min.z + p.box.max.z) / 2 } }));
     const broken = new Set<number>();
-    // ---- luces: solo existen unas cuantas y se mudan a las lámparas más cercanas a quien juega
-    const sources = vecindarioData.luces.map(l => ({ point: sourcePoint(l.pos), street: l.tipo === 'calle' }));
-    const bulbs = Array.from({ length: 6 }, (_, i) => { const light = new PointLight(`vecindario-bulb-${i}`, Vector3.Zero(), scene); light.intensity = 0; return light; });
-    for (const material of container.materials) {
-      (material as { maxSimultaneousLights?: number }).maxSimultaneousLights = bulbs.length + 2;
-      const glow = material.name === 'luz_calle' ? new Color3(1, 0.78, 0.4) : material.name === 'luz_int' ? new Color3(1, 0.92, 0.75) : null;
-      if (glow) (material as { emissiveColor?: Color3 }).emissiveColor = glow;
-    }
-    let lightSpot = '';
-    const placeLights = () => {
-      const eye = scene.activeCamera?.globalPosition; if (!eye) return;
-      const spot = `${Math.round(eye.x)},${Math.round(eye.y)},${Math.round(eye.z)}`; if (spot === lightSpot) return; lightSpot = spot;
-      // La altura pesa más: que no alumbre la lámpara del piso de arriba.
-      const near = sources.map(s => ({ s, d: (s.point.x - eye.x) ** 2 + (s.point.z - eye.z) ** 2 + ((s.point.y - eye.y) * 3) ** 2 })).sort((a, b) => a.d - b.d).slice(0, bulbs.length);
-      for (const [i, bulb] of bulbs.entries()) {
-        const source = near[i]?.s; if (!source) { bulb.intensity = 0; continue; }
-        bulb.position.set(source.point.x, source.point.y - 0.15, source.point.z);
-        bulb.diffuse = source.street ? new Color3(1, 0.75, 0.38) : new Color3(1, 0.9, 0.7);
-        bulb.range = source.street ? 14 : 7; bulb.intensity = source.street ? 1.6 : 0.7;
-      }
-    };
-    const [ix0, iz0, ix1, iz1] = lift.interior as [number, number, number, number], cabinSound = { x: (ix0 + ix1) / 2, z: -(iz0 + iz1) / 2 };
+    let pendingKey = '', pendingFloors = new Set<number>(), liftMoving = false, motorTimer: ReturnType<typeof setTimeout> | undefined;
     let sink: BuildingAudioSink | null = null;
-    let pendingKey = '', pendingFloors = new Set<number>(), text = '', liftMoving = false;
-    let motorTimer: ReturnType<typeof setTimeout> | undefined;
     const stopMotor = () => { clearTimeout(motorTimer); sink?.motor.stop(); };
     return { scene, shadows, enableAudio: () => {}, setAudioSink: (next: BuildingAudioSink | null) => { sink = next; },
       setShadows: (enabled: boolean) => { scene.shadowsEnabled = enabled; sun.intensity = enabled ? 1.7 : 1.2; }, setDynamicShadows: (_enabled: boolean) => {},
       update: (_y: number, state: MapState, tick: number, liftY: number) => {
-        placeLights();
-        // Cristales: se esconden al romperse (y vuelven al empezar otra partida).
-        for (const [i, pane] of panes.entries()) {
-          const gone = state.broken.includes(i);
-          if (gone === broken.has(i)) continue;
-          pane.node.setEnabled(!gone);
-          if (gone) { broken.add(i); sink?.play('cristal_roto', pane.center); } else broken.delete(i);
-        }
-        cabin.position.y = liftY - base;
-        const pending = new Set<number>([...state.lift.queue, ...(state.lift.target !== null ? [state.lift.target] : [])]);
-        const key = [...pending].sort().join(',');
-        if (key !== pendingKey) {
-          for (const f of pending) if (!pendingFloors.has(f)) sink?.playNearest('boton', lamps.filter(l => l.piso === f).map(l => ({ x: l.x, y: l.y + (l.cabin ? liftY - base : 0), z: l.z })));
-          pendingKey = key; pendingFloors = pending;
-        }
-        for (const l of lamps) { l.mesh.setEnabled(pending.has(l.piso)); l.mesh.position.set(l.x, l.y + (l.cabin ? liftY - base : 0), l.z); }
         for (const [i, d] of state.doors.entries()) {
           const clips = doorClips[i]; if (!clips) continue;
           const clip = d.open ? clips.open : clips.close, side = d.side ?? 1;
@@ -159,17 +166,29 @@ export async function createVecindarioScene(engine: AbstractEngine) {
           const progress = d.changedTick === 0 ? 1 : Math.max(0, Math.min(1, (tick - d.changedTick) / (networkConfig.simulationHz * mapInteractionConfig.doorSeconds)));
           clip.goToFrame(clip.from + (clip.to - clip.from) * progress);
         }
-        // Las hojas de la cabina copian a las del piso donde está.
-        for (const [i, suffix] of ['A', 'B'].entries()) {
-          const leaf = node(`Ascensor_P${state.lift.floor + 1}_${suffix}`);
-          cabinDoors[i]!.position.z = leaf.position.z;
+        for (const [i, pane] of panes.entries()) {
+          const gone = state.broken.includes(i);
+          if (gone === broken.has(i)) continue;
+          pane.node?.setEnabled(!gone);
+          if (gone) { broken.add(i); sink?.play('cristal_roto', pane.center); } else broken.delete(i);
         }
-        const moving = state.lift.target !== null, center = { x: cabinSound.x, y: liftY + 1, z: cabinSound.z };
-        if (liftMoving && !moving) { stopMotor(); sink?.play('ascensor_llega', center); }
-        if (!liftMoving && moving) { sink?.play('ascensor_viaje', center); clearTimeout(motorTimer); motorTimer = setTimeout(() => sink?.motor.start(), 1200); }
-        if (moving) sink?.motor.move(center);
-        const label = `${moving ? (state.lift.toY > state.lift.fromY ? '↑ ' : '↓ ') : ''}${(() => { const n = lift.levels.reduce((best, y, i) => Math.abs(y - state.lift.y) < Math.abs(lift.levels[best]! - state.lift.y) ? i : best, 0); return n === 0 ? 'PB' : n === lift.levels.length - 1 ? 'A' : n; })()}`;
-        if (label !== text) { texture.drawText(label, null, 88, "bold 70px 'OW Fira Sans', sans-serif", '#ff8855', '#10151b', true); text = label; }
+        if (cabin) cabin.position.y = liftY;
+        const stop = Math.round(state.lift.y / lift.floorHeight), arrow = state.lift.target === null ? '' : state.lift.target * lift.floorHeight > state.lift.fromY ? '↑ ' : '↓ ';
+        const next = `${arrow}${stop <= 0 ? 'PB' : stop >= lift.floors - 1 ? 'A' : stop}`;
+        if (next !== label) { texture.drawText(next, null, 88, "bold 70px 'OW Fira Sans', sans-serif", '#ff8855', '#10151b', true); label = next; }
+        // Las puertas de la cabina se abren y cierran con las del piso donde está parada.
+        for (const [n, suffix] of (['A', 'B'] as const).entries()) { const leaf = find(`Ascensor_P${state.lift.floor + 1}_${suffix}`); if (cabinDoors[n] && leaf) cabinDoors[n]!.position.z = leaf.position.z; }
+        // Pisos elegidos (en la cola o de destino): se enciende su botón y suena el más cercano a quien escucha.
+        const pending = new Set<number>([...state.lift.queue, ...(state.lift.target !== null ? [state.lift.target] : [])]), key = [...pending].sort().join(',');
+        if (key !== pendingKey) {
+          for (const f of pending) if (!pendingFloors.has(f)) sink?.playNearest('boton', buttonLamps.filter(l => l.piso === f).map(l => ({ x: l.x, y: l.y + (l.cabin ? liftY : 0), z: l.z })));
+          pendingKey = key; pendingFloors = pending;
+        }
+        for (const l of buttonLamps) { l.mesh.setEnabled(pending.has(l.piso)); l.mesh.position.set(l.x, l.y + (l.cabin ? liftY : 0), l.z); }
+        const moving = state.lift.target !== null, liftSource = { x: liftCenter.x, y: liftY + 1, z: liftCenter.z };
+        if (liftMoving && !moving) { stopMotor(); sink?.play('ascensor_llega', liftSource); }
+        if (!liftMoving && moving) { sink?.play('ascensor_viaje', liftSource); clearTimeout(motorTimer); motorTimer = setTimeout(() => sink?.motor.start(), 1200); }
+        if (moving) sink?.motor.move(liftSource);
         liftMoving = moving;
       },
       snapshot: () => ({ id: 'vecindario', meshes: container.meshes.filter(m => m.getTotalVertices() > 0).length, triangles: container.meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0), texturesReady: container.textures.every(t => t.isReady()) }),

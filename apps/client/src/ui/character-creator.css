@@ -152,7 +152,9 @@
 .character-menu-action i { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 26px; color: var(--accent); }
 
 /* El menú principal se esconde mientras el creador está abierto; solo queda la oficina de fondo. */
-body:has(dialog.character-creator[open]) .office-home, body:has(dialog.character-creator[open]) .setup-tools { visibility: hidden; }
+/* Con Tesorería o el creador abiertos se queda la escena del escritorio de fondo, un poco desenfocada; solo se esconden sus botones. */
+body:has(dialog.character-creator[open]) .office-home > :not(.home-stage), body:has(dialog.character-creator[open]) .home-drawers, body:has(dialog.character-creator[open]) .home-stage-status, body:has(dialog.character-creator[open]) .setup-tools { visibility: hidden; }
+body:has(dialog.character-creator[open]) .home-stage-canvas { filter: blur(3px) brightness(.92); }
 
 /* Cambiar godín. */
 .picker-name { display: block; margin-top: 5px; color: var(--cc-ink); font-size: 18px; overflow-wrap: anywhere; }

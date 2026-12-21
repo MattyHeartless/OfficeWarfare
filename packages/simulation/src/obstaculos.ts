@@ -1,10 +1,16 @@
 import { movementConfig } from '@office/game-config';
-import { nominaObstaculos, obstaculoConfig, obstaculoCiclo, obstaculoDatos, obstaculoReloj } from '@office/game-config/nomina-obstaculos';
+import { nominaObstaculos, obstaculoConfig, obstaculoCiclo, obstaculoCruce, obstaculoDatos, obstaculoReloj, obstaculoRelojCruce } from '@office/game-config/nomina-obstaculos';
 import type { ObstaculoColocado } from '@office/game-config/nomina-obstaculos';
 
 const fps = 30;
 /** Cuadro (con decimales) del clip de un obstáculo a los `seconds` de la ronda. Fuera del movimiento se queda en el cuadro 0. */
 export function obstaculoCuadro(o: ObstaculoColocado, seconds: number) {
+  // Los que cruzan una y otra vez (la bola gigante): ida y vuelta, cada cruce a su velocidad; en la pausa se quedan donde terminaron el cruce.
+  if (obstaculoConfig.cruces[o.tipo]) {
+    const { cuadros } = obstaculoDatos(o.tipo), { indice, avance, reversa } = obstaculoCruce(o, obstaculoRelojCruce(o, seconds), fps), last = cuadros - 1;
+    if (indice < 0) return 0;
+    return avance === null ? (reversa ? 0 : last) : (reversa ? 1 - avance : avance) * last;
+  }
   const { ciclo, movimiento } = obstaculoCiclo(o.tipo, fps);
   const t = obstaculoReloj(o, seconds) % ciclo;
   return t > movimiento ? 0 : t * fps;

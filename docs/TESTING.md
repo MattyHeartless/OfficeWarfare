@@ -381,7 +381,7 @@ Dos pruebas nuevas en `tests/unit/network-core.test.ts`.
 - **Sin probar:** el aspecto del fuego, el sonido y la sensación con la red real; `pnpm test:e2e`.
 
 ### Obstáculos móviles de nómina (18 de diciembre)
-- `npx vitest run tests/unit/obstaculos.test.ts` → 9 pruebas: datos por cuadro, golpe de cada forma (bola, barras, cilindro, caja), colocación girada, bola gigante fuera de ciclo, cajas fijas del archivero y golpe en el servidor (empujón hacia atrás, aturdimiento de 2.5 s, aviso en `hits`, nada antes de la salida).
+- `npx vitest run tests/unit/obstaculos.test.ts` → 14 pruebas: datos por cuadro, golpe de cada forma (bola, barras, cilindro, caja), colocación girada, bola gigante que repite (ida y vuelta, velocidad al azar), cajas fijas del archivero y golpe en el servidor (empujón hacia atrás, aturdimiento de 2.5 s, aviso en `hits`, nada antes de la salida).
 - Junto con las demás pruebas relacionadas (blast, push, payroll, bots, protocol, room-size, network-core, integration bots/ffa/kick): 11 archivos, 103 pruebas aprobadas. `pnpm typecheck` limpio. No se corrió la suite completa ni e2e.
 
 ### OW-50 (18 de diciembre)

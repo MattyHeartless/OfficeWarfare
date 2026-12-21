@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MapId } from '@office/game-config/maps';
-import { maps } from '@office/game-config/maps';
 import { readCharacterLook } from '../assets/character-catalog';
-import type { createLobbyPreview } from '../game/lobby-preview';
 import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
 import type { ReactNode } from 'react';
 import { syncProfile } from '../network/account';
@@ -31,36 +28,68 @@ const entries = [
   { id: 'grupo', label: 'En grupo', icon: '✦', note: 'Con tus compañeros de trabajo.', detail: 'En la sala eligen modo, mapa y ajustes.' },
 ] as const;
 
-function GodinPreview({ revision }: { revision: string }) {
+/** Los cajones del anaquel: cada uno es una opción del menú y su letrero se coloca sobre el frente del cajón 3D. */
+const drawers = [
+  { id: 'start', label: 'Iniciar partida', icon: '➜', mark: '↗' },
+  { id: 'character', label: 'Crea tu godín', icon: '☺', mark: '＋' },
+  { id: 'shop', label: 'Tesorería', icon: '📎', mark: '$' },
+  { id: 'options', label: 'Configuraciones', icon: '⚙', mark: '≡' },
+  { id: 'exit', label: 'Salir', icon: '⎋', mark: '' },
+] as const;
+
+/** Escena 3D de la pantalla inicial y, encima, un botón por cajón que sigue al cajón mientras se abre. */
+function HomeStage({ revision, menu, hideGodin, onChoose, children }: { revision: string; menu: boolean; hideGodin: boolean; onChoose(id: typeof drawers[number]['id']): void; children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState('Preparando a tu godín…');
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const lastSpots = useRef<{ x: number; y: number; width: number; height: number }[]>([]);
+  const place = (button: HTMLButtonElement | null, spot?: { x: number; y: number; width: number; height: number }) => {
+    if (!button || !spot) return;
+    button.style.width = `${spot.width}px`; button.style.height = `${spot.height}px`; button.style.fontSize = `${Math.max(11, Math.min(spot.height * 0.58, spot.width / 13))}px`;
+    button.style.transform = `translate(${spot.x - spot.width / 2}px, ${spot.y - spot.height / 2}px)`; button.style.opacity = '1';
+  };
+  const view = useRef<Awaited<ReturnType<typeof import('../game/home-scene').createHomeScene>> | null>(null);
+  const [state, setState] = useState('Preparando tu escritorio…');
   useEffect(() => {
     let disposed = false;
-    let preview: Awaited<ReturnType<typeof createLobbyPreview>> | undefined;
+    let scene: Awaited<ReturnType<typeof import('../game/home-scene').createHomeScene>> | undefined;
     const surface = host.current;
     if (!surface) return;
-    void import('../game/lobby-preview').then(async ({ createLobbyPreview }) => {
-      const view = await createLobbyPreview(surface, undefined, true);
-      if (disposed) { view.dispose(); return; }
-      preview = view; view.show([{ id: 'home', look: readCharacterLook() }]); setState('');
-    }).catch((error: unknown) => { console.error('No se pudo mostrar a tu godín.', error); if (!disposed) setState('No se pudo mostrar a tu godín. Vuelve a abrir el menú.'); });
-    return () => { disposed = true; preview?.dispose(); };
+    // Un instante de espera: así, el montaje doble de React en desarrollo no crea dos motores gráficos.
+    const timer = setTimeout(() => void import('../game/home-scene').then(async ({ createHomeScene }) => {
+      const created = await createHomeScene(surface, readCharacterLook(), () => disposed);
+      if (disposed) { created.dispose(); return; }
+      scene = created; view.current = created; setState('');
+      if (import.meta.env.DEV) (window as unknown as { __homeScene?: unknown }).__homeScene = created.scene;
+      created.onFrame((spots) => { lastSpots.current = spots; spots.forEach((spot, i) => place(buttons.current[i] ?? null, spot)); });
+    }).catch((error: unknown) => { if (disposed) return; console.error('No se pudo mostrar la pantalla inicial.', error); if (!disposed) setState('No se pudo preparar la pantalla inicial. Vuelve a abrir el menú.'); }), 0);
+    return () => { clearTimeout(timer); disposed = true; view.current = null; scene?.dispose(); surface.replaceChildren(); };
   }, [revision]);
-  return <div className="home-godin"><div className="home-godin-shadow" /><div className="home-godin-canvas" ref={host} />{state && <p role="status">{state}</p>}</div>;
+  useEffect(() => { view.current?.setGodinVisible(!hideGodin); }, [hideGodin, state]);
+  return <div className="home-stage"><div className="home-stage-canvas" ref={host} />
+    {state && <p className="home-stage-status" role="status">{state}</p>}
+    {menu && <nav className="home-drawers" aria-label="Menú principal">
+      {drawers.map((drawer, i) => <button key={drawer.id} ref={(element) => { buttons.current[i] = element; place(element, lastSpots.current[i]); }} className={`home-drawer home-drawer-${drawer.id}`} style={{ opacity: 0 }}
+        onPointerEnter={() => view.current?.setOpen(i)} onPointerLeave={() => view.current?.setOpen(null)} onFocus={() => view.current?.setOpen(i)} onBlur={() => view.current?.setOpen(null)}
+        onClick={() => onChoose(drawer.id)}><span aria-hidden="true">{drawer.icon}</span>{drawer.label}{drawer.mark && <b aria-hidden="true">{drawer.mark}</b>}</button>)}
+    </nav>}
+    {children}
+  </div>;
 }
 
 interface Props {
-  selecting: boolean; name: string; revision: string; map: MapId; floor: string; ready: boolean;
+  selecting: boolean; name: string; revision: string;
   children?: ReactNode;
   blocked?: boolean;
-  onStart(): void; onBack(): void; onCharacter(): void; onSwitch(): void; onShop(): void; onOptions(): void;
+  /** Oculta al godín del escritorio (el creador de personajes muestra el suyo). */
+  hideGodin?: boolean;
+  onStart(): void; onBack(): void; onCharacter(): void; onSwitch(): void; onShop(): void; onOptions(): void; onExit(): void;
 }
-export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart, onBack, onCharacter, onSwitch, onShop, onOptions, children, blocked }: Props) {
-  const panel = useRef<HTMLDivElement>(null);
+export function HomeMenu({ selecting, name, revision, onStart, onBack, onCharacter, onSwitch, onShop, onOptions, onExit, children, blocked, hideGodin = false }: Props) {
+  const panel = useRef<HTMLElement>(null);
   const previous = useRef(selecting);
   useEffect(() => startHomeMusic(), []);
   useEffect(() => {
-    if (previous.current !== selecting) panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    if (previous.current !== selecting) panel.current?.querySelector<HTMLButtonElement>(selecting ? '.home-actions button' : '.home-drawer')?.focus();
     previous.current = selecting;
   }, [selecting]);
   function select(entry: typeof entries[number]['id']) {
@@ -68,23 +97,18 @@ export function HomeMenu({ selecting, name, revision, map, floor, ready, onStart
     url.searchParams.set('map', 'office-tower'); url.searchParams.set('entrada', entry);
     location.assign(url);
   }
-  return <section className="office-home" aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
-    <div className="home-scenery" aria-hidden="true" />
+  const choose = (id: typeof drawers[number]['id']) => ({ start: onStart, character: onCharacter, shop: onShop, options: onOptions, exit: onExit })[id]();
+  const showDrawers = !children && !selecting;
+  return <section className="office-home" ref={panel} aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
+    <HomeStage revision={revision} menu={showDrawers} hideGodin={hideGodin} onChoose={choose} />
     <MuteButton key={revision} />
-    <div className="home-person"><GodinPreview revision={revision} /><div className="employee-badge"><i className="badge-clip" aria-hidden="true" /><header aria-hidden="true"><b>Gafete de godín</b><u /></header><div className="badge-body"><span className="badge-avatar" aria-hidden="true">☺</span><div className="badge-info"><small>NOMBRE</small><strong>{name || 'Tu próximo godín'}</strong><span>{name ? 'LISTO PARA EL TURNO' : 'CREA TU GODÍN PARA ENTRAR'}</span></div><i className="badge-mug" aria-hidden="true">☕</i></div><footer aria-hidden="true"><span className="badge-bars" /><em>Acceso: oficina</em></footer></div></div>
-    <div className="home-actions" ref={panel}><OfficeLogo />
-      {children ? <div className="mode-folder setup-folder menu-panel">{children}</div> : !selecting ? <nav className="office-buttons menu-panel" aria-label="Menú principal" data-open="true">
-        <button className="office-button office-gold" onClick={onStart}><span aria-hidden="true">➜</span>Iniciar partida<b aria-hidden="true">↗</b></button>
-        <button className="office-button office-blue" onClick={onCharacter}><span aria-hidden="true">☺</span>Crea tu godín<b aria-hidden="true">＋</b></button>
-        <button className="office-button office-mint" onClick={onSwitch}><span aria-hidden="true">⇄</span>Cambiar godín<b aria-hidden="true">☰</b></button>
-        <button className="office-button office-violet" onClick={onShop}><span aria-hidden="true">📎</span>Tesorería<b aria-hidden="true">$</b></button>
-        <button className="office-button office-coral" onClick={onOptions}><span aria-hidden="true">⚙</span>Configuraciones<b aria-hidden="true">≡</b></button>
-      </nav> : <div className="mode-folder menu-panel" data-open="true" aria-label="Seleccionar modo de juego">
+    <div className="home-title"><OfficeLogo /></div>
+    <div className="home-name"><small>{name ? 'TURNO DE' : 'CREA TU GODÍN PARA ENTRAR'}</small>{name && <strong>{name}</strong>}<button type="button" onClick={onSwitch}>⇄ Cambiar godín</button></div>
+    {!showDrawers && <div className="home-actions">
+      {children ? <div className="mode-folder setup-folder menu-panel">{children}</div> : <div className="mode-folder menu-panel" data-open="true" aria-label="Seleccionar modo de juego">
         <div className="folder-heading"><button className="folder-back" onClick={onBack} aria-label="Volver al menú principal">←</button><h2>Elige tu turno</h2></div>
         {entries.map(item => <button className="office-mode" key={item.id} onClick={() => select(item.id)}><span className="mode-stamp" aria-hidden="true">{item.icon}</span><span><strong>{item.label}</strong><small>{item.note}</small><small>{item.detail}</small></span><b aria-hidden="true">↗</b></button>)}
       </div>}
-      {!selecting && !children && <p className="desk-note">La junta puede esperar.<br /><strong>La partida, no.</strong></p>}
-    </div>
-    <div className="home-location"><i aria-hidden="true">●</i><div><small>{ready ? 'HOY TRABAJAMOS EN' : 'PREPARANDO LA OFICINA…'}</small><strong>{maps[map].name}</strong><span>{floor}</span></div></div>
+    </div>}
   </section>;
 }
