@@ -63,7 +63,7 @@ export class InputManager {
     }
     const code = normalizeCode(event.code);
     // Los números también eligen piso en el ascensor, aunque se hayan cambiado las teclas de las armas.
-    if (!this.actions(code).length && !/^Digit[1-6]$/.test(code)) return;
+    if (!this.actions(code).length && !/^Digit[1-8]$/.test(code)) return;
     event.preventDefault();
     this.press(code, event.repeat);
   };
@@ -81,7 +81,7 @@ export class InputManager {
       if (actions.includes('grenade')) this.grenadeQueued = true;
       if (actions.includes('jug')) this.jugQueued = true;
       if (actions.includes('fire')) this.fireQueued = true;
-      if (/^Digit[1-6]$/.test(code)) this.liftQueued = Number(code.slice(-1)) - 1;
+      if (/^Digit[1-8]$/.test(code)) this.liftQueued = Number(code.slice(-1)) - 1;
       const number = actions.find((a) => a.startsWith('weapon'));
       const chosen = number ? this.choices[Number(number.slice(-1)) - 1] : undefined;
       if (chosen) { this.slot = weaponSlots.indexOf(chosen) + 1; this.drawQueued = true; }

@@ -13,13 +13,15 @@ export class MovementPredictor {
   /** Disfraz y fase actuales: cambian el tamaño y la velocidad igual que en el servidor. */
   rule: { player: Pick<ArenaPlayer, 'role' | 'disguise'>; phase: HuntState['phase'] | undefined } = { player: {}, phase: undefined };
   /** `ride` = altura de la cabina si va dentro de ella: se mueve dentro, sin chocar con el edificio. */
-  private move(state: MovementState, rawInput: PlayerInput, solids: readonly BoxCollider[], ride?: number) { const input = isStunned(this.stun, rawInput.sequence) ? stumbleInput(rawInput, this.stun!.seed) : rawInput; return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight, this.water, this.tiring); }
+  private move(state: MovementState, rawInput: PlayerInput, solids: readonly BoxCollider[], ride?: number) { const input = isStunned(this.stun, rawInput.sequence) ? stumbleInput(rawInput, this.stun!.seed) : rawInput; return ride !== undefined ? rideMove(this.rule.player, this.rule.phase, state, input, ride, this.liftInterior) : movePlayer(this.rule.player, this.rule.phase, state, input, solids, this.stepHeight, this.water, this.tiring); }
   /** Aturdimiento que mandó el servidor: mientras dura, las entradas se cambian por los mismos pasos al azar que usa el servidor. */
   stun: ArenaPlayer['stun'];
   /** Stamina (solo «Corre por tu nómina»): igual que en el servidor. */
   tiring = false;
   /** Albercas del mapa actual. */
   water: readonly WaterVolume[] = [];
+  /** Interior de la cabina del mapa (si tiene elevador). */
+  liftInterior: readonly [number, number, number, number] | undefined;
   constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
   predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {

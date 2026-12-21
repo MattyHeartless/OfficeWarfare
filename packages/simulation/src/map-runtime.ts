@@ -1,4 +1,4 @@
-import { maps, isTower, isHuntMap, mapDoors, towerData, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
+import { maps, isHuntMap, mapDoors, liftSpec, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { fpsConfig, movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
@@ -18,19 +18,25 @@ export function createMapState(id: MapId): MapState {
 }
 export function mapSolids(id: MapId, state: MapState, tick: number, seed?: number): BoxCollider[] {
   const props = isHuntMap(id) && seed !== undefined ? layoutProps(seed, id).map(p => p.box) : [];
-  return [...maps[id].solids, ...props, ...mapDoors(id).flatMap((door, i) => {
+  const spec = liftSpec(id), cabin: BoxCollider[] = [];
+  if (spec?.cabinFloor) {
+    // Piso de la cabina: sin él, quien baja o sube en ella caería por el hueco al llegar.
+    const [x0, z0, x1, z1] = spec.interior, top = state.lift.y + spec.baseY;
+    cabin.push({ id: 'cabin-floor', min: { x: x0, y: top - 0.3, z: -z1 }, max: { x: x1, y: top, z: -z0 } });
+  }
+  return [...maps[id].solids, ...props, ...cabin, ...mapDoors(id).flatMap((door, i) => {
     const d = state.doors[i]!;
     return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];
   })];
 }
 /** Altura de la cabina en un instante (puede ser fraccionario): sale de la misma fórmula que usa el servidor, para dibujarla fluida entre snapshots. */
-export function liftHeight(lift: { y: number; fromY: number; target: number | null; startedTick: number; arriveTick: number }, tick: number): number {
+export function liftHeight(lift: { y: number; fromY: number; target: number | null; startedTick: number; arriveTick: number }, tick: number, floorHeight: number = config.floorHeight): number {
   if (lift.target === null) return lift.y;
   const t = Math.max(0, Math.min(1, (tick - lift.startedTick) / Math.max(1, lift.arriveTick - lift.startedTick))), smooth = t * t * (3 - 2 * t);
-  return lift.fromY + (lift.target * config.floorHeight - lift.fromY) * smooth;
+  return lift.fromY + (lift.target * floorHeight - lift.fromY) * smooth;
 }
-export function insideLift(position: Vec3, y: number) {
-  const [x0, z0, x1, z1] = towerData.ascensor.interior as [number, number, number, number];
+export function insideLift(position: Vec3, y: number, interior: readonly [number, number, number, number] = liftSpec('office-tower')!.interior) {
+  const [x0, z0, x1, z1] = interior;
   return position.x > x0 && position.x < x1 && position.z > -z1 && position.z < -z0 && Math.abs(position.y - y) < 0.8;
 }
 /** Interacciones calculadas desde la pose oficial. Nunca acepta ID de puerta o posicion del cliente. */
@@ -40,7 +46,10 @@ export class MapRuntime {
   private pauseUntil = 0;
   /** Semilla del reparto de objetos (solo Prop Hunt). */
   seed: number | undefined;
-  constructor(readonly id: MapId) { this.state = createMapState(id); }
+  /** Elevador de este mapa (`null` si no tiene). */
+  private readonly spec: ReturnType<typeof liftSpec>;
+  constructor(readonly id: MapId) { this.state = createMapState(id); this.spec = liftSpec(id); }
+  private doorOf(floor: number) { return mapDoors(this.id).findIndex(d => d.nombre === `Ascensor_P${floor + 1}`); }
   remove(id: string) { this.nextUse.delete(id); this.state.lift.riders = this.state.lift.riders.filter(r => r !== id); }
   solids(tick: number) { return mapSolids(this.id, this.state, tick, this.seed); }
   /** Lado hacia el que gira la puerta: se aleja de quien la empuja; si ahí hay alguien parado, prueba el otro; si no cabe en ninguno, no abre. */
@@ -71,7 +80,7 @@ export class MapRuntime {
   private request(floor: number, tick: number, players: readonly ArenaPlayer[]) {
     const lift = this.state.lift;
     if (lift.target === null && lift.floor === floor) {
-      const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${floor + 1}`);
+      const index = this.doorOf(floor);
       if (!this.state.doors[index]!.open) this.toggle(index, tick, players);
       return;
     }
@@ -81,14 +90,14 @@ export class MapRuntime {
     if (!mapDoors(this.id).length || !player.connected || !player.combat.alive || (!input.interact && input.liftFloor === null) || tick < (this.nextUse.get(player.id) ?? 0)) return;
     this.nextUse.set(player.id, tick + ticks(0.25));
     const lift = this.state.lift, p = player.state.position;
-    if (isTower(this.id) && input.liftFloor !== null && insideLift(p, lift.y)) { this.request(input.liftFloor, tick, players); return; }
+    if (this.spec && input.liftFloor !== null && input.liftFloor < this.spec.floors && insideLift(p, lift.y, this.spec.interior)) { this.request(input.liftFloor, tick, players); return; }
     if (!input.interact) return;
     const eye = { ...p, y: p.y + (player.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
     const dir = { x: Math.sin(input.yaw) * Math.cos(input.pitch), y: -Math.sin(input.pitch), z: Math.cos(input.yaw) * Math.cos(input.pitch) };
     // Botones reales, con linea de vision; los de cabina se trasladan con ella.
-    for (const button of isTower(this.id) ? towerData.ascensor.botones : []) {
+    for (const button of this.spec?.botones ?? []) {
       const pos = sourcePoint(button.pos), y = pos.y + (button.tipo === 'cabina' ? lift.y : 0);
-      if (button.tipo === 'cabina' && !insideLift(p, lift.y)) continue;
+      if (button.tipo === 'cabina' && !insideLift(p, lift.y, this.spec!.interior)) continue;
       if (dir.x * button.normal[0]! >= 0) continue;
       const box = { id: 'button', min: { x: pos.x-0.025, y: y-0.13, z: pos.z-0.18 }, max: { x: pos.x+0.025, y: y+0.13, z: pos.z+0.18 } };
       const distance = rayBox(eye, dir, box, config.buttonReach);
@@ -96,7 +105,7 @@ export class MapRuntime {
     }
     let nearest = -1, distance: number = config.reach;
     for (const [i, door] of mapDoors(this.id).entries()) {
-      if (door.tipo === 'corrediza' && !isTower(this.id)) continue;
+      if (door.tipo === 'corrediza' && !this.spec) continue;
       const pos = sourcePoint(door.centro), d = Math.hypot(pos.x-p.x, pos.z-p.z);
       if (Math.abs(pos.y-eye.y) > 1.2 || d >= distance) continue;
       // No activar puertas a traves de un muro intermedio.
@@ -111,25 +120,24 @@ export class MapRuntime {
     else this.toggle(nearest, tick, players, player);
   }
   update(tick: number, players: readonly ArenaPlayer[]) {
-    if (!isTower(this.id)) return;
+    const spec = this.spec; if (!spec) return;
     const lift = this.state.lift;
     lift.riders = lift.riders.filter(id => players.some(p => p.id === id && p.combat.alive));
     if (lift.target !== null) {
       const t = Math.min(1, (tick-lift.startedTick) / Math.max(1, lift.arriveTick-lift.startedTick));
-      lift.y = liftHeight(lift, tick);
+      lift.y = liftHeight(lift, tick, spec.floorHeight);
       if (t === 1) {
         lift.floor = lift.target; lift.target = null;
-        const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${lift.floor+1}`);
-        this.toggle(index, tick, players); this.pauseUntil = tick + ticks(config.doorSeconds + config.elevatorPauseSeconds);
+        this.toggle(this.doorOf(lift.floor), tick, players); this.pauseUntil = tick + ticks(config.doorSeconds + config.elevatorPauseSeconds);
       }
     } else if (lift.queue.length && tick >= this.pauseUntil) {
-      const index = towerData.puertas.findIndex(d => d.nombre === `Ascensor_P${lift.floor+1}`), door = this.state.doors[index]!;
+      const index = this.doorOf(lift.floor), door = this.state.doors[index]!;
       if (lift.queue[0] === lift.floor) { lift.queue.shift(); this.request(lift.floor, tick, players); }
       else if (door.open) { if (this.toggle(index, tick, players)) this.pauseUntil = tick + ticks(config.doorSeconds); }
       else if (tick-door.changedTick >= ticks(config.doorSeconds)) {
         lift.target = lift.queue.shift()!; lift.fromY = lift.y; lift.startedTick = tick;
         lift.arriveTick = tick + ticks(Math.abs(lift.target-lift.floor)*config.elevatorSecondsPerFloor + config.elevatorBaseSeconds);
-        lift.riders = players.filter(p => p.combat.alive && insideLift(p.state.position, lift.y)).map(p => p.id);
+        lift.riders = players.filter(p => p.combat.alive && insideLift(p.state.position, lift.y, spec.interior)).map(p => p.id);
       }
     }
   }
@@ -137,7 +145,7 @@ export class MapRuntime {
   carry(player: ArenaPlayer, input: MovementInput, phase?: HuntState['phase']): boolean {
     const lift = this.state.lift;
     if (!lift.riders.includes(player.id)) return false;
-    player.state = rideMove(player, phase, player.state, input, lift.y);
+    player.state = rideMove(player, phase, player.state, input, lift.y + (this.spec?.baseY ?? 0), this.spec?.interior);
     if (lift.target === null) lift.riders = lift.riders.filter(id => id !== player.id);
     return true;
   }

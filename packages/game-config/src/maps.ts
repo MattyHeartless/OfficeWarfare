@@ -31,6 +31,18 @@ export const isHuntMap = (id: MapId) => id.endsWith('-props');
 /** Mapas de verdad (no la oficina de práctica): apariciones repartidas, recogibles y paisaje. */
 export const isArena = (id: MapId) => id !== 'corporate-floor-practice';
 export interface WaterVolume { readonly box: BoxCollider; readonly surface: number }
+/** Elevador de un mapa: la cabina, sus botones, cuántos pisos tiene y cuánto miden entre sí. El edificio y el Vecindario tienen uno cada uno. */
+export interface LiftSpec { readonly interior: readonly [number, number, number, number]; readonly botones: readonly { tipo: string; piso: number; pos: readonly number[]; normal: readonly number[] }[]; readonly floors: number; readonly floorHeight: number;
+  /** Altura del piso de la planta baja (la cabina se mueve a partir de ahí: quien va dentro pisa `baseY + altura`). */ readonly baseY: number;
+  /** Si el piso de la cabina cuenta como suelo cuando está parada (el Vecindario no tiene losa en el hueco; el edificio sí). */ readonly cabinFloor: boolean }
+export function liftSpec(id: MapId): LiftSpec | null {
+  if (isTower(id)) return { interior: towerData.ascensor.interior as unknown as LiftSpec['interior'], botones: towerData.ascensor.botones, floors: 6, floorHeight: 3.6, baseY: 0, cabinFloor: false };
+  if (isVecindario(id)) {
+    const a = vecindarioData.ascensor as unknown as { interior: LiftSpec['interior']; botones: LiftSpec['botones']; pisos: { y: number }[] };
+    return { interior: a.interior, botones: a.botones, floors: a.pisos.length, floorHeight: (a.pisos[a.pisos.length - 1]!.y - a.pisos[0]!.y) / (a.pisos.length - 1), baseY: a.pisos[0]!.y, cabinFloor: true };
+  }
+  return null;
+}
 export function sourcePoint(v: readonly number[]): Vec3 { return { x: v[0]!, y: v[1]!, z: -v[2]! }; }
 export function sourceBox(v: readonly number[], id: string): BoxCollider {
   return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };

@@ -14,7 +14,7 @@ export const inputSchema = z.strictObject({
   yaw: z.number().finite().min(-Math.PI).max(Math.PI),
   pitch: z.number().finite().min(-Math.PI / 2).max(Math.PI / 2),
   jump: z.boolean(), sprint: z.boolean(), crouch: z.boolean(), fire: z.boolean(), aim: z.boolean(),
-  reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), jug: z.boolean().default(false), draw: z.boolean().default(false), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(5).nullable().default(null),
+  reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), jug: z.boolean().default(false), draw: z.boolean().default(false), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(7).nullable().default(null),
   transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false),
   turn: z.number().int().min(-1).max(1).default(0)
 });
@@ -187,10 +187,10 @@ export const arenaPlayerSchema = z.strictObject({
 });
 export const mapStateSchema = z.strictObject({
   // side: -1 = la puerta se abrió hacia el lado contrario al de su animación original (quien la empujó estaba del otro lado).
-  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(24),
-  lift: z.strictObject({ floor: z.number().int().min(0).max(5), y: z.number().finite(),
-    target: z.number().int().min(0).max(5).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
-    arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(5)).max(6), riders: z.array(z.string()).max(networkConfig.maxPlayers) })
+  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(96),
+  lift: z.strictObject({ floor: z.number().int().min(0).max(7), y: z.number().finite(),
+    target: z.number().int().min(0).max(7).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
+    arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(7)).max(8), riders: z.array(z.string()).max(networkConfig.maxPlayers) })
 });
 export type MapState = z.infer<typeof mapStateSchema>;
 export const grenadeSchema = z.strictObject({

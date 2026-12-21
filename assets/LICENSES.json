@@ -420,6 +420,20 @@
           "sha256": "fe03523957e5daf9a4cfc3653de50b392a5b7d25b02fb591f4443c90fbfda152"
         }
       ]
+    },
+    {
+      "id": "celular",
+      "type": "prop-model",
+      "providedBy": "Generado para este proyecto",
+      "provenance": "Modelo original hecho con Blender por línea de comandos: art/scripts/celular_build.py. Sin recursos ni referencias de terceros.",
+      "projectPermission": "Creado para el uso solicitado en Office Warfare.",
+      "licenseDocument": null,
+      "files": [
+        {
+          "path": "assets/optimized/effects/celular/celular.glb",
+          "sha256": "018633c0be4939e1886b9c5a62df2f0a6fa5067023ffaacb7d4da0620658ba20"
+        }
+      ]
     }
   ]
 }

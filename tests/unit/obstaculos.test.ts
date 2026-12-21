@@ -49,13 +49,43 @@ describe('Obstáculos móviles de nómina: zonas peligrosas', () => {
     expect(obstaculoToca(o, t, standing(c.x, 0, c.z), false)).toBeDefined();
     expect(obstaculoToca(o, t, standing(c.x, 0, c.z), true)).toBeUndefined();
   });
-  it('la bola gigante cruza y luego espera fuera del campo', () => {
-    const o = put('BolaGiganteRodante', { z: 190 });
-    expect(obstaculoCuadro(o, at(4.5))).toBeCloseTo(135, 0);
-    expect(obstaculoCuadro(o, 20)).toBe(0);
-    expect(obstaculoToca(o, at(4.5), standing(0, 0, 190), false)).toBeDefined();
-    expect(obstaculoToca(o, 20, standing(0, 0, 190), false)).toBeUndefined();
-    expect(obstaculoToca(o, at(4.5), standing(0, 0, 202), false)).toBeUndefined();
+  it('la bola gigante cruza una y otra vez, ida y vuelta, y cada cruce va a otra velocidad', () => {
+    const o = put('BolaGiganteRodante', { z: 190 }), d = obstaculoDatos('BolaGiganteRodante'), last = d.cuadros - 1, reglas = obstaculoConfig.cruces['BolaGiganteRodante']!;
+    const movimiento = last / 30, step = 0.05, frames: number[] = [];
+    for (let s = 0; s <= 400; s += step) frames.push(obstaculoCuadro(o, s));
+    // Cruces: tramos seguidos en que la bola no está en un extremo.
+    const cruces: { from: number; to: number; seconds: number }[] = [];
+    let open: { from: number; seconds: number } | null = null;
+    frames.forEach((f, n) => {
+      const moving = f > 0 && f < last;
+      if (moving && !open) open = { from: frames[n - 1]!, seconds: 0 };
+      if (moving && open) open.seconds += step;
+      if (!moving && open) { cruces.push({ from: open.from, to: f, seconds: open.seconds }); open = null; }
+    });
+    expect(cruces.length).toBeGreaterThanOrEqual(15);
+    const duraciones = cruces.map((c) => c.seconds);
+    for (const s of duraciones) { expect(s).toBeGreaterThan(movimiento / reglas.velocidad[1] - 4 * step); expect(s).toBeLessThan(movimiento / reglas.velocidad[0] + 4 * step); }
+    expect(Math.max(...duraciones) / Math.min(...duraciones)).toBeGreaterThan(1.4);
+    // Ida y vuelta: un cruce sale del cuadro 0 y el siguiente sale del último.
+    cruces.forEach((c, n) => { if (n > 0 && n < cruces.length - 1) { if (n % 2 === 0) expect(c.from).toBeLessThan(last / 2); else expect(c.from).toBeGreaterThan(last / 2); } });
+    for (const f of frames) { expect(f).toBeGreaterThanOrEqual(0); expect(f).toBeLessThanOrEqual(last); }
+  });
+  it('la bola gigante siempre lo hace igual para todos y cada una va a su ritmo', () => {
+    const a = put('BolaGiganteRodante', { z: 190 }), b = put('BolaGiganteRodante', { z: 190 }), otra = put('BolaGiganteRodante', { x: 12, z: 100 });
+    let distintas = 0;
+    for (let s = 0; s < 200; s += 0.5) { expect(obstaculoCuadro(a, s)).toBe(obstaculoCuadro(b, s)); if (obstaculoCuadro(a, s) !== obstaculoCuadro(otra, s)) distintas++; }
+    expect(distintas).toBeGreaterThan(50);
+  });
+  it('la bola gigante golpea mientras cruza y no cuando espera fuera del campo', () => {
+    const o = put('BolaGiganteRodante', { z: 190 }), d = obstaculoDatos('BolaGiganteRodante'), last = d.cuadros - 1;
+    let golpes = 0, quietaFuera = 0;
+    for (let s = 0; s < 200; s += 0.25) {
+      const f = obstaculoCuadro(o, s), hit = obstaculoToca(o, s, standing(0, 0, 190), false) !== undefined;
+      if (hit) golpes++;
+      if ((f === 0 || f === last) && hit) quietaFuera++;
+    }
+    expect(golpes).toBeGreaterThan(0);
+    expect(quietaFuera).toBe(0);
   });
   it('el archivero deja una caja fija en el mapa', () => {
     const solid = obstaculoSolidos();

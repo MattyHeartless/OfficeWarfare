@@ -1,7 +1,7 @@
 import { WaterSounds, isWet } from './water-sounds';
 import { runCappedRenderLoop } from './render-cap';
 import { waterSurface, findPushTarget } from '@office/simulation';
-import { nominaObstaculos, obstaculoCiclo, obstaculoReloj, obstaculoSonidos, obstaculoSuena } from '@office/game-config/nomina-obstaculos';
+import { nominaObstaculos, obstaculoCiclo, obstaculoConfig, obstaculoCruce, obstaculoReloj, obstaculoRelojCruce, obstaculoSonidos, obstaculoSuena } from '@office/game-config/nomina-obstaculos';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -17,7 +17,7 @@ import type { PickupKind } from '@office/game-config';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
-import { isTower, isArena, isBalneario, isVecindario, isHuntMap, isPayroll } from '@office/game-config/maps';
+import { isTower, isArena, isBalneario, isVecindario, isHuntMap, isPayroll, liftSpec } from '@office/game-config/maps';
 import { createNominaScene } from './nomina-scene';
 import { PayrollSong } from './payroll-song';
 import { nominaData } from '@office/game-config/nomina-data';
@@ -249,9 +249,9 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       // Si vas dentro, la cámara usa esa misma altura: así el piso y tus ojos suben juntos, sin saltos ni atravesarlo.
       const mapNow = network.active ? network.mapState : local.environment.state;
       const liftTick = network.active ? network.presentationTick(now) : local.tick + alpha;
-      const liftY = liftHeight(mapNow.lift, liftTick);
+      const liftY = liftHeight(mapNow.lift, liftTick, liftSpec(mapId)?.floorHeight);
       const riding = mapNow.lift.riders.includes(own.id);
-      const rideY = (s: MovementState): MovementState => riding ? { ...s, position: { ...s.position, y: liftY } } : s;
+      const rideY = (s: MovementState): MovementState => riding ? { ...s, position: { ...s.position, y: liftY + (liftSpec(mapId)?.baseY ?? 0) } } : s;
       const thrown = network.active ? network.grenades : local.grenades.list;
       // Punto del mundo donde está tu mano al soltar.
       const handAt = Vector3.TransformCoordinates(new Vector3(releasePoint.x, releasePoint.y, releasePoint.z), camera.camera.getWorldMatrix());
@@ -289,7 +289,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const aimFov = (weaponAssets[own.combat.weapon] as WeaponAssetDefinition).aimFovMultiplier ?? fpsConfig.aimFovMultiplier, scoped = !disguised && own.combat.alive && input.read().aim && aimFov < 0.5;
       input.sensitivity = settings.sensitivity * (scoped ? Math.max(0.3, aimFov * 1.6) : 1);
       document.body.classList.toggle('scope-on', scoped);
-      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY) : solids(),
+      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY + (liftSpec(mapId)?.baseY ?? 0), liftSpec(mapId)?.interior) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null, aimFov);
       // Cámara libre (V): solo disfrazado. La cámara de siempre se calcula igual y aquí se sustituye su sitio.
       // «Corre por tu nómina»: quien cayó mira el resto de la partida con cámara libre (sin límite de distancia y más rápida).
@@ -397,6 +397,13 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         const seconds = (network.presentationTick(performance.now()) - network.payroll.startTick) / networkConfig.simulationHz;
         nominaObstaculos.forEach((o, index) => {
           const sound = obstaculoSonidos[o.tipo]; if (!sound) return;
+          // Los que cruzan una y otra vez suenan al arrancar cada cruce (el momento cambia con la velocidad); los demás, en su segundo del ciclo.
+          if (obstaculoConfig.cruces[o.tipo]) {
+            const cruce = obstaculoCruce(o, obstaculoRelojCruce(o, seconds)), antes = obstacleClock.get(index);
+            obstacleClock.set(index, cruce.indice);
+            if (antes !== undefined && cruce.indice !== antes && cruce.avance !== null && Math.hypot(o.x - current.position.x, o.z - current.position.z) < 120) emitSound(sound.nombre, { x: o.x, y: 1.5, z: o.z });
+            return;
+          }
           const { ciclo } = obstaculoCiclo(o.tipo), t = obstaculoReloj(o, seconds) % ciclo, before = obstacleClock.get(index);
           obstacleClock.set(index, t);
           if (before !== undefined && obstaculoSuena(sound.en, before, t) && Math.hypot(o.x - current.position.x, o.z - current.position.z) < 120) emitSound(sound.nombre, { x: o.x, y: 1.5, z: o.z });
