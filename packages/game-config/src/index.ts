@@ -11,7 +11,7 @@ export const roomSizeChoices = [2, 4, 6, 8, 12, 16, 20, 24, 32] as const;
 export const roomConfig = Object.freeze({
   name: 'corporate-arena', maxInputQueue: 8, reconnectSeconds: 15,
   pingIntervalMs: 1000, joinTimeoutMs: 10000,
-  snapshotBufferSize: 32, snapshotTimeoutMs: 3000,
+  snapshotBufferSize: 32, snapshotTimeoutMs: 3000, stallMs: 1000,
   reconnectMinDelayMs: 300, reconnectMaxDelayMs: 2000,
   reconnectRetries: 20, maxInvalidMessages: 5
 });

@@ -1,5 +1,5 @@
 import { readCharacterLook } from '../assets/character-catalog';
-import { Client } from '@colyseus/sdk';
+import { Client, CloseCode } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
 import { arenaSnapshotSchema, chatEntrySchema, guestSchema, kickPollSchema, kickResultSchema, neutralInput, pingSchema, roomListSchema } from '@office/protocol';
 import type { KickMessage, KickPoll } from '@office/protocol';
@@ -30,6 +30,9 @@ export class NetworkManager {
   private needsReset = true;
   private previousAlive = true;
   private lastReceived = 0;
+  /** Última vuelta del juego, y desde cuándo se cuenta el silencio de la sala (se reinicia si el juego se había trabado). */
+  private lastUpdate = 0;
+  private listeningSince = 0;
   private latencyMs: number | null = null;
   private recentPings: number[] = [];
   private lastPing = 0;
@@ -107,6 +110,8 @@ export class NetworkManager {
       await new Promise<void>((resolve, reject) => {
         snapshotTimeout = setTimeout(() => reject(new Error('La sala no respondió a tiempo. Vuelve a conectar.')), roomConfig.joinTimeoutMs);
         room.onMessage<unknown>('snapshot', (payload) => {
+          // Ya saliste de esta sala: un aviso que venía en camino no debe regresarte a ella.
+          if (this.room !== room) { clearTimeout(snapshotTimeout); resolve(); return; }
           const parsed = arenaSnapshotSchema.safeParse(payload);
           if (!parsed.success) { console.error('Snapshot incompatible.', parsed.error); this.onError('La sala envió un estado incompatible.'); return; }
           const data = parsed.data;
@@ -161,8 +166,8 @@ export class NetworkManager {
         });
         room.onMessage<{ total: number; balance: number; lines: { label: string; coins: number }[] }>('reward', (reward) => this.onReward?.(reward));
         room.onMessage('notice', () => this.onError('La sala rechazó una entrada. Si ocurre de nuevo, vuelve a conectar.'));
-        room.onDrop(() => { this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.recentPings = []; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
-        room.onReconnect(() => { this.needsReset = true; this.buffer.clear(); });
+        room.onDrop(() => { if (this.room !== room) return; this.phase = 'reconnecting'; this.needsReset = true; this.latencyMs = null; this.recentPings = []; this.pings.clear(); this.lastPing = 0; this.buffer.clear(); this.publish(); });
+        room.onReconnect(() => { if (this.room !== room) return; this.needsReset = true; this.buffer.clear(); });
         room.onError((code) => {
           if (this.phase === 'reconnecting') console.warn('Se reintentará la conexión con la sala.');
           else console.error('Conexión de sala rechazada. Código:', typeof code === 'number' ? code : 'transporte');
@@ -219,8 +224,12 @@ export class NetworkManager {
   orientationPitch = 0;
   solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0, this.snapshot?.hunt?.seed), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider)]; }
   update(now: number) {
-    if (this.connected && now - this.lastReceived > roomConfig.snapshotTimeoutMs) {
-      this.phase = 'reconnecting'; this.needsReset = true; this.publish(); this.room?.connection.close(1000, 'Sin actualizaciones.');
+    // Si el juego estuvo trabado (cargando, equipo lento), lo que mandó la sala aún espera su turno: eso no es un corte.
+    if (now - this.lastUpdate > roomConfig.stallMs) this.listeningSince = now;
+    this.lastUpdate = now;
+    if (this.connected && now - Math.max(this.lastReceived, this.listeningSince) > roomConfig.snapshotTimeoutMs) {
+      // Con un código de «reintentar»: al cerrar con 1000 la librería lo toma como salida voluntaria y ya no vuelve.
+      this.phase = 'reconnecting'; this.needsReset = true; this.publish(); this.room?.connection.close(CloseCode.MAY_TRY_RECONNECT, 'Sin actualizaciones.');
     }
     if (this.connected && now - this.lastPing >= roomConfig.pingIntervalMs) {
       this.lastPing = now; const nonce = ++this.nonce; this.pings.set(nonce, now);
