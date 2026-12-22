@@ -99,7 +99,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     };
     const weapon = await createWeaponArsenal(engine);
     const props = isHuntMap(mapId) ? await createPropView(world.scene, mapId) : null;
-    const huntView = new HuntPresentation(callbacks.onHunt, mapId);
+    // Las paredes apagan la pista menos que otros ruidos: si no, desde otro cuarto no habría qué seguir.
+    const huntView = new HuntPresentation(callbacks.onHunt, mapId, (name, source) => { const ear = earPosition(); combatAudio.spatial(name, source, ear, input.yaw, occlusion(ear, source, worldSolids()) * 0.5); });
     const local = new ArenaSimulation(mapId, Math.floor(Math.random() * 2 ** 31));
     let localPlayer = local.addPlayer('local', 'Invitado');
     const combatAudio = await CombatAudio.load();
@@ -158,6 +159,9 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       const cam = camera.camera, forward = cam.getDirection(Vector3.Forward()), eye = cam.globalPosition;
       return aimPoint(eye, forward, range, worldSolids());
     };
+    // Babylon cancela el «pointerdown» del lienzo y con eso Firefox ya no manda «mousedown»: no se podía disparar.
+    // El juego lee el mouse por su cuenta, así que ninguna escena necesita cancelarlo.
+    for (const scene of engine.scenes) { scene.preventDefaultOnPointerDown = false; scene.preventDefaultOnPointerUp = false; }
     const input = new InputManager(canvas, callbacks.onLock, callbacks.onError);
     input.yaw = map.spawnYaw;
     let lastArea = -1;
@@ -315,7 +319,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         cam.rotation.z = deathRoll * fall; cam.rotation.x = Math.max(cam.rotation.x, 0.15 * fall);
       } else deathStart = null;
       if (hunt) huntView.update(hunt, network.active ? network.players : [localPlayer], { ...own, state: current }, network.active ? network.status().serverTick : local.tick, input.yaw, input.pitch, solids,
-        network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds } : undefined);
+        network.active && network.lobby ? { round: network.lobby.round, rounds: network.lobby.settings.rounds, huntSeconds: network.lobby.settings.huntSeconds } : undefined);
       // La vista de fondo del menú no necesita 60 dibujos/s. La red y el paso fijo siguen activos.
       if (!input.locked && now - lastRender < 1000 / fpsConfig.menuRenderHz) return;
       const renderElapsedMs = now - lastRender; lastRender = now;
@@ -352,6 +356,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         const lerp = (a: number, b: number) => a + (b - a) * alpha;
         const position = { x: lerp(previous.position.x, current.position.x), y: lerp(previous.position.y, current.position.y), z: lerp(previous.position.z, current.position.z) };
         props.disguises([...sampled.filter(p => p.id !== ownId), { ...own, state: { ...current, position } }]);
+        props.clones(hunt.clones);
       }
       world.setDynamicShadows(avatars.count > 0);
       // Vista y oído bajo el agua: niebla azul, sin agudos y un velo en la pantalla.

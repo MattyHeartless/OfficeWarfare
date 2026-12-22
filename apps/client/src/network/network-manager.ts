@@ -4,7 +4,7 @@ import type { Room } from '@colyseus/sdk';
 import { arenaSnapshotSchema, chatEntrySchema, guestSchema, kickPollSchema, kickResultSchema, neutralInput, pingSchema, roomListSchema } from '@office/protocol';
 import type { KickMessage, KickPoll } from '@office/protocol';
 import type { ArenaSnapshot, ChatEntry, LobbyMessage, PlayerInput, RoomInfo } from '@office/protocol';
-import { createMovementState, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
+import { createMovementState, cloneColliders, playerCollider, mapSolids, createMapState, liftHeight } from '@office/simulation';
 import type { MovementInput, MovementState } from '@office/simulation';
 import { chatConfig, networkConfig, roomConfig } from '@office/game-config';
 import { maps, isHuntMap, isPayroll, liftSpec } from '@office/game-config/maps';
@@ -208,7 +208,7 @@ export class NetworkManager {
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
   sendKick(message: KickMessage) { this.room?.send('kick', message); }
   sendChat(text: string) { this.room?.send('chat', { type: 'chat', text }); }
-  step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; turn?: number }): MovementState {
+  step(intent: MovementInput & { fire?: boolean; reload?: boolean; grenade?: boolean; interact?: boolean; liftFloor?: number | null; transform?: boolean; revert?: boolean; freeze?: boolean; clone?: boolean; turn?: number }): MovementState {
     if (!this.connected || (this.lobby && this.lobby.phase !== 'playing') || this.predictor.pendingCount >= networkConfig.maxPendingInputs) return this.predictor.state;
     // Muerto no se manda nada: el servidor lo ignora, y lo que viaja en el aire al reaparecer se aplicaría con la dirección de cuando moriste.
     if (this.localPlayer?.combat.alive === false) { this.predictor.nextSequence++; return this.predictor.state; }
@@ -222,7 +222,8 @@ export class NetworkManager {
   get mapState() { return this.snapshot?.mapState ?? createMapState(this.mapId); }
   presentationTick(now: number) { return (this.snapshot?.tick ?? 0) + Math.max(0, Math.min(2, (now-this.lastReceived)*networkConfig.simulationHz/1000)); }
   orientationPitch = 0;
-  solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0, this.snapshot?.hunt?.seed), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider)]; }
+  solids() { return [...mapSolids(this.mapId, this.mapState, this.snapshot?.tick ?? 0, this.snapshot?.hunt?.seed), ...(this.snapshot?.players ?? []).filter((p) => p.id !== this.room?.sessionId && p.combat.alive).map(playerCollider),
+    ...cloneColliders(this.snapshot?.hunt?.clones ?? [], playerCollider({ id: this.room?.sessionId ?? '', state: this.predictor.state, disguise: this.localPlayer?.disguise ?? null }))]; }
   update(now: number) {
     // Si el juego estuvo trabado (cargando, equipo lento), lo que mandó la sala aún espera su turno: eso no es un corte.
     if (now - this.lastUpdate > roomConfig.stallMs) this.listeningSince = now;

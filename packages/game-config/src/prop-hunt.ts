@@ -3,7 +3,11 @@ export const huntConfig = Object.freeze({
   minPlayers: 2, playersPerHunter: 5,
   startSeconds: 10, hideSeconds: 30, huntSeconds: 300, endSeconds: 10,
   foundSeconds: 5,
-  maxChanges: 3, noiseSeconds: 20, reach: 6,
+  maxChanges: 3, noiseSeconds: 10,
+  // Separación entre un escondido y el siguiente (se acorta si no caben todos en `noiseSeconds`).
+  noiseGapSeconds: 1, reach: 6,
+  // Clones señuelo que cada escondido puede dejar por ronda.
+  maxClones: 3,
   // Puntos: la presa gana hasta survivalPoints según cuánto aguante, y un extra si no la encuentran.
   survivalPoints: 100, survivorBonus: 50, findPoints: 50,
   // Disfrazado se corre más que quien caza (4.5 caminando, 7 corriendo); Shift acelera.

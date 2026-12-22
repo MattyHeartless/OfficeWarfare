@@ -24,6 +24,8 @@ import phoneUrl from '../../../../assets/optimized/effects/celular/celular.glb?u
 import type { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { applyArmPose, posedBones, type ArmRig } from './arm-rig';
 import type { ArmPose } from './arm-poses';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 
 export interface LobbyMember { id: string; look: CharacterLook }
 interface Figure { ninja: AnimationGroup[]; key: string; root: TransformNode; model: InstantiatedEntries; materials: PBRMaterial[]; rig: ArmRig; bones: { node: TransformNode; rest: Quaternion }[]; blend: number; left: number }
@@ -36,6 +38,11 @@ const nextPose = (current?: ArmPose) => { const options = waitingPoses.filter((p
 /** Al entrar a la sala: a qué velocidad corre, desde qué distancia sale y cuánto dura el brinco al podio. */
 const arrival = { speed: 6.5, distance: 8, hopSeconds: 0.35, hopHeight: 0.55 };
 const smooth = (x: number) => x * x * (3 - 2 * x);
+/** Podio: los huecos van segundo, primero y tercero; cada uno con su color, número y festejo. */
+const podium: readonly { color: string; number: string; pose: ArmPose }[] = [
+  { color: '#c3ccd6', number: '2', pose: 'fist' }, { color: '#f2c13d', number: '1', pose: 'cheer' }, { color: '#d08a4e', number: '3', pose: 'hello' }
+];
+const podiumColumn = 1.3, winnerHop = 0.16;
 
 /** Columnas mínimas, para que con poca gente los personajes no se vean gigantes. */
 export const lobbyColumns = (count: number) => Math.max(4, count);
@@ -49,7 +56,8 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
   canvas.setAttribute('aria-label', 'Personajes en la sala');
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
-  scene.clearColor = hero ? new Color4(0, 0, 0, 0) : new Color4(0.19, 0.31, 0.31, 1);
+  // El podio deja ver detrás los rayos dibujados con CSS.
+  scene.clearColor = hero || steps ? new Color4(0, 0, 0, 0) : new Color4(0.19, 0.31, 0.31, 1);
   if (hero) canvas.setAttribute('aria-label', 'Tu godín');
   const camera = new FreeCamera('lobby-camera', new Vector3(0, 1.15, 6), scene);
   camera.setTarget(new Vector3(0, 1.15, 0));
@@ -73,17 +81,33 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
     for (const light of scene.lights) if (light.name.startsWith('Spot_')) light.intensity = Math.min(light.intensity, 40);
     if (import.meta.env.DEV) (window as unknown as { __lobbyScene?: Scene }).__lobbyScene = scene;
   }
-  const phoneLibrary = stage ? await LoadAssetContainerAsync(phoneUrl, scene, { pluginExtension: '.glb' }) : null;
+  const phoneLibrary = stage || steps ? await LoadAssetContainerAsync(phoneUrl, scene, { pluginExtension: '.glb' }) : null;
   const figures = new Map<string, Figure>();
   let order: string[] = [];
   const blocks: Mesh[] = [];
+  const plates: Mesh[] = [];
   if (steps) {
-    const gold = new StandardMaterial('podium', scene);
-    gold.diffuseColor = new Color3(0.83, 0.66, 0.2); gold.specularColor.set(0.1, 0.1, 0.1);
-    for (const height of steps) {
+    steps.forEach((height, index) => {
+      const { color, number } = podium[index]!;
+      const material = new StandardMaterial(`podium-${number}`, scene);
+      material.emissiveColor = Color3.FromHexString(color); material.disableLighting = true;
       const block = CreateBox('podium-step', { width: 1, height, depth: 0.8 }, scene);
-      block.material = gold; block.position.y = height / 2; blocks.push(block);
-    }
+      block.material = material; block.position.y = height / 2; blocks.push(block);
+      const trim = new StandardMaterial(`canto-${number}`, scene);
+      trim.emissiveColor = Color3.Lerp(material.emissiveColor, Color3.White(), 0.45); trim.disableLighting = true;
+      const lip = CreateBox('podium-lip', { width: 1.04, height: 0.07, depth: 0.84 }, scene);
+      lip.material = trim; lip.parent = block; lip.position.y = height / 2 - 0.035;
+      // El número del lugar, pintado al frente del escalón.
+      const size = Math.min(0.46, height * 0.85);
+      const texture = new DynamicTexture(`lugar-${number}`, { width: 128, height: 128 }, scene, true);
+      texture.hasAlpha = true;
+      texture.drawText(number, null, 100, "900 104px 'OW Fira Sans', sans-serif", '#4a301d', 'transparent', true);
+      const paint = new StandardMaterial(`lugar-${number}`, scene);
+      paint.diffuseTexture = texture; paint.emissiveColor = new Color3(1, 1, 1); paint.disableLighting = true; paint.useAlphaFromDiffuseTexture = true;
+      const plate = CreatePlane(`lugar-${number}`, { size }, scene);
+      paint.backFaceCulling = false;
+      plate.material = paint; plate.position.set(0, height / 2 - 0.03, 0.43); plates.push(plate);
+    });
   }
 
   // Quien acaba de entrar corre hasta su podio: primero por el piso y al final de un brinco.
@@ -105,6 +129,7 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
     for (const group of figure.ninja) group.start(true, group.name === 'Correr' ? 1.5 : 1);
   };
   if (phoneLibrary && !calm) {
+    // En el podio cada quien festeja sin parar y quien ganó brinca.
     let seconds = 0;
     // Los huesos vuelven a su postura antes de animar, para que la pose no se acumule cuadro tras cuadro.
     scene.onBeforeAnimationsObservable.add(() => {
@@ -117,6 +142,13 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
         for (const item of figure.bones) item.rest.copyFrom(item.node.rotationQuaternion ?? item.rest);
         // Al llegar corriendo todavía no hay pose; después entra suave, y antes de cambiarla sale.
         const busy = arriving.has(id);
+        if (steps) {
+          figure.blend += (1 - figure.blend) * Math.min(1, dt * 6);
+          const place = order.indexOf(id);
+          if (place === 1) figure.root.position.y = steps[1]! + Math.abs(Math.sin(seconds * 3.2)) * winnerHop;
+          applyArmPose(scene, phoneLibrary, figure.rig, figure.blend, seconds);
+          continue;
+        }
         if (!busy) figure.left -= dt;
         if (!busy && figure.left <= 0 && figure.blend < 0.05) strike(figure, nextPose(figure.rig.armPose));
         figure.blend += ((!busy && figure.left > 0 ? 1 : 0) - figure.blend) * Math.min(1, dt * 6);
@@ -159,11 +191,13 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
     }
     const aspect = canvas.width / Math.max(1, canvas.height), columns = steps ? steps.length : lobbyColumns(order.length);
     // Ancho suficiente para las columnas y alto suficiente para un personaje.
-    const width = hero ? Math.max(1.65, 2.55 * aspect) : Math.max(columns * 0.95, (steps ? 3.4 : 2.6) * aspect), column = width / columns;
+    // En el podio se deja aire arriba (brazos, brinco y título) y los tres van juntos, no repartidos a todo lo ancho.
+    const width = hero ? Math.max(1.65, 2.55 * aspect) : Math.max(columns * (steps ? podiumColumn : 0.95), (steps ? 5 : 2.6) * aspect), column = steps ? podiumColumn : width / columns;
+    if (steps) { camera.position.y = 1.78; camera.setTarget(new Vector3(0, 1.78, 0)); }
     camera.orthoLeft = -width / 2; camera.orthoRight = width / 2;
     camera.orthoTop = width / aspect / 2; camera.orthoBottom = -width / aspect / 2;
     order.forEach((id, i) => figures.get(id)?.root.position.set((i - (order.length - 1) / 2) * column, steps?.[i] ?? 0, 0));
-    blocks.forEach((block, i) => { block.position.x = (i - (blocks.length - 1) / 2) * column; block.scaling.x = Math.min(1.2, column * 0.8); });
+    blocks.forEach((block, i) => { block.position.x = (i - (blocks.length - 1) / 2) * column; block.scaling.x = Math.min(1.2, column * 0.92); plates[i]!.position.x = block.position.x; });
     host.style.setProperty('--lobby-column', `${100 / columns}%`);
   };
   const resize = new ResizeObserver(() => { engine.resize(); place(); });
@@ -210,7 +244,7 @@ export async function createLobbyPreview(host: HTMLElement, steps?: readonly num
         const bone = (name: string) => model.skeletons[0]?.bones.find((b) => b.name === name)?.getTransformNode() ?? null;
         const found = (names: readonly string[]) => names.flatMap((name) => { const node = bone(name); return node?.rotationQuaternion ? [{ node, rest: node.rotationQuaternion.clone(), side: name.endsWith('_R') ? -1 : 1 }] : []; });
         const spine = found(['Spine', 'Chest']), limbs = found(['UpperArm_L', 'UpperArm_R']).map((item) => ({ ...item, arm: true }));
-        const rig: ArmRig = { root, yaw: 0, run: 0, armPose: nextPose(), armPhase: Math.random() * Math.PI * 2, spine, limbs, posed: posedBones(model), hands: [bone('Hand_L'), bone('Hand_R')], phone: null };
+        const rig: ArmRig = { root, yaw: 0, run: 0, armPose: steps ? podium[order.indexOf(id)]!.pose : nextPose(), armPhase: Math.random() * Math.PI * 2, spine, limbs, posed: posedBones(model), hands: [bone('Hand_L'), bone('Hand_R')], phone: null };
         // Como en la partida: piernas de «Correr» y de la cintura para arriba «Idle», para que los brazos solo lleven la pose.
         const half = (name: string, upper: boolean) => {
           const group = new AnimationGroup(name, scene);

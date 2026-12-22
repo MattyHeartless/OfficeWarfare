@@ -15,7 +15,7 @@ export const inputSchema = z.strictObject({
   pitch: z.number().finite().min(-Math.PI / 2).max(Math.PI / 2),
   jump: z.boolean(), sprint: z.boolean(), crouch: z.boolean(), fire: z.boolean(), aim: z.boolean(),
   reload: z.boolean(), slot: z.number().int().min(1).max(weaponSlots.length), grenade: z.boolean(), jug: z.boolean().default(false), draw: z.boolean().default(false), interact: z.boolean().default(false), liftFloor: z.number().int().min(0).max(7).nullable().default(null),
-  transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false),
+  transform: z.boolean().default(false), revert: z.boolean().default(false), freeze: z.boolean().default(false), clone: z.boolean().default(false),
   turn: z.number().int().min(-1).max(1).default(0)
 });
 export type PlayerInput = z.infer<typeof inputSchema>;
@@ -90,7 +90,14 @@ export const disguiseSchema = z.strictObject({
   prop: z.string().min(1).max(32), yaw: z.number().finite(), frozen: z.boolean()
 });
 export type Disguise = z.infer<typeof disguiseSchema>;
+/** Copia inmóvil del disfraz que deja un escondido para engañar. Un golpe o disparo la deshace. */
+export const propCloneSchema = z.strictObject({
+  id: z.number().int().nonnegative(), owner: z.string().max(64), prop: z.string().min(1).max(32), yaw: z.number().finite(),
+  position: z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() })
+});
+export type PropClone = z.infer<typeof propCloneSchema>;
 export const huntStateSchema = z.strictObject({
+  clones: z.array(propCloneSchema).max(192),
   phase: z.enum(['waiting', 'hiding', 'hunting', 'ended']), seed: z.number().int().min(0).max(2 ** 32 - 1),
   round: z.number().int().nonnegative(), endsTick: z.number().int().nonnegative(),
   winner: z.enum(['hunters', 'hidden']).nullable(), lastFound: z.string().nullable()
@@ -178,7 +185,7 @@ export const arenaPlayerSchema = z.strictObject({
   found: z.boolean().optional(), points: z.number().int().nonnegative().optional(),
   role: z.enum(['hunter', 'hidden']).optional(),
   disguise: disguiseSchema.nullable().optional(),
-  changes: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),
+  changes: z.number().int().nonnegative().optional(), clonesUsed: z.number().int().nonnegative().optional(), noiseTick: z.number().int().nonnegative().optional(),
   appearance: characterLookSchema.optional(),
   id: z.string().min(1).max(64), name: guestSchema.shape.name,
   slot: z.number().int().min(0).max(networkConfig.maxParticipants - 1), connected: z.boolean(),
@@ -235,5 +242,5 @@ export const neutralInput = (sequence: number, yaw = 0, pitch = 0): PlayerInput 
   version: networkConfig.protocolVersion, type: 'input', sequence, yaw, pitch,
   moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, aim: false,
   fire: false, reload: false, grenade: false, jug: false, draw: false, slot: 1, interact: false, liftFloor: null,
-  transform: false, revert: false, freeze: false, turn: 0
+  transform: false, revert: false, freeze: false, clone: false, turn: 0
 });

@@ -19,6 +19,7 @@ export class InputManager {
   private transformQueued = false;
   private revertQueued = false;
   private freezeQueued = false;
+  private cloneQueued = false;
   /** Arma elegida: 1 pistola, 2 rifle. Se conserva hasta que se cambie. */
   private slot = 1;
   /** Equipo de la partida (en sala): las teclas 1, 2, 3 y la rueda recorren solo eso. Sin definir, todas las armas. */
@@ -76,6 +77,7 @@ export class InputManager {
       if (actions.includes('transform')) this.transformQueued = true;
       if (actions.includes('revert')) this.revertQueued = true;
       if (actions.includes('freeze')) this.freezeQueued = true;
+      if (actions.includes('clone')) this.cloneQueued = true;
       if (actions.includes('freeCamera')) this.viewQueued = true;
       if (actions.includes('reload')) this.reloadQueued = true;
       if (actions.includes('grenade')) this.grenadeQueued = true;
@@ -103,11 +105,11 @@ export class InputManager {
   private lockChange = () => { if (!this.locked) this.clear(); this.onLock(this.locked); };
   private blur = () => { this.clear(); if (this.locked) document.exitPointerLock(); };
   private visibility = () => { if (document.hidden) this.blur(); };
-  clear() { this.keys.clear(); this.viewQueued = false; this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; }
-  consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; return input; }
-  read(): MovementInput & { fire: boolean; reload: boolean; grenade: boolean; jug: boolean; draw: boolean; slot: number; interact: boolean; liftFloor: number | null; transform: boolean; revert: boolean; freeze: boolean; turn: number } {
+  clear() { this.keys.clear(); this.viewQueued = false; this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; this.cloneQueued = false; }
+  consume() { const input = this.read(); this.jumpQueued = false; this.fireQueued = false; this.reloadQueued = false; this.grenadeQueued = false; this.jugQueued = false; this.drawQueued = false; this.interactQueued = false; this.liftQueued = null; this.transformQueued = false; this.revertQueued = false; this.freezeQueued = false; this.cloneQueued = false; return input; }
+  read(): MovementInput & { fire: boolean; reload: boolean; grenade: boolean; jug: boolean; draw: boolean; slot: number; interact: boolean; liftFloor: number | null; transform: boolean; revert: boolean; freeze: boolean; clone: boolean; turn: number } {
     const bindings = getBindings(), pressed = (action: KeyAction) => this.locked && this.keys.has(bindings[action]);
-    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, jug: this.locked && this.jugQueued, draw: this.locked && this.drawQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, turn: Number(pressed('turnLeft')) - Number(pressed('turnRight')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: pressed('fire') || (this.locked && this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('right')) - Number(pressed('left')), moveZ: Number(pressed('forward')) - Number(pressed('back')), yaw: this.yaw, jump: pressed('jump') || (this.locked && this.jumpQueued), sprint: pressed('sprint'), crouch: pressed('crouch'), aim: pressed('aim') };
+    return { slot: this.slot, grenade: this.locked && this.grenadeQueued, jug: this.locked && this.jugQueued, draw: this.locked && this.drawQueued, transform: this.locked && this.transformQueued, revert: this.locked && this.revertQueued, freeze: this.locked && this.freezeQueued, clone: this.locked && this.cloneQueued, turn: Number(pressed('turnLeft')) - Number(pressed('turnRight')), interact: this.locked && this.interactQueued, liftFloor: this.locked ? this.liftQueued : null, fire: pressed('fire') || (this.locked && this.fireQueued), reload: this.locked && this.reloadQueued, moveX: Number(pressed('right')) - Number(pressed('left')), moveZ: Number(pressed('forward')) - Number(pressed('back')), yaw: this.yaw, jump: pressed('jump') || (this.locked && this.jumpQueued), sprint: pressed('sprint'), crouch: pressed('crouch'), aim: pressed('aim') };
   }
   dispose() {
     if (this.locked) document.exitPointerLock();

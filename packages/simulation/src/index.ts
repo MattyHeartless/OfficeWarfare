@@ -32,6 +32,8 @@ export { movePlayer, aimedProp, aimOrigin, bodyHeight, hitBox, maxHealthOf } fro
 export { layoutProps, propBody, propBox, propHalf, propTypes } from './prop-layout';
 export type { PlacedProp } from './prop-layout';
 export { PropHunt } from './prop-hunt';
+export { cloneColliders } from './clones';
+export { noiseOffset } from './hunt-noise';
 export { GrenadeSystem } from './grenade';
 export { PickupSystem, pickupSpots } from './pickups';
 export { applyDamage, regenerate } from './combat';

@@ -10,6 +10,32 @@ export function HuntBlind({ hunt, quiet }: { hunt: HuntHUD; quiet: boolean }) {
   return <div className="hunt-blind">{!quiet && <><strong data-testid="hunt-countdown">{hunt.seconds}</strong>No mires: se están escondiendo</>}</div>;
 }
 
+/** Teclas de quien se esconde, siempre a la vista. Las que aún no sirven (sin disfraz) salen apagadas. */
+function PropControls({ hunt, freeCamera }: { hunt: HuntHUD; freeCamera: boolean }) {
+  const key = useKeyNames();
+  const disguised = !!hunt.disguise;
+  const rows: { keys: string[]; label: string; off?: boolean; count?: number }[] = freeCamera ? [
+    { keys: [key('jump')], label: 'Subir' },
+    { keys: [key('crouch')], label: 'Bajar' },
+    { keys: [key('sprint')], label: 'Ir más rápido' },
+    { keys: [key('freeCamera')], label: 'Volver a tu objeto' }
+  ] : [
+    { keys: [key('transform')], label: 'Convertirte en objeto', off: hunt.changesLeft === 0, ...(hunt.changesLeft === null ? {} : { count: hunt.changesLeft }) },
+    { keys: [key('clone')], label: 'Dejar un clon', off: !disguised || !hunt.clonesLeft, count: hunt.clonesLeft },
+    { keys: [key('turnLeft'), key('turnRight')], label: 'Girar', off: !disguised },
+    { keys: [key('freeze')], label: hunt.frozen ? 'Volver a moverte' : 'Quedarte inmóvil', off: !disguised },
+    { keys: [key('revert')], label: 'Quitar disfraz', off: !disguised },
+    { keys: [key('freeCamera')], label: 'Cámara libre', off: !disguised }
+  ];
+  return <aside className="prop-controls" aria-label="Controles del disfraz" data-testid="prop-controls">
+    <header>{freeCamera ? 'Cámara libre' : hunt.disguise ?? 'Sin disfraz'}</header>
+    <ul>{rows.map((row) => <li key={row.label} className={row.off ? 'is-off' : ''}>
+      <span>{row.keys.map((name) => <kbd key={name}>{name}</kbd>)}</span>{row.label}{row.count !== undefined && <b>{row.count}</b>}
+    </li>)}</ul>
+    {freeCamera && <small>Tu objeto no se mueve</small>}
+  </aside>;
+}
+
 export function HuntOverlay({ hunt, freeCamera = false }: { hunt: HuntHUD; freeCamera?: boolean }) {
   const key = useKeyNames();
   const hidden = hunt.role === 'hidden';
@@ -36,9 +62,10 @@ export function HuntOverlay({ hunt, freeCamera = false }: { hunt: HuntHUD; freeC
   if (hunt.phase === 'ended' && hunt.rounds > 0) detail += ` · ${hunt.round < hunt.rounds ? `siguiente ronda en ${hunt.seconds} s` : `resultados en ${hunt.seconds} s`}`;
   const round = hunt.rounds > 0 ? `Ronda ${hunt.round} de ${hunt.rounds} · ` : '';
   return <>
-    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{round}{detail} {hunt.phase !== 'waiting' && `· ${key('scores')}: puntos`}</small></div>
-    {freeCamera ? <div className="hunt-hint" data-testid="hunt-hint">Cámara libre: tu objeto no se mueve · {key('jump')} sube, {key('crouch')} baja · {key('freeCamera')} vuelve</div>
-      : hunt.hint && <div className="hunt-hint" data-testid="hunt-hint">{hunt.hint}{hidden && hunt.disguise ? ` · ${key('freeCamera')}: cámara libre` : ''}</div>}
-    {!freeCamera && !hunt.hint && hidden && hunt.disguise && <div className="hunt-hint">{key('freeCamera')}: cámara libre</div>}
+    {hunt.marks.map((mark) => <div key={mark.id} className="whistle-direction" data-testid="whistle-direction" aria-hidden="true" data-angle={mark.angle}
+      style={{ opacity: mark.opacity, transform: `translate(-50%, -50%) rotate(${mark.angle}deg)` }}><i /><span style={{ transform: `translateX(-50%) rotate(${-mark.angle}deg)` }}>📣</span></div>)}
+    <div className="hunt-banner" role="status" data-testid="hunt-banner"><strong>{title}</strong><small>{round}{detail} {hunt.phase !== 'waiting' && `· ${key('scores')}: puntos`}</small>{hunt.whistle !== null && <span className={`hunt-whistle ${hunt.whistle <= 3 ? 'is-soon' : ''}`} data-testid="hunt-whistle">📣 {hidden ? 'Vas a sonar' : 'Próximo silbido'} en <b>{hunt.whistle}</b> s</span>}</div>
+    {!freeCamera && hunt.hint && <div className="hunt-hint" data-testid="hunt-hint">{hunt.hint}</div>}
+    {hidden && hunt.alive && hunt.phase !== 'ended' && <PropControls hunt={hunt} freeCamera={freeCamera} />}
   </>;
 }

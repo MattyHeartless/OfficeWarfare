@@ -169,6 +169,46 @@ describe('Partida de Prop Hunt', () => {
     expect(hidden.combat.lastElimination).toBeNull();
   });
 
+  it('deja hasta 3 clones, que estorban y se deshacen de un disparo sin dar puntos', () => {
+    const sim = setup();
+    toHiding(sim);
+    const { hunter, hidden } = roles(sim);
+    const aim = approach(sim, hidden, p => p.prop === 'bote' || p.prop === 'planta' || p.prop === 'caja' || p.prop === 'tambo');
+    send(sim, hidden.id, { yaw: aim.yaw, pitch: aim.pitch, transform: true });
+    const half = propBox(hidden.disguise!.prop, { x: 0, y: 0, z: 0 }, hidden.disguise!.yaw).max.x;
+    // Sin moverse no se encima uno sobre otro; separándose salen tres y ni uno más.
+    const places = [7, 4, 1, -2].map(x => ({ x, y: 0.001, z: 0 }));
+    for (const [i, place] of places.entries()) {
+      hidden.state = createMovementState(place);
+      send(sim, hidden.id, { clone: true }); send(sim, hidden.id, {});
+      send(sim, hidden.id, { clone: true }); send(sim, hidden.id, {});
+      expect(sim.hunt!.state.clones).toHaveLength(Math.min(i + 1, huntConfig.maxClones));
+    }
+    expect(hidden.clonesUsed).toBe(huntConfig.maxClones);
+    // Quien lo dejó puede salir de encima; después ya no lo atraviesa.
+    hidden.state = createMovementState({ x: 7, y: 0.001, z: 0 });
+    for (let i = 0; i < 40; i++) send(sim, hidden.id, { yaw: Math.PI / 2, moveZ: 1 });
+    expect(hidden.state.position.x).toBeGreaterThan(7 + half);
+    for (let i = 0; i < 40; i++) send(sim, hidden.id, { yaw: -Math.PI / 2, moveZ: 1 });
+    expect(hidden.state.position.x).toBeGreaterThan(7 + half);
+    hidden.state = createMovementState({ x: -6, y: 0.001, z: 0 });
+    toHunting(sim);
+    run(sim, 0.5);
+    hunter.state = createMovementState({ x: 8.6, y: 0.001, z: 0 });
+    const clone = sim.hunt!.state.clones[0]!, box = propBox(clone.prop, clone.position, clone.yaw), o = aimOrigin(hunter);
+    send(sim, hunter.id, { yaw: -Math.PI / 2, pitch: Math.atan2(o.y - (box.min.y + box.max.y) / 2, 8.6 - clone.position.x), fire: true });
+    expect(sim.hunt!.state.clones.map(c => c.id)).not.toContain(clone.id);
+    expect(sim.hunt!.state.clones).toHaveLength(2);
+    expect(hidden.combat.health).toBeGreaterThan(0);
+    expect(hunter.points ?? 0).toBe(0);
+    expect(hunter.combat.hitTick).toBe(0);
+    // Romperlo no devuelve el cupo, y la siguiente ronda empieza limpia.
+    expect(hidden.clonesUsed).toBe(huntConfig.maxClones);
+    sim.hunt!.startRound(sim.tick, [...sim.players.values()], sim.map.spawns);
+    expect(sim.hunt!.state.clones).toEqual([]);
+    expect(hidden.clonesUsed).toBe(0);
+  });
+
   it('ganan los escondidos si se acaba el tiempo y avisan con un sonido cada tanto', () => {
     const sim = setup();
     toHiding(sim); toHunting(sim);
@@ -178,6 +218,16 @@ describe('Partida de Prop Hunt', () => {
     run(sim, huntConfig.huntSeconds - huntConfig.noiseSeconds);
     expect(sim.hunt!.state.winner).toBe('hidden');
   }, 30000); // simula varios minutos de partida
+
+  it('los silbidos salen uno tras otro, no todos a la vez', () => {
+    const sim = setup();
+    for (const id of ['c', 'd', 'e']) sim.addPlayer(id, id);
+    toHiding(sim); toHunting(sim);
+    run(sim, huntConfig.noiseSeconds + 5);
+    const ticks = [...sim.players.values()].filter(p => p.role === 'hidden').sort((a, b) => a.slot - b.slot).map(p => p.noiseTick!);
+    expect(ticks.length).toBeGreaterThan(2);
+    for (let i = 1; i < ticks.length; i++) expect(ticks[i]! - ticks[i - 1]!).toBe(huntConfig.noiseGapSeconds * hz);
+  }, 30000);
 
   it('disfrazado se mueve más rápido que como godín, y más con Shift', () => {
     const open = createMovementState({ x: 0, y: 0, z: 0 });

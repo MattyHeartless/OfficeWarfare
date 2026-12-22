@@ -4,7 +4,9 @@
  * Esta parte no usa Babylon: solo elige la pose y guarda los ángulos, para poder probarla sola.
  */
 export const armPoses = ['surrender', 'phone', 'texting', 'naruto'] as const;
-export type ArmPose = (typeof armPoses)[number];
+/** Festejos del podio: no entran en el sorteo de las poses de la partida. */
+export const celebrationPoses = ['cheer', 'fist', 'hello'] as const;
+export type ArmPose = (typeof armPoses)[number] | (typeof celebrationPoses)[number];
 
 /**
  * Ángulos en radianes, siempre para el brazo izquierdo; el derecho es el espejo.
@@ -48,11 +50,17 @@ export const armPoseSpecs: Record<ArmPose, ArmPoseSpec> = {
     flex: 0.66, abduct: 0, bend: 1.19, turn: 0.89, ...still, wturn: -0.64, grip: 1, lean: 0, phone: 'screen',
     head: { pitch: 0.5, roll: 0, nod: 0.03, nodSpeed: 2, sway: 0.05 },
   },
+  // Los dos brazos arriba en V, sacudiéndolos.
+  cheer: { flex: 2.8, abduct: -0.5, bend: 0.3, turn: 0, ...still, grip: 1, wave: 0.45, lean: 0 },
+  // Un puño arriba que bombea; el otro brazo descansa algo abierto.
+  fist: { flex: 2.5, abduct: -0.2, bend: 0.9, turn: 0, ...still, grip: 1, wave: 0.7, lean: 0, mainSide: -1, free: { flex: 0.1, abduct: 0.25, bend: 0.3, turn: 0, ...still } },
+  // Saluda al público con una mano en alto.
+  hello: { flex: 2.6, abduct: -0.45, bend: 0.5, turn: 0, ...still, wave: 0.6, lean: 0, mainSide: 1, free: { flex: 0.1, abduct: 0.2, bend: 0.25, turn: 0, ...still } },
   naruto: { flex: -1, abduct: 0.1, bend: 0.1, turn: 0, ...still, runFlex: -0.45, lean: 0.55 },
 };
 
 /** Número fijo a partir del id (FNV-1a): el mismo id siempre da la misma pose, y los ids de los bots se reparten parejo. */
-export function armPoseFor(id: string): ArmPose {
+export function armPoseFor(id: string): (typeof armPoses)[number] {
   let hash = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) { hash ^= id.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; }
   // Sin este último revoltijo, ids que solo cambian en el último dígito (bot-1, bot-2…) caerían en poses seguidas.

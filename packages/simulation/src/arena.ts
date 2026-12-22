@@ -28,6 +28,7 @@ import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat, regenerate } from './combat';
 import { GrenadeSystem } from './grenade';
+import { cloneColliders } from './clones';
 import { PickupSystem, pickupSpots } from './pickups';
 import { defaultFfaSettings, ffaChoices, ffaConfig, ffaMaps, huntMaps } from '@office/game-config/ffa';
 import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
@@ -128,7 +129,7 @@ export class ArenaSimulation {
     const balneario = isBalneario(this.hunt ? this.map.id : lobby.ffa?.settings.mapId ?? this.map.id);
     if (this.payroll) this.syncBots(0);
     lobby.ready = [];
-    for (const player of this.players.values()) { delete player.role; delete player.disguise; delete player.changes; delete player.noiseTick; delete player.found; }
+    for (const player of this.players.values()) { delete player.role; delete player.disguise; delete player.changes; delete player.clonesUsed; delete player.noiseTick; delete player.found; }
     this.payroll = undefined;
     if (mode === 'prop-hunt') {
       this.map = maps[balneario ? 'balneario-props' : 'office-tower-props'];
@@ -412,7 +413,8 @@ export class ArenaSimulation {
       }
       const intent = input ?? { ...neutralInput(player.lastProcessedSequence, player.yaw, player.pitch), jump: player.state.jumpHeld };
       if (input) this.environment.use(player, input, this.tick, [...this.players.values()]);
-      const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
+      const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider),
+        ...cloneColliders(this.hunt?.state.clones ?? [], playerCollider(player))];
       if (input) this.hunt?.use(player, input, solids);
       if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight, this.map.water, !!this.payroll);
       this.breathe(player);
@@ -436,7 +438,7 @@ export class ArenaSimulation {
       if (this.ffaLimit()) return;
     }
     if (this.waterBullets.length) this.waterBullets = stepWaterBullets(this.waterBullets, [...this.players.values()], this.map.water ?? [], !!this.hunt,
-      (bullet, target) => { strike(this.players.get(bullet.ownerId), target, bullet.damage, bullet.origin, this.tick, this.hunt); });
+      (bullet, target) => { strike(this.players.get(bullet.ownerId), target, bullet.damage, bullet.origin, this.tick, this.hunt); }, this.hunt);
     if (this.ffaLimit()) return;
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
     for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.step([...this.players.values()], this.tick);

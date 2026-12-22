@@ -493,3 +493,17 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 - **Causa encontrada:** tras 3 s sin datos el cliente cerraba con código 1000, que la librería toma como salida voluntaria: no reintentaba. Ahora cierra con «reintentar» y recupera su lugar.
 - Además, una traba del juego (cargando, equipo lento) ya no cuenta como corte.
 - Pruebas: `tests/integration/reconexion.test.ts` y `tests/unit/network-leave.test.ts`. **Falta confirmar con las personas a las que les pasaba** (su red o el túnel pueden tener otras causas).
+
+### Clones en Prop Hunt (22 de diciembre)
+- **G** deja un clon del disfraz (máx. 3 por ronda); se deshace de un golpe. Protocolo 37: reiniciar cliente y servidor. **Falta probarlo jugando.**
+- Prop Hunt: las teclas del disfraz salen en un recuadro abajo a la izquierda (antes en la barra del centro, que ahora solo dice en qué te puedes convertir). Sin comprobar a la vista.
+- Prop Hunt: la pista sonora ahora es cada 10 s (antes 20) y se ubica de oído (izquierda/derecha, distancia y paredes). Antes solo cambiaba el volumen. **Falta probarlo con audífonos entre dos personas.**
+- Prop Hunt: el aviso de arriba muestra la cuenta regresiva del siguiente silbido (amarillo en los últimos 3 s). Los escondidos suenan uno tras otro, con 1 s de separación.
+
+### Firefox no disparaba (22 de diciembre)
+- **Causa:** Babylon cancelaba el `pointerdown` del lienzo; Firefox entonces no manda `mousedown`, que es lo que lee el juego. Se desactiva en todas las escenas de la partida (`game-session.ts`).
+- Comprobado en Firefox 162 y Chromium: las balas bajan al hacer clic (en Firefox la captura del mouse se simuló). Confirmado jugando por la persona usuaria.
+- Prop Hunt: el sonido delator es ahora el silbido grabado (`delator_silbido.wav`), más fuerte y con volumen según la distancia. Se quitaron los de grapadora y teléfono.
+- Prop Hunt: al sonar un silbido, quien caza ve un arco amarillo con 📣 hacia donde sonó (1.8 s; no sigue a la persona). Sin comprobar jugando.
+- Silbido: de cerca estaba demasiado fuerte; ahora suena a menos de la mitad y se pierde más despacio con la distancia.
+- Podio (Prop Hunt): escalones de oro, plata y bronce con número, quien gana brinca con los brazos en V y los demás festejan, rayos de fondo, confeti, medallas y sonido de premio. Visto en captura con jugadores de prueba; falta verlo al final de una partida real.

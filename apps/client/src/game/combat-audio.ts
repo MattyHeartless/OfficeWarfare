@@ -3,9 +3,11 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls, sniperSoundUrls, obstacleSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls, sniperSoundUrls, obstacleSoundUrls, huntNoiseUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
-const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
+const effectProfile: Record<string, { base: number; reference: number; maximum: number; rolloff?: number }> = {
+  // La pista de Prop Hunt tiene que llegar lejos para poder seguirla.
+  delator_silbido: { base: 0.55, reference: 12, maximum: 140, rolloff: 0.6 },
   francotirador: { base: 1, reference: 30, maximum: 300 },
   obs_balanceo: { base: 0.9, reference: 8, maximum: 90 }, obs_giro: { base: 0.8, reference: 6, maximum: 70 }, obs_rodar: { base: 0.9, reference: 8, maximum: 90 }, obs_rodar_grande: { base: 1, reference: 15, maximum: 130 },
   obs_golpe: { base: 1, reference: 8, maximum: 90 }, obs_embolo: { base: 0.9, reference: 8, maximum: 80 }, obs_impacto: { base: 1, reference: 4, maximum: 70 },
@@ -163,7 +165,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls,...sniperSoundUrls,...obstacleSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls,...sniperSoundUrls,...obstacleSoundUrls,...huntNoiseUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {
@@ -244,7 +246,7 @@ export class CombatAudio {
   spatial(name: string, source: Vec3, listener: Vec3, yaw: number, occlusion: number, volume = 1) {
     const buffer=this.effectBuffers.get(name),profile=effectProfile[name];
     if(this.disposed||this.context?.state!=='running'||!buffer||!profile)return;
-    const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum);
+    const mix=shotMix(source,listener,yaw,false,profile.reference,profile.maximum,profile.rolloff);
     this.emit(buffer,profile.base*volume,shapeSound(mix,source,listener,yaw,occlusion));
   }
   private stepTurn = 0;

@@ -5,7 +5,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import type { ArenaPlayer } from '@office/protocol';
+import type { ArenaPlayer, PropClone } from '@office/protocol';
 import { layoutProps, propTypes } from '@office/simulation';
 import { isBalneario } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
@@ -54,6 +54,7 @@ export async function createPropView(scene: Scene, mapId: MapId = 'office-tower-
   const floors = Array.from({ length: 6 }, (_, i) => new TransformNode(`prop-floor-${i}`, scene));
   let placed: TransformNode[] = [], seed: number | null = null;
   const disguises = new Map<string, Disguised>();
+  const clones = new Map<number, TransformNode>();
 
   return {
     /** Vuelve a repartir solo cuando cambia la semilla. */
@@ -87,8 +88,20 @@ export async function createPropView(scene: Scene, mapId: MapId = 'office-tower-
       }
       for (const [id, item] of disguises) if (!seen.has(id)) { destroy(item.root); disguises.delete(id); }
     },
+    /** Los señuelos no se mueven: se crean al aparecer y se quitan cuando los deshacen. */
+    clones(list: readonly PropClone[]) {
+      const seen = new Set<number>();
+      for (const clone of list) {
+        seen.add(clone.id);
+        if (clones.has(clone.id)) continue;
+        const root = create(clone.prop, `clone-${clone.id}`);
+        root.position.set(clone.position.x, clone.position.y, clone.position.z); root.rotation.y = clone.yaw;
+        clones.set(clone.id, root);
+      }
+      for (const [id, root] of clones) if (!seen.has(id)) { destroy(root); clones.delete(id); }
+    },
     snapshot: () => ({ seed, placed: placed.length, disguises: [...disguises].map(([id, d]) => ({ id, prop: d.prop })) }),
-    dispose() { for (const node of placed) destroy(node); for (const d of disguises.values()) destroy(d.root); for (const f of floors) f.dispose(); container.dispose(); anchor.dispose(); }
+    dispose() { for (const node of placed) destroy(node); for (const d of disguises.values()) destroy(d.root); for (const root of clones.values()) destroy(root); for (const f of floors) f.dispose(); container.dispose(); anchor.dispose(); }
   };
 }
 export type PropView = Awaited<ReturnType<typeof createPropView>>;

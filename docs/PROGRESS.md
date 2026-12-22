@@ -467,3 +467,11 @@ Pendiente:
 
 ## Obstáculos móviles en nómina (18 de diciembre)
 Objetivo: más peligro en el recorrido. Alcance: 8 tipos / 17 colocados, golpe que empuja y aturde, protocolo 36. Decisión: el estado de cada obstáculo sale solo de la hora de la ronda (nada que sincronizar); zonas de golpe generadas desde los modelos. Archivos: ver `docs/RELEVO.md`. Limitaciones: sin sonido propio, bots sin esquivar, sin revisión visual a velocidad real. Siguiente: sniper OW-50, mapa Vecindario y helicóptero Mi-24 (estos dos para Todos contra todos).
+
+## Clones señuelo en Prop Hunt (22 de diciembre)
+- **Objetivo:** que los escondidos puedan engañar dejando copias de su disfraz.
+- **Alcance y decisiones:** hasta `maxClones` (3) por ronda, con G mientras estás disfrazado. No se enciman. Estorban como un objeto (el que te encima no cuenta, para poder salir). Un disparo, golpe, bala de agua o taza los deshace: sin puntos, sin mira roja y sin devolver el cupo. Desaparecen al acabar la ronda, al encontrar a su dueño o si sale.
+- **Archivos:** `packages/simulation/src/clones.ts` y reglas en `prop-hunt.ts`, `combat.ts`, `grenade.ts`, `water-bullets.ts`, `arena.ts`; protocolo 37 (`clone` en la entrada, `hunt.clones`, `clonesUsed`); vista en `prop-view.ts`, `hunt-presentation.ts`, `HuntOverlay.tsx`.
+- **Pruebas:** caso nuevo en `tests/unit/prop-hunt.test.ts`; tipos y compilación correctos. No hay prueba de navegador de Prop Hunt.
+- **Limitaciones:** sin comprobar a la vista ni con varias personas.
+- **Aceptación:** pendiente de que la persona usuaria lo juegue.

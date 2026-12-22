@@ -481,6 +481,17 @@
       "source": "assets/optimized/ui/logo-office-warfare.webp",
       "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
       "sha256": "fac9013942a432e881af91ecb3ac8cb609fd25cf34ed72a5bfdb579e8bf43a06"
+    },
+    {
+      "id": "silbido-prop-hunt",
+      "type": "sound-effect",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Grabación propia entregada para usarla en Office Warfare.",
+      "licenseDocument": null,
+      "provenance": "Silbido grabado por la persona usuaria (silbido.mp4). Se recortó el silencio, se suavizaron los extremos y se subió el volumen.",
+      "source": "assets/optimized/environments/prop-hunt/sonidos/delator_silbido.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "fc6c6e9ae7c17f83ea9caaa658720bc90d74172c6b98cb22e7f76fa274bbabdf"
     }
   ]
 }

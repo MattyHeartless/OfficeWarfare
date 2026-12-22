@@ -6,6 +6,8 @@ import type { ArenaPlayer, HuntState, PlayerInput } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { canOccupy } from './collision';
 import { createCombatState } from './combat';
+import { cloneBox, cloneColliders, cloneOnRay } from './clones';
+import { noiseOffset } from './hunt-noise';
 import { createMovementState } from './movement';
 import { aimedProp, maxHealthOf } from './hunt-rules';
 import { propBody, propHalf, seededRandom } from './prop-layout';
@@ -16,7 +18,8 @@ const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationH
 /** Rondas, disfraces e infección. Sin relojes ni azar externo: todo sale de la semilla inicial. */
 export class PropHunt {
   readonly state: HuntState;
-  private held = new Map<string, { transform: boolean; revert: boolean; freeze: boolean }>();
+  private held = new Map<string, { transform: boolean; revert: boolean; freeze: boolean; clone: boolean }>();
+  private nextClone = 1;
   private settings: HuntSettings = { ...defaultHuntSettings };
   private hunterTurns = new Map<string, number>();
 
@@ -24,15 +27,19 @@ export class PropHunt {
   /** De qué mapa salen los objetos que se pueden imitar. */
   mapId: MapId = 'office-tower-props';
   constructor(private readonly baseSeed: number, private readonly manual = false, private readonly placePlayers?: (tick: number, players: readonly ArenaPlayer[]) => void) {
-    this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null };
+    this.state = { phase: 'waiting', seed: baseSeed >>> 0, round: 0, endsTick: 0, winner: null, lastFound: null, clones: [] };
   }
 
   join(player: ArenaPlayer) {
     // Quien llega con la cacería empezada entra cazando.
     player.role = this.state.phase === 'hunting' || this.state.phase === 'ended' ? 'hunter' : 'hidden';
-    player.disguise = null; player.changes = 0; player.noiseTick = 0; player.found = false;
+    player.disguise = null; player.changes = 0; player.clonesUsed = 0; player.noiseTick = 0; player.found = false;
   }
-  remove(id: string) { this.held.delete(id); this.hunterTurns.delete(id); }
+  remove(id: string) { this.held.delete(id); this.hunterTurns.delete(id); this.removeClonesOf(id); }
+  private removeClonesOf(owner: string) { this.state.clones = this.state.clones.filter((c) => c.owner !== owner); }
+  /** Un disparo, golpe o explosión deshace el clon: no da puntos ni cuenta como hallazgo. */
+  breakClone(id: number) { this.state.clones = this.state.clones.filter((c) => c.id !== id); }
+  cloneOnRay(origin: Vec3, direction: Vec3, length: number) { return cloneOnRay(this.state.clones, origin, direction, length); }
   /** Al empezar una partida nueva: tiempos elegidos y turnos de cazador en cero. */
   /** Hallazgos y rondas aguantadas de cada quien en la partida, para las monedas. */
   readonly tally = new Map<string, { finds: number; survived: number }>();
@@ -41,7 +48,7 @@ export class PropHunt {
 
   /** Vuelve a la espera sin repartir roles. */
   reset(players: readonly ArenaPlayer[]) {
-    Object.assign(this.state, { phase: 'waiting', endsTick: 0, winner: null, lastFound: null });
+    Object.assign(this.state, { phase: 'waiting', endsTick: 0, winner: null, lastFound: null, clones: [] });
     for (const p of players) this.join(p);
   }
 
@@ -49,7 +56,7 @@ export class PropHunt {
     const s = this.state;
     s.round++;
     s.seed = (this.baseSeed + Math.imul(s.round, 0x9e3779b1)) >>> 0;
-    s.phase = 'hiding'; s.endsTick = tick + ticks(this.settings.hideSeconds); s.winner = null; s.lastFound = null;
+    s.phase = 'hiding'; s.endsTick = tick + ticks(this.settings.hideSeconds); s.winner = null; s.lastFound = null; s.clones = [];
     const random = seededRandom(s.seed ^ 0x5bf03635);
     // Al azar, pero primero quienes menos veces han empezado cazando.
     const turns = (p: ArenaPlayer) => this.hunterTurns.get(p.id) ?? 0;
@@ -60,7 +67,7 @@ export class PropHunt {
       p.combat = { ...createCombatState(tick), eliminations, deaths, shots, reloads };
       p.role = index < hunters ? 'hunter' : 'hidden';
       if (p.role === 'hunter') this.hunterTurns.set(p.id, turns(p) + 1);
-      p.disguise = null; p.changes = 0; p.noiseTick = 0; p.found = false;
+      p.disguise = null; p.changes = 0; p.clonesUsed = 0; p.noiseTick = 0; p.found = false;
       p.state = createMovementState(spawns[p.slot % spawns.length]!);
     });
     this.placePlayers?.(tick, players);
@@ -98,14 +105,15 @@ export class PropHunt {
       for (const p of hidden) if (p.connected) { p.points = (p.points ?? 0) + config.survivorBonus; this.count(p.id, 'survived'); }
       return end('hidden');
     }
-    if (elapsed > 0 && elapsed % ticks(config.noiseSeconds) === 0) for (const p of hidden) p.noiseTick = tick;
+    const every = ticks(config.noiseSeconds);
+    for (const p of hidden) { const since = elapsed - noiseOffset(players, p.id); if (since > 0 && since % every === 0) p.noiseTick = tick; }
     return false;
   }
 
   /** Transformarse, volver a ser godín, quedarse quieto y girar. */
   use(player: ArenaPlayer, input: PlayerInput, solids: readonly BoxCollider[]) {
-    const before = this.held.get(player.id) ?? { transform: false, revert: false, freeze: false };
-    this.held.set(player.id, { transform: input.transform, revert: input.revert, freeze: input.freeze });
+    const before = this.held.get(player.id) ?? { transform: false, revert: false, freeze: false, clone: false };
+    this.held.set(player.id, { transform: input.transform, revert: input.revert, freeze: input.freeze, clone: input.clone });
     if (player.role !== 'hidden' || !player.combat.alive || this.state.phase === 'ended') return;
     const fraction = player.combat.health / maxHealthOf(player);
     const heal = () => { player.combat.health = Math.max(1, Math.round(maxHealthOf(player) * fraction)); };
@@ -130,6 +138,7 @@ export class PropHunt {
       player.disguise = null; heal(); return;
     }
     if (input.freeze && !before.freeze) player.disguise.frozen = !player.disguise.frozen;
+    if (input.clone && !before.clone) this.leaveClone(player);
     if (input.turn) {
       const yaw = player.disguise.yaw + input.turn * config.turnRadiansPerSecond * fpsConfig.stepSeconds;
       const next = Math.atan2(Math.sin(yaw), Math.cos(yaw));
@@ -138,10 +147,23 @@ export class PropHunt {
     }
   }
 
+  /** Deja una copia del disfraz donde estás. No se encima con otro clon y cada ronda hay un tope. */
+  private leaveClone(player: ArenaPlayer) {
+    const disguise = player.disguise;
+    if (!disguise || (player.clonesUsed ?? 0) >= config.maxClones) return;
+    const clone = { id: this.nextClone, owner: player.id, prop: disguise.prop, yaw: disguise.yaw, position: { ...player.state.position } };
+    const box = cloneBox(clone);
+    if (cloneColliders(this.state.clones, box).length < this.state.clones.length) return;
+    this.nextClone++;
+    this.state.clones = [...this.state.clones, clone];
+    player.clonesUsed = (player.clonesUsed ?? 0) + 1;
+  }
+
   /** Un escondido hallado se vuelve cazador tras unos segundos. */
   found(target: ArenaPlayer, hunter: ArenaPlayer, tick: number) {
     hunter.points = (hunter.points ?? 0) + config.findPoints; this.count(hunter.id, 'finds');
     target.role = 'hunter'; target.disguise = null; target.found = true;
+    this.removeClonesOf(target.id);
     target.combat.respawnTick = tick + ticks(config.foundSeconds);
     this.state.lastFound = target.name;
   }
