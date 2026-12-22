@@ -29,6 +29,7 @@ import { IntroSplash } from './IntroSplash';
 import { AccountChip, LoginScreen } from './LoginScreen';
 import { RewardNote } from './RewardNote';
 import type { Reward } from './RewardNote';
+import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
 import { isGuest, loadSession, readViewSettings, setGuest, signOut, storeViewSettings, syncProfile } from '../network/account';
 import type { SessionState } from '../network/account';
 import { PauseBoard, WbIcon } from './PauseBoard';
@@ -286,6 +287,11 @@ export function App() {
   // Jugar solo tiene su propia sala de espera, con modo y mapa.
   const soloLobby = mainMenu && step === 'setup' && mode === 'solo' && network.phase === 'local';
   const homeScreen = mainMenu && !soloLobby;
+  // Escritorio: ambiente de oficina. Salas y sala de espera (tras «Iniciar partida»): la canción. En partida, silencio.
+  const menuTrack = homeScreen ? (step === 'home' ? 'office' : 'battle') : inLobby || soloLobby ? 'battle' : null;
+  useEffect(() => menuTrack ? startHomeMusic(menuTrack) : undefined, [menuTrack]);
+  const [musicOff, setMusicOff] = useState(isMusicMuted);
+  const toggleMusic = () => { const off = !isMusicMuted(); setMusicMuted(off); setMusicOff(off); syncProfile(); };
   useEffect(() => { session.current?.setMenuView(mainMenu); }, [mainMenu, ready]);
   useEffect(() => { session.current?.setMenuAside(creatingCharacter); }, [creatingCharacter, ready]);
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
@@ -293,6 +299,7 @@ export function App() {
 
   // En la sala de espera (en grupo o solo), el engrane y Escape abren el mismo menú.
   const [lobbyMenu, setLobbyMenu] = useState<'menu' | 'options' | 'kick' | null>(null);
+  useEffect(() => { setMusicOff(isMusicMuted()); }, [lobbyMenu]);
   const waitingRoom = inLobby || soloLobby;
   useEffect(() => {
     if (!waitingRoom) { setLobbyMenu(null); return; }
@@ -420,6 +427,7 @@ export function App() {
         <h2>Menú</h2>
         <button type="button" autoFocus className="primary wb-btn wb-yellow" onClick={() => setLobbyMenu(null)}>Seguir en la sala <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setLobbyMenu('options')}>Opciones<WbIcon name="gear" /></button>
+        <button type="button" className="secondary wb-btn wb-ink" onClick={toggleMusic}>{musicOff ? 'Activar la música' : 'Silenciar la música'}<span aria-hidden="true">{musicOff ? '🔇' : '🔊'}</span></button>
         {inLobby && isRoomHost(network) && network.players.filter(p => !p.bot).length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setLobbyMenu('kick')}>Expulsar a alguien</button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={() => { setLobbyMenu(null); if (inLobby) void leave(); else setStep('home'); }}>{inLobby ? 'Salir de la sala' : 'Volver al menú'}<WbIcon name="exit" /></button>
       </>}

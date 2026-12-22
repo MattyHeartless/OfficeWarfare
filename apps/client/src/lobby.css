@@ -88,3 +88,8 @@ body:has(dialog.cabinet[open]) .lobby-board > :not(.lobby-main),
 body:has(dialog.cabinet[open]) .lobby-board .lobby-members,
 body:has(dialog.cabinet[open]) .lobby-board .lobby-empty { visibility: hidden; }
 dialog.cabinet::backdrop { background: #3b302a66; backdrop-filter: blur(5px); }
+
+/* Con todos listos el botón se explica solo: a quien inicia no le sale globo (el globo queda para lo que falta). */
+@media (min-width: 901px) {
+  .lobby.lobby-board footer [data-testid="lobby-status"]:not(.is-warning):has(+ .primary[aria-describedby]) { visibility: hidden; opacity: 0; }
+}

@@ -473,3 +473,23 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 ### El Archivero como cajón con carpetas (22 de diciembre)
 - Según la imagen de referencia: mueble gris, expedientes colgantes, una carpeta por arma, nota pegada con cinta, «Volver» como carpeta azul y placa dorada de «Guardar equipo». Estilos en `apps/client/src/ui/cabinet.css`. Las imágenes de las armas son las de antes (no los dibujos de la referencia) y «Cuerpo a cuerpo» se conserva como tercer expediente. Sin comprobar a la vista.
 - Las notas del Archivero tienen tono de oficina (gafete, Recursos Humanos, requisición en Tesorería).
+
+### Sonido de oficina en el menú (22 de diciembre)
+- Se quitó la canción de *The Office*. En su lugar suena un ambiente de oficina en bucle, ahora encendido de inicio.
+- Falta la pista movida para después de «Iniciar partida»; mientras, el ambiente sigue en las salas. Sin comprobar de oído en el navegador.
+- «Breach Protocol» suena desde «Iniciar partida» (salas y sala de espera) y se calla al empezar la partida; el menú de la sala de espera permite silenciarla. Sin comprobar de oído.
+- Con todos listos, «Iniciar partida» ya no muestra globo; solo sale cuando falta algo.
+
+- **Arreglo «Salir de la sala»:** a veces había que darle dos veces; un aviso de la sala que llegaba durante la salida te regresaba. Prueba: `tests/unit/network-leave.test.ts`.
+
+- **Godín armado en las salas:** ya no se queda quieto: va apuntando a varios lados (frente, un costado, arriba y agachado), en un ciclo de 7 s. Con «reducir movimiento» no cambia. Sin comprobar a la vista.
+- **Cajas de la pantalla inicial y las salas:** ahora tienen tapa, cantos, asa, etiqueta escrita, cinta, flechas y sello; una de cada grupo va abierta con expedientes. Vista comprobada en el render de Blender, no en el juego.
+- **Cuadros, escritorios, cubículos, pizarrones y macetas** con más detalle. Lo fijo del fondo se une en una sola pieza (`Fondo_fijo`) al exportar, para que no cueste cuadros por segundo. Vista comprobada en Blender, no en el juego.
+- Los aviones de papel tienen mejor forma y los tres que van en el aire planean en óvalos (quietos con «reducir movimiento»). Sin comprobar a la vista.
+- Logo nuevo (imagen) en la pantalla inicial, las salas y el inicio de sesión: `assets/optimized/ui/logo-office-warfare.webp`. Sin comprobar a la vista.
+- El botón de diagnóstico ya no se ve en la pantalla inicial ni en las salas (F3 lo abre).
+
+### Jugadores atorados en «reconectando» (22 de diciembre)
+- **Causa encontrada:** tras 3 s sin datos el cliente cerraba con código 1000, que la librería toma como salida voluntaria: no reintentaba. Ahora cierra con «reintentar» y recupera su lugar.
+- Además, una traba del juego (cargando, equipo lento) ya no cuenta como corte.
+- Pruebas: `tests/integration/reconexion.test.ts` y `tests/unit/network-leave.test.ts`. **Falta confirmar con las personas a las que les pasaba** (su red o el túnel pueden tener otras causas).

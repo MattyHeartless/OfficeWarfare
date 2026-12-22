@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readCharacterLook } from '../assets/character-catalog';
-import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
+import { isMusicMuted, setMusicMuted } from '../game/home-music';
+import logoUrl from '../../../../assets/optimized/ui/logo-office-warfare.webp?url';
 import type { ReactNode } from 'react';
 import { syncProfile } from '../network/account';
 
@@ -13,14 +14,14 @@ export function HomeSettings({ children, onClose }: { children: ReactNode; onClo
 function MuteButton() {
   const [muted, setMuted] = useState(isMusicMuted);
   function toggle() { const next = !muted; setMusicMuted(next); setMuted(next); syncProfile(); }
-  return <button type="button" className="home-mute" onClick={toggle} aria-pressed={muted} aria-label={muted ? 'Activar la música' : 'Silenciar la música'} title={muted ? 'Activar la música' : 'Silenciar la música'}>
-    <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><small>{muted ? 'Música apagada' : 'Música'}</small>
+  return <button type="button" className="home-mute" onClick={toggle} aria-pressed={muted} aria-label={muted ? 'Activar el sonido de oficina' : 'Silenciar el sonido de oficina'} title={muted ? 'Activar la música' : 'Silenciar la música'}>
+    <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><small>{muted ? 'Sonido apagado' : 'Sonido'}</small>
   </button>;
 }
 
 /** Logo del menú: solo el nombre, con las letras crema y contorno azul del emblema. */
 export function OfficeLogo() {
-  return <h1 className="office-logo" aria-label="Office Warfare."><span aria-hidden="true">OfficeWarfare</span></h1>;
+  return <h1 className="office-logo"><img src={logoUrl} alt="Office Warfare." width={1251} height={270} /></h1>;
 }
 
 /** Los cajones del anaquel: cada uno es una opción del menú y su letrero se coloca sobre el frente del cajón 3D. */
@@ -98,7 +99,6 @@ export function HomeMenu({ rooms, name, revision, onStart, onCharacter, onSwitch
   // El panel de salas aparece cuando el godín termina de llegar.
   const [arrived, setArrived] = useState(false);
   useEffect(() => { if (!rooms) setArrived(false); }, [rooms]);
-  useEffect(() => startHomeMusic(), []);
   useEffect(() => {
     if (previous.current !== rooms) panel.current?.querySelector<HTMLButtonElement>(rooms ? '.home-actions button' : '.home-drawer')?.focus();
     if (!rooms || arrived) previous.current = rooms;

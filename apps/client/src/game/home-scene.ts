@@ -43,6 +43,29 @@ const views = {
 };
 /** Dónde se planta con el arma, hacia dónde mira y por dónde corre hasta ahí (por detrás del anaquel). */
 const warSpot = new Vector3(roomsX - 1.4, 0, 0.3), warYaw = 0.95;
+/** Aviones de papel en el aire: tamaño del óvalo (ancho y fondo, en metros), vueltas (radianes por segundo; el signo es el sentido) y por dónde empiezan. */
+const planeFlights = [
+  { name: 'Avion_3', radius: 0.8, depth: 0.6, turn: 0.85, phase: 0 },
+  { name: 'Sala_avion_0', radius: 1.3, depth: 0.8, turn: -0.7, phase: 2 },
+  { name: 'Sala_avion_1', radius: 1.6, depth: 0.9, turn: 0.6, phase: 4 },
+];
+/**
+ * Los enemigos invisibles de la sala, en orden: hacia dónde voltea (respecto a `warYaw`), cuánto sube el cañón,
+ * cuánto se agacha y cuántos segundos les apunta. Al terminar la lista vuelve a empezar.
+ */
+const warTargets = [
+  { yaw: 0, lift: 0, crouch: 0, seconds: 1.4 },
+  { yaw: -0.85, lift: 0, crouch: 0, seconds: 1.1 },
+  { yaw: 0.55, lift: 0.42, crouch: 0, seconds: 1.2 },
+  { yaw: -0.35, lift: -0.12, crouch: 1, seconds: 1.5 },
+  { yaw: -1.55, lift: 0.08, crouch: 0, seconds: 1 },
+  { yaw: 0.25, lift: 0, crouch: 0, seconds: 0.8 },
+];
+const warLoop = warTargets.reduce((total, target) => total + target.seconds, 0);
+function warTarget(time: number) {
+  let left = time % warLoop;
+  return warTargets.find((target) => (left -= target.seconds) < 0) ?? warTargets[0]!;
+}
 const runWaypoints: readonly (readonly [number, number])[] = [[-0.5, -2.2], [4.2, -2.2], [roomsX - 3, -1]];
 const standSeconds = 0.35, runSpeed = 9, panSeconds = 1.15, panBackSeconds = 0.7;
 /** Regreso sin guerra: el suspiro antes de irse, el paso arrastrado, sentarse y volver a tomar el auricular. */
@@ -246,6 +269,27 @@ export async function createHomeScene(host: HTMLElement, look: CharacterLook, ca
   /** Dónde quedó tirado el auricular, para recogerlo de ahí. */
   let lying = { position: Vector3.Zero(), quaternion: Quaternion.Identity() };
   const showHandParts = (on: boolean) => { for (const m of handParts) m.setEnabled(on); wristStub.setEnabled(on); };
+  // Cuánto sube el cañón y cuánto va agachado en este momento (se mueven suave hacia el enemigo de turno).
+  let aimLift = 0, aimCrouch = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Los aviones de papel que van en el aire planean en óvalos alrededor de donde los dejó el modelo.
+  const planes = planeFlights.map((flight) => {
+    const mesh = scene.getNodeByName(flight.name) as TransformNode | null;
+    if (!mesh) throw new Error(`Falta ${flight.name} en la escena inicial.`);
+    mesh.scaling.setAll(1.6);
+    return { ...flight, mesh, center: mesh.position.clone() };
+  });
+  let flightSeconds = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    if (!still) flightSeconds += Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);
+    for (const { mesh, center, radius, depth, turn, phase } of planes) {
+      const angle = phase + flightSeconds * turn, way = Math.sign(turn);
+      mesh.position.set(center.x + Math.cos(angle) * radius, center.y + Math.sin(angle * 2) * 0.12, center.z + Math.sin(angle) * depth);
+      // La nariz (hacia -Z en el modelo) va por donde avanza; se ladea hacia dentro de la vuelta.
+      const dx = -Math.sin(angle) * radius * way, dz = Math.cos(angle) * depth * way, rise = Math.cos(angle * 2) * 0.24 * way;
+      mesh.rotationQuaternion = Quaternion.RotationYawPitchRoll(Math.atan2(-dx, -dz), Math.atan2(rise, Math.hypot(dx, dz)), 0.35 * way);
+    }
+  });
   const holding = () => phase === 'desk' || (phase === 'pickup' && phaseSeconds >= pickupSeconds * grabAt);
   const path = [new Vector3(seat.x, 0, seat.z), ...runWaypoints.map(([x, z]) => new Vector3(x, 0, z)), warSpot];
   const pathLength = path.slice(1).reduce((sum, point, i) => sum + Vector3.Distance(path[i]!, point), 0);
@@ -316,9 +360,12 @@ export async function createHomeScene(host: HTMLElement, look: CharacterLook, ca
     }
     if (phase === 'war') {
       const settle = smooth01(phaseSeconds / 0.35);
-      root.position.set(warSpot.x, -0.11 * settle + 0.008 * Math.sin(seconds * 2.2) * settle, warSpot.z);
-      turnTo(warYaw, dt * 9);
-    }
+      // Apunta a un enemigo y luego a otro; con «reducir movimiento» se queda mirando al frente.
+      const target = still ? warTargets[0]! : warTarget(phaseSeconds), ease = Math.min(1, dt * 10);
+      aimLift += (target.lift - aimLift) * ease; aimCrouch += (target.crouch - aimCrouch) * ease;
+      root.position.set(warSpot.x, -0.11 * settle - 0.09 * aimCrouch + 0.008 * Math.sin(seconds * 2.2) * settle, warSpot.z);
+      turnTo(warYaw + target.yaw, dt * 9);
+    } else { aimLift = 0; aimCrouch = 0; }
     lowerLayer.update(phase === 'run' ? 'Correr' : phase === 'walk' ? 'Caminar' : 'Idle', phase === 'run' ? runSpeed / 4 : phase === 'walk' ? walkSpeed / 3 : 1, dt);
     upperLayer.update('Idle', 1, dt);
     // Cámara: se desliza entre las dos tomas.
@@ -338,14 +385,15 @@ export async function createHomeScene(host: HTMLElement, look: CharacterLook, ca
     if (!chest || !typist.upper || !typist.lower || !typist.hand || !mainUpper || !mainLower || !handBone) return;
     refresh(chest);
     const center = chest.getAbsolutePosition().clone();
-    const at = (ahead: number, left: number, height: number) => center.add(front.scale(ahead)).add(side.scale(left)).add(new Vector3(0, height, 0));
+    const rise = Math.tan(aimLift);
+    const at = (ahead: number, left: number, height: number) => center.add(front.scale(ahead)).add(side.scale(left)).add(new Vector3(0, height + ahead * rise, 0));
     reach(typist.upper, typist.lower, typist.hand, at(0.27, -0.11, -0.1), side.scale(-1).add(new Vector3(0, -0.8, 0)));
     reach(mainUpper, mainLower, handBone, at(0.37, -0.07, -0.13), side.add(new Vector3(0, -0.9, 0)));
     for (const [lower, hand, finger] of [[typist.lower, typist.hand, bone('Fingers_R')], [mainLower, handBone, bone('Fingers_L')]] as const) {
-      if (finger) aimBone(hand, finger, hand.getAbsolutePosition().add(front.scale(0.1)).add(hand.getAbsolutePosition().subtract(lower.getAbsolutePosition()).scale(0.1)));
+      if (finger) aimBone(hand, finger, hand.getAbsolutePosition().add(front.scale(0.1)).add(new Vector3(0, 0.1 * rise, 0)).add(hand.getAbsolutePosition().subtract(lower.getAbsolutePosition()).scale(0.1)));
     }
     if (grip) { refresh(grip); weapon.position.copyFrom(grip.getAbsolutePosition()); }
-    weapon.rotationQuaternion = Quaternion.RotationAxis(up, Math.atan2(front.x, front.z) - barrelYaw);
+    weapon.rotationQuaternion = Quaternion.RotationAxis(side, -aimLift).multiply(Quaternion.RotationAxis(up, Math.atan2(front.x, front.z) - barrelYaw));
   };
 
   /** Une la base del teléfono con la bocina del auricular, esté donde esté. */
@@ -385,8 +433,8 @@ export async function createHomeScene(host: HTMLElement, look: CharacterLook, ca
     for (const n of hiddenHand) n.scaling.setAll(holding() ? 0.02 : 1);
     // Piernas: sentado, muslo al frente y rodilla doblada; al apuntar, una pierna adelante y otra atrás.
     for (const { node: n, part, side = 0 } of legs) {
-      if (part === 'upperleg') { rotateAround(n, bodySide, forward * (thighFlex * sitting + (side > 0 ? 0.5 : -0.3) * stance)); rotateAround(n, bodyFront, side * outward * -(legSplay * sitting + 0.17 * stance)); }
-      else rotateAround(n, bodySide, -forward * (kneeBend * sitting + (side > 0 ? 0.6 : 0.3) * stance));
+      if (part === 'upperleg') { rotateAround(n, bodySide, forward * (thighFlex * sitting + (side > 0 ? 0.5 : -0.3) * stance + 0.5 * aimCrouch)); rotateAround(n, bodyFront, side * outward * -(legSplay * sitting + 0.17 * stance)); }
+      else rotateAround(n, bodySide, -forward * (kneeBend * sitting + (side > 0 ? 0.6 : 0.3) * stance + 0.9 * aimCrouch));
     }
     if (phase !== 'desk' && phase !== 'pickup') {
       if (phase === 'run' || phase === 'war') aimWeapon(bodySide, bodyFront);

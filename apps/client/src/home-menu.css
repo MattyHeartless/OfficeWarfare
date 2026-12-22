@@ -17,8 +17,8 @@
 .employee-badge strong { display: block; font-size: clamp(18px, 2vw, 26px); overflow-wrap: anywhere; }
 .home-actions { position: absolute; top: 4%; right: 7%; width: min(42%, 520px); bottom: 8%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 /* Letras crema con contorno azul, como en el emblema. */
-.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; font: 900 clamp(42px, 5.1vw, 74px)/1 'OW Fira Sans', sans-serif; letter-spacing: -1px; transform: rotate(-3deg); }
-.office-logo > span { color: #fff3c9; -webkit-text-stroke: .16em #8cc4e9; paint-order: stroke fill; text-shadow: 0 .06em 0 #4d86ad; filter: drop-shadow(0 .06em .05em #162b3980) drop-shadow(0 .12em .12em #162b3955); }
+.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; }
+.office-logo img { display: block; width: 100%; max-width: 640px; height: auto; filter: drop-shadow(0 6px 8px #162b3955); }
 .office-buttons { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .office-button { width: 100%; min-height: 80px; display: flex; gap: 16px; align-items: center; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 27px)/1.1 'OW Fira Sans', sans-serif; border: 3px solid var(--rim); border-radius: 12px; color: var(--label); background: linear-gradient(var(--light), var(--fill)); box-shadow: inset 0 0 0 3px #ffffff55, inset 0 -6px 0 #00000015, 0 5px 0 var(--rim), 0 9px 18px #152c3f44; transition: transform 160ms cubic-bezier(.22,1,.36,1), filter 160ms ease, box-shadow 160ms ease; cursor: pointer; }
 .office-button > span { font-size: 32px; width: 32px; text-align: center; }
@@ -74,7 +74,7 @@
 .office-preparation .primary:disabled { opacity: .6; }
 .office-preparation .setup-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 16px; margin-bottom: 0; font-size: 12px; color: #705335; }
 .office-preparation .error-message { color: #9b3028; }
-@media (max-width: 1024px) { .home-actions { right: 4%; width: 48%; } .home-person { right: 49%; left: 0; } .office-logo { letter-spacing: -2px; } .office-logo > span { padding: 10px 16px 12px; gap: 4px; } .office-button { padding: 12px 16px; min-height: 72px; gap: 12px; } .employee-badge { left: 5%; right: 5%; } .employee-badge .badge-mug { display: none; } .desk-note { margin-top: 20px; } }
+@media (max-width: 1024px) { .home-actions { right: 4%; width: 48%; } .home-person { right: 49%; left: 0; } .office-button { padding: 12px 16px; min-height: 72px; gap: 12px; } .employee-badge { left: 5%; right: 5%; } .employee-badge .badge-mug { display: none; } .desk-note { margin-top: 20px; } }
 @media (max-height: 760px) and (min-width: 701px) { .office-logo { margin-bottom: 16px; font-size: 54px; }  .office-button { min-height: 64px; } .desk-note { margin-top: 16px; padding: 8px 16px; } .mode-folder { padding: 16px 24px; } .office-mode { padding: 12px 0; } }
 @media (max-width: 700px) { .is-home.arena { min-height: 700px; } .home-actions { top: 3%; right: 6%; left: 6%; width: auto; bottom: auto; justify-content: flex-start; z-index: 1; } .office-logo { font-size: 48px; margin-bottom: 24px; }  .office-buttons { gap: 12px; width: 100%; } .office-button { min-height: 60px; font-size: 19px; padding: 12px 16px; } .office-button > span { font-size: 25px; } .desk-note { display: none; } .home-person { inset: 45% 25% 9% -12%; } .employee-badge { bottom: -8%; left: 24%; right: 0; min-height: 60px; padding: 8px 12px; } .employee-badge strong { font-size: 18px; } .employee-badge div > span { font-size: 9px; } .badge-avatar { width: 32px; font-size: 28px; } .home-location { bottom: 16px; right: 6%; left: 6%; max-width: none; padding: 8px 12px; } .home-location div > span { font-size: 11px; } .mode-folder { padding: 16px; } .office-mode { padding: 12px 0; gap: 12px; } .office-mode strong { font-size: 20px; } .office-mode small { font-size: 13px; } .office-home:has(.mode-folder) .home-person { opacity: .28; pointer-events: none; } .folder-heading h2 { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .menu-panel { animation: none; } .office-home button { transition: none; } }
@@ -254,7 +254,7 @@
 .home-drawer b { margin-left: auto; font-size: 1.1em; }
 .home-drawer:hover, .home-drawer:focus-visible { background: #ffffff33; outline: 3px solid #fff8dc; outline-offset: 2px; }
 .home-title { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); width: min(44%, 560px); pointer-events: none; }
-.home-title .office-logo { margin: 0; transform: rotate(-2deg); }
+.home-title .office-logo { margin: 0; }
 .home-name { position: absolute; left: 24px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 10px 16px; background: #fff2d8e6; border: 3px solid #b78d62; border-radius: 10px; }
 .home-name small { font-size: 11px; letter-spacing: 1.2px; font-weight: 800; }
 .home-name strong { font-size: 20px; overflow-wrap: anywhere; }
@@ -320,3 +320,6 @@
 /* En ventanas bajas se compacta para que la lista conserve sitio. */
 @media (max-height: 700px) { .rooms-board { margin-top: 36px; padding-top: 16px; } .rooms-board .room-create { padding: 13px 10px 6px; } .rooms-board .room-create .room-new { font-size: 19px; } .rooms-board .rooms-title h2 { font-size: 24px; } .rooms-board .room-browser { gap: 8px; } }
 .rooms-board .room-note.is-error, .rooms-board .error-message { color: #9b3028; }
+
+/* En la pantalla inicial (escritorio y salas) no se ofrece el diagnóstico; F3 lo sigue abriendo. */
+.arena.is-home .stats button { display: none; }
