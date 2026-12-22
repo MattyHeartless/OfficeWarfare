@@ -26,7 +26,31 @@ export function bodyHeight(player: Pick<ArenaPlayer, 'state' | 'disguise'>) {
   return player.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight;
 }
 
-/** Caja que reciben los disparos. */
+/**
+ * Cuerpo que reciben las balas, medido sobre el personaje: [medio ancho, alto de abajo, alto de arriba, atrás, adelante],
+ * en metros y girado según hacia dónde mira. Agachado la cabeza se adelanta y queda por encima de la cápsula de movimiento.
+ */
+const bodyParts = {
+  standing: [[0.2, 0, 0.95, -0.17, 0.2], [0.28, 0.92, 1.53, -0.15, 0.17], [0.15, 1.53, 1.83, -0.14, 0.15]],
+  crouched: [[0.27, 0, 0.55, -0.22, 0.34], [0.3, 0.45, 1.05, -0.15, 0.34], [0.15, 1.02, 1.3, 0.11, 0.41]]
+} as const;
+
+/** Distancia a la que un rayo toca a la persona (null si pasa de largo). Disfrazada, cuenta la caja del objeto. */
+export function rayPlayer(origin: Vec3, direction: Vec3, player: ArenaPlayer, range: number): number | null {
+  if (player.disguise) return rayBox(origin, direction, hitBox(player), range);
+  const p = player.state.position, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw), dx = origin.x - p.x, dz = origin.z - p.z;
+  // El rayo se pasa a los ejes de la persona: x de lado, z hacia donde mira.
+  const from = { x: dx * cos - dz * sin, y: origin.y - p.y, z: dx * sin + dz * cos };
+  const to = { x: direction.x * cos - direction.z * sin, y: direction.y, z: direction.x * sin + direction.z * cos };
+  let nearest: number | null = null;
+  for (const [half, low, high, back, front] of bodyParts[player.state.crouched ? 'crouched' : 'standing']) {
+    const hit = rayBox(from, to, { id: player.id, min: { x: -half, y: low, z: back }, max: { x: half, y: high, z: front } }, nearest ?? range);
+    if (hit !== null) nearest = hit;
+  }
+  return nearest;
+}
+
+/** Caja que envuelve a la persona: golpes, explosiones y tazas. Las balas usan `rayPlayer`. */
 export function hitBox(player: ArenaPlayer): BoxCollider {
   const p = player.state.position, r = movementConfig.radius;
   if (player.disguise) return propBox(player.disguise.prop, p, player.disguise.yaw, player.id);

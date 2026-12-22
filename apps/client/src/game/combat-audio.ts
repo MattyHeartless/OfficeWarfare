@@ -3,7 +3,7 @@ import { weaponSlots } from '@office/game-config';
 import type { WeaponAssetId, WeaponAssetDefinition } from '@office/game-config/weapon-assets';
 import type { MovementState } from '@office/simulation';
 type Vec3 = MovementState['position'];
-import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls, sniperSoundUrls, obstacleSoundUrls } from '../assets/weapon-resources';
+import { weaponAudioUrls, weaponReloadUrls, weaponExtraAudioUrls, mugSoundUrls, mapSoundUrls, ejectionSoundUrls, jugSoundUrls, keyboardSoundUrls, teSientasSoundUrls, waterSoundUrls, stepSoundUrls, pickupSoundUrls, sniperSoundUrls, obstacleSoundUrls, heliSoundUrls, bazookaSoundUrls } from '../assets/weapon-resources';
 /** Volumen base, distancia de referencia y distancia máxima de cada sonido suelto. */
 const effectProfile: Record<string, { base: number; reference: number; maximum: number }> = {
   francotirador: { base: 1, reference: 30, maximum: 300 },
@@ -23,8 +23,15 @@ const effectProfile: Record<string, { base: number; reference: number; maximum: 
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`brazada_${i + 1}`, { base: 0.5, reference: 2, maximum: 16 }])),
   puerta_abrir: { base: 0.8, reference: 2, maximum: 18 }, puerta_cerrar: { base: 0.8, reference: 2, maximum: 18 },
   boton: { base: 0.7, reference: 1.5, maximum: 12 },
-  // Opcional: suena cuando exista `office-tower/sonidos/cristal_roto.wav`.
-  cristal_roto: { base: 0.9, reference: 4, maximum: 40 },
+  // Helicóptero: rotor (arranca, vuela, se apaga) y metralletas.
+  heli_arranque_rotor: { base: 0.8, reference: 12, maximum: 120 }, heli_vuelo: { base: 0.7, reference: 12, maximum: 130 }, heli_apagado: { base: 0.7, reference: 10, maximum: 90 }, heli_canon: { base: 0.8, reference: 12, maximum: 140 },
+  // El helicóptero al estrellarse (cuatro variantes).
+  ...Object.fromEntries(Array.from({length:4},(_, i)=>[`heli_explosion_${i+1}`,{base:1,reference:14,maximum:160}])),
+  // Bazooka: el cohete volando, su explosión y al echársela al hombro.
+  bazooka_vuelo: { base: 0.8, reference: 8, maximum: 120 }, bazooka_sacar: { base: 0.8, reference: 2, maximum: 15 },
+  ...Object.fromEntries(Array.from({ length: 3 }, (_, i) => [`bazooka_explosion_${i + 1}`, { base: 1, reference: 16, maximum: 220 }])),
+  // Ventana rota: cuatro variantes, se elige una al azar.
+  ...Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`cristal_roto_${i + 1}`, { base: 0.9, reference: 4, maximum: 40 }])),
   ascensor: { base: 0.8, reference: 2, maximum: 22 }, ascensor_viaje: { base: 0.8, reference: 3, maximum: 24 }, ascensor_llega: { base: 0.8, reference: 3, maximum: 24 }, ascensor_motor: { base: 0.35, reference: 3, maximum: 20 }
 };
 /** Un disparo llega más lejos que un ruido cualquiera: su volumen cae más despacio con la distancia. */
@@ -139,7 +146,7 @@ export class CombatAudio {
   private effectBuffers = new Map<string, AudioBuffer>();
   private reloadsStarted = 0;
   private reloadVoice: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private loop: ReturnType<CombatAudio['emit']> = null;
+  private loops = new Map<string, NonNullable<ReturnType<CombatAudio['emit']>>>();
   private decoding: Promise<void> | null = null;
   private voices = new Set<Voice>();
   private disposed = false;
@@ -165,7 +172,7 @@ export class CombatAudio {
     // Sonidos sueltos de un arma (el papel atorado de la impresora): opcionales.
     for(const [name,url] of Object.entries(weaponExtraAudioUrls)){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.extraBytes.set(name,await r.arrayBuffer());}
     // Sonidos de la taza: opcionales, si faltan la taza simplemente no suena.
-    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls,...sniperSoundUrls,...obstacleSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
+    for(const [name,url] of Object.entries({...mugSoundUrls,...mapSoundUrls,...ejectionSoundUrls,...jugSoundUrls,...keyboardSoundUrls,...teSientasSoundUrls,...stepSoundUrls,...pickupSoundUrls,...waterSoundUrls,...sniperSoundUrls,...obstacleSoundUrls,...heliSoundUrls,...bazookaSoundUrls})){const r=await fetch(url).catch(()=>null);if(r?.ok)audio.effectBytes.set(name,await r.arrayBuffer());}
     return audio;
   }
   async unlock() {
@@ -282,17 +289,17 @@ export class CombatAudio {
   /** Bucle (motor del ascensor): arranca, se acomoda cada cuadro y se detiene. */
   loopStart(name: string) {
     const buffer=this.effectBuffers.get(name);
-    if(this.disposed||this.context?.state!=='running'||!buffer||this.loop)return;
-    this.loop=this.emit(buffer,effectProfile[name]?.base??0.3,own(0.0001),true);
+    if(this.disposed||this.context?.state!=='running'||!buffer||this.loops.has(name))return;
+    const nodes=this.emit(buffer,effectProfile[name]?.base??0.3,own(0.0001),true);if(nodes)this.loops.set(name,nodes);
   }
   loopMove(name: string, source: Vec3, listener: Vec3, yaw: number, occlusion: number) {
-    const loop=this.loop,profile=effectProfile[name];if(!loop||!profile)return;
+    const loop=this.loops.get(name),profile=effectProfile[name];if(!loop||!profile)return;
     const shaped=shapeSound(shotMix(source,listener,yaw,false,profile.reference,profile.maximum),source,listener,yaw,occlusion);
     loop.gain.gain.value=shaped.gain*profile.base;loop.pan.pan.value=shaped.pan;loop.filter.frequency.value=shaped.cutoff;loop.echo.gain.value=shaped.echo;
   }
-  loopStop() {
-    const loop=this.loop;if(!loop)return;
-    this.loop=null;try{loop.source.stop();}catch{/* ya terminó */}loop.free();
+  /** Sin nombre detiene todos. */
+  loopStop(name?: string) {
+    for(const [key,loop] of [...this.loops]){if(name&&key!==name)continue;this.loops.delete(key);try{loop.source.stop();}catch{/* ya terminó */}loop.free();}
   }
   /** Papel atorado tras el último disparo de la impresora: suena unos instantes después, desde donde está el arma. */
   jam(weapon: WeaponAssetId, source: Vec3, listener: Vec3, yaw: number, local: boolean, occlusion: number) {

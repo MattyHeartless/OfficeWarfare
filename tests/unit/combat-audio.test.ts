@@ -21,7 +21,7 @@ for (const [weapon,file] of fireFiles) it(`el sonido de disparo ${file} de ${wea
   let peak=0,energy=0;for(let i=44;i<bytes.length;i+=2){const value=bytes.readInt16LE(i)/32768;peak=Math.max(peak,Math.abs(value));energy+=value*value;}
   const seconds=(bytes.length-44)/2/rate;
   // El rifle repite este sonido 10 veces por segundo: debe ser corto para no encimarse en un ruido.
-  expect(seconds).toBeGreaterThan(0.2);expect(seconds).toBeLessThan(weapon === 'ow-50' ? 3.2 : 0.8);
+  expect(seconds).toBeGreaterThan(0.2);expect(seconds).toBeLessThan(weapon === 'ow-50' || weapon === 'ow-bazooka' ? 3.2 : 0.8);
   expect(peak).toBeLessThan(0.95);expect(Math.sqrt(energy/((bytes.length-44)/2))).toBeGreaterThan(0.03);
 });
 it('una ráfaga suena pareja aunque los avisos del servidor lleguen disparejos',()=>{

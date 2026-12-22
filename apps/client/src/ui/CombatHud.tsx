@@ -7,6 +7,7 @@ import '../combat-hud.css';
 /** Siluetas simples de cada arma para la barra de armas. Usan el color del texto del botón. */
 const weaponIcons: Record<WeaponId, React.ReactNode> = {
   'ow-2000': <path d="M4 7a2 2 0 0 1 2-2h32a2 2 0 0 1 2 2v8H4zM11 15h14v3h-2l-3 15h-8l3-15h-4z" />,
+  'ow-bazooka': <path d="M2 8l5 2h27l6-3v10l-6-3H24l-1 8h-4l1-8h-5l-2 7H9l1-7H7l-5 2z" />,
   'ow-50': <path d="M1 17h9l2-3h8l1 3h20l2-2h5v4h-5l-2 2H22l-1 7h-5l1-7h-5l-3 3H4z" />,
   'ow-m4': <path d="M2 14h12l3-3h18l2 3h9v4h-9l-2 3h-6l-1 8h-6l1-8H14l-4 5H5l2-7H2z" />,
   'ow-engrapadora': <path d="M4 22l32-6 8 5v5H4zM6 12c4-3 22-6 30-3l-2 5-30 6z" />,
@@ -17,7 +18,7 @@ const weaponIcons: Record<WeaponId, React.ReactNode> = {
 };
 
 /** Etiqueta de cada arma en la barra; las dos últimas teclas del arma coinciden con la numeración del juego. */
-const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR', 'ow-50': 'OW-50', 'ow-teclado': 'TECLADO', 'ow-te-sientas': 'SIENTAS' };
+const weaponShort: Record<WeaponId, string> = { 'ow-2000': '2000', 'ow-m4': 'M4', 'ow-engrapadora': 'GRAPAS', 'ow-rayo': 'RAYO', 'ow-impresora': 'IMPR', 'ow-50': 'OW-50', 'ow-bazooka': 'BAZOOKA', 'ow-teclado': 'TECLADO', 'ow-te-sientas': 'SIENTAS' };
 
 function statusText(combat: CombatHUD): string {
   if (!combat.alive) return 'FUERA DE LA JUNTA';

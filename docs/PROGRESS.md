@@ -470,3 +470,13 @@ Objetivo: más peligro en el recorrido. Alcance: 8 tipos / 17 colocados, golpe q
 
 ## Vecindario completo para Todos contra todos (21 de diciembre)
 Elevador, cristales rompibles, luces, muebles y helipuerto. Decisión en `docs/adr/021-vecindario-elevador-cristales.md`, pruebas en `docs/TESTING.md`, límites en `docs/VECINDARIO.md`.
+
+## Bazooka y armas en el piso (22 de diciembre)
+Objetivo: un arma contra el helicóptero y armas que salgan al azar. Decisión en `docs/adr/023-bazooka-y-armas-en-el-piso.md`, pruebas en `docs/TESTING.md`. Pendiente: dos personas en línea y balance.
+
+## Cajas de golpe (22 de diciembre)
+Objetivo: que las balas peguen donde se ve. Decisión y límites en `docs/adr/024-cajas-de-golpe.md`.
+
+## Llave del helicóptero (2026-12-22)
+
+Llave del helicóptero (Vecindario): aparece tirada en un punto al azar, a 20 m o más del aparato; se recoge caminando encima y sin ella no enciende. Si quien la trae muere o sale, se cae ahí (pilotando, a un lado). Tirada 60 s, cambia de lugar. Cambia cada partida. Protocolo 41 (reiniciar el servidor). Lo decide el servidor (`packages/simulation/src/heli-key.ts`); el cliente solo la dibuja y avisa.

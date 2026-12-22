@@ -36,6 +36,7 @@ export { GrenadeSystem } from './grenade';
 export { PickupSystem, pickupSpots } from './pickups';
 export { applyDamage, regenerate } from './combat';
 export { rideMove, cabinShell } from './ride';
+export { canBoard, heliCamera, heliSeat, heliBoxes } from './helicopter';
 
 export { MapRuntime, createMapState, mapSolids, insideLift, liftHeight } from './map-runtime';
 export { airTicks, headUnderWater, waterSurface } from './water';

@@ -1,5 +1,5 @@
 import { defaultHuntSettings } from '@office/game-config/prop-hunt';
-import { maps, mapIds, isTower, isBalneario, isVecindario, isHuntMap, towerData } from '@office/game-config/maps';
+import { maps, mapIds, isTower, isBalneario, isVecindario, isEscritorios, isHuntMap, towerData } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -69,7 +69,7 @@ export function App() {
   const [loadedMap, setLoadedMap] = useState<MapId | null>(null);
   const [sceneAttempt, setSceneAttempt] = useState(0);
   const inTower = isTower(selectedMap), propHunt = isHuntMap(selectedMap);
-  const flatArea = isBalneario(selectedMap) ? 'Alberca y palapas' : isVecindario(selectedMap) ? 'Calles y casas' : 'Piso corporativo';
+  const flatArea = isBalneario(selectedMap) ? 'Alberca y palapas' : isVecindario(selectedMap) ? 'Calles y casas' : isEscritorios(selectedMap) ? 'Mesas y cosas gigantes' : 'Piso corporativo';
 
   const canvasRef = useRef<HTMLDivElement>(null);
 

@@ -1,7 +1,8 @@
 import { strike } from './combat';
+import { hitBox, rayPlayer } from './hunt-rules';
 import { stepWaterBullets } from './water-bullets';
 import type { WaterBullet } from './water-bullets';
-import { combatConfig, waterConfig, grenadeConfig } from '@office/game-config';
+import { combatConfig, waterConfig, grenadeConfig, fallConfig, heliConfig } from '@office/game-config';
 import { airTicks, headUnderWater } from './water';
 import { cleanLoadout, meleeWeapons, weaponSlots } from '@office/game-config';
 import type { WeaponId } from '@office/game-config';
@@ -10,7 +11,7 @@ import { defaultCharacterLook } from '@office/game-config/characters';
 import type { CharacterLook } from '@office/game-config/characters';
 import { movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
-import { maps, isArena, isHuntMap, isBalneario, isPayroll } from '@office/game-config/maps';
+import { maps, isArena, isHuntMap, isBalneario, isPayroll, isVecindario, heliSpawn } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { MapRuntime } from './map-runtime';
 import { neutralInput } from '@office/protocol';
@@ -28,7 +29,9 @@ import { propHalf } from './prop-layout';
 import { canOccupy } from './collision';
 import { createCombatState, stepCombat, regenerate } from './combat';
 import { GrenadeSystem } from './grenade';
-import { PickupSystem, pickupSpots } from './pickups';
+import { RocketSystem } from './rocket';
+import { PickupSystem, pickupSpots, dropFound } from './pickups';
+import { HeliKey } from './heli-key';
 import { defaultFfaSettings, ffaChoices, ffaConfig, ffaMaps, huntMaps } from '@office/game-config/ffa';
 import type { FfaSettings, FfaSettingsChange } from '@office/game-config/ffa';
 import type { Vec3 } from '@office/shared';
@@ -55,8 +58,10 @@ export class ArenaSimulation {
   payroll: PayrollRun | undefined;
   readonly lobby: LobbyState | undefined;
   readonly grenades = new GrenadeSystem();
+  readonly rockets = new RocketSystem();
   private waterBullets: WaterBullet[] = [];
-  readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem; readonly jugs: PickupSystem;
+  private readonly heliKey: HeliKey;
+  readonly vests: PickupSystem; readonly mugs: PickupSystem; readonly medkits: PickupSystem; readonly jugs: PickupSystem; readonly snipers: PickupSystem; readonly bazookas: PickupSystem;
   private readonly respawnForever = 30 * 3600 * 30;
   private readonly spawnSelector: SpawnSelector;
   private readonly botDriver: BotDriver;
@@ -69,8 +74,9 @@ export class ArenaSimulation {
   }
   constructor(id: MapId = 'corporate-floor-practice', seed = 1, withLobby = false) {
     this.spawnSelector = new SpawnSelector(seed); this.botDriver = new BotDriver(seed);
-    this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed); this.jugs = new PickupSystem('jug', seed);
+    this.vests = new PickupSystem('vest', seed); this.mugs = new PickupSystem('mug', seed); this.medkits = new PickupSystem('medkit', seed); this.jugs = new PickupSystem('jug', seed); this.snipers = new PickupSystem('sniper', seed + 1); this.bazookas = new PickupSystem('bazooka', seed + 2);
     this.map = maps[id]; this.environment = new MapRuntime(id); this.resetVests();
+    this.heliKey = new HeliKey(seed); this.resetKey();
     if (withLobby) this.lobby = { phase: 'lobby', host: '', ready: [], round: 0, settings: { ...defaultHuntSettings }, maxPlayers: networkConfig.defaultPlayers };
     this.seed = seed; this.withLobby = withLobby;
     if (isHuntMap(id)) { this.hunt = this.newHunt(id); this.environment.seed = this.hunt.state.seed; }
@@ -152,12 +158,21 @@ export class ArenaSimulation {
   /** En Prop Hunt no hay chalecos. */
   private resetVests() {
     const none = !!this.hunt || isHuntMap(this.map.id) || isPayroll(this.map.id);
-    for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isArena(this.map.id)));
+    for (const system of [this.vests, this.mugs, this.medkits, this.jugs, this.snipers, this.bazookas]) system.reset(none ? [] : pickupSpots(system.kind, this.map.spawns, isArena(this.map.id)));
+  }
+  /** La llave del helicóptero cambia de lugar en cada partida. */
+  private resetKey() {
+    const spawn = heliSpawn(this.map.id);
+    if (spawn) this.environment.state.key = this.heliKey.place(this.map.spawns, spawn, this.tick);
+  }
+  private stepKey() {
+    const { key, heli } = this.environment.state, spawn = heliSpawn(this.map.id);
+    if (key && heli && spawn) this.heliKey.step(key, heli, spawn, this.map.spawns, [...this.players.values()], this.environment.solidsWithoutHeli(this.tick), this.tick);
   }
   private resetPlayers() {
-    this.environment = new MapRuntime(this.map.id); this.grenades.clear(); this.resetVests();
+    this.environment = new MapRuntime(this.map.id); this.grenades.clear(), this.rockets.clear(); this.resetVests(); this.resetKey();
     for (const p of this.players.values()) {
-      p.combat = createCombatState(this.tick); p.points = 0;
+      dropFound(p); p.combat = createCombatState(this.tick); p.points = 0;
       p.state = createMovementState(this.map.spawns[p.slot % this.map.spawns.length]!);
       p.yaw = this.map.spawnYaw; p.pitch = 0;
     }
@@ -199,7 +214,7 @@ export class ArenaSimulation {
       .sort((a, b) => b.eliminations - a.eliminations || a.deaths - b.deaths || a.id.localeCompare(b.id));
     const eligible = ranking.filter(p => this.players.has(p.id));
     const winners = reason === 'players' || reason === 'loading' ? [] : eligible.filter(p => p.eliminations === eligible[0]?.eliminations).map(p => p.id);
-    ffa.result = { reason, winners, ranking: ranking.slice(0, 128) }; lobby.phase = 'results'; this.grenades.clear();
+    ffa.result = { reason, winners, ranking: ranking.slice(0, 128) }; lobby.phase = 'results'; this.grenades.clear(), this.rockets.clear();
     if (reason !== 'loading') this.matchSummary = { mode: 'ffa', completed: reason !== 'players', players: [...this.players.values()].map(p => ({
       id: p.id, eliminations: p.combat.eliminations, finds: 0, survived: 0, winner: p.combat.eliminations > 0 && winners.includes(p.id) })) };
   }
@@ -267,7 +282,7 @@ export class ArenaSimulation {
     if (!lobby || id !== lobby.host || !['loading', 'countdown', 'playing'].includes(lobby.phase)) return;
     lobby.phase = 'lobby'; lobby.ready = []; lobby.round = 0;
     if (lobby.ffa) { lobby.ffa.result = null; lobby.ffa.loaded = []; lobby.ffa.endsTick = 0; lobby.ffa.deadlineTick = 0; }
-    this.matchSummary = null; this.grenades.clear(); this.waterBullets = [];
+    this.matchSummary = null; this.grenades.clear(), this.rockets.clear(); this.waterBullets = [];
     this.resetPlayers();
     if (this.hunt) { this.hunt.reset([...this.players.values()]); this.environment.seed = this.hunt.state.seed; }
   }
@@ -296,11 +311,11 @@ export class ArenaSimulation {
       ffa.deadlineTick = this.tick + ffaConfig.loadingSeconds * networkConfig.simulationHz;
       lobby.phase = 'loading'; lobby.ready = []; lobby.round = 1; return true;
     }
-    lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1; this.grenades.clear();
+    lobby.phase = 'playing'; lobby.ready = []; lobby.round = 1; this.grenades.clear(), this.rockets.clear();
     this.hunt?.newMatch(lobby.settings);
     const players = [...this.players.values()];
     for (const player of players) {
-      player.combat = createCombatState(this.tick); player.points = 0;
+      dropFound(player); player.combat = createCombatState(this.tick); player.points = 0;
       player.state = createMovementState(this.map.spawns[player.slot % this.map.spawns.length]!);
       player.yaw = this.map.spawnYaw; player.pitch = 0;
     }
@@ -334,6 +349,8 @@ export class ArenaSimulation {
   removePlayer(id: string) {
     const leaving = this.players.get(id);
     if (leaving && this.lobby?.ffa && this.lobby.phase !== 'lobby' && this.lobby.phase !== 'results') this.departed.push({ id, name: leaving.name, eliminations: leaving.combat.eliminations, deaths: leaving.combat.deaths });
+    const { key, heli } = this.environment.state;
+    if (leaving && key?.holder === id && heli) this.heliKey.drop(key, leaving, heli, this.environment.solidsWithoutHeli(this.tick), this.tick);
     this.players.delete(id); this.botDriver.remove(id); this.payroll?.remove(id); this.picks.delete(id); this.lastSpawns.delete(id); this.environment.remove(id); this.hunt?.remove(id); this.grenades.remove(id);
     if (!this.lobby) return;
     this.lobby.ready = this.lobby.ready.filter(other => other !== id);
@@ -368,7 +385,7 @@ export class ArenaSimulation {
     // En la sala de espera y en el podio nadie se mueve ni dispara.
     if (this.lobby && this.lobby.phase !== 'playing') {
       for (const [id, input] of received) { const p = this.players.get(id); if (p) p.lastProcessedSequence = input.sequence; }
-      this.grenades.clear(); this.waterBullets = [];
+      this.grenades.clear(), this.rockets.clear(); this.waterBullets = [];
       return;
     }
     // Los bots «teclean» igual que las personas: sus entradas se suman a las que llegaron.
@@ -380,7 +397,7 @@ export class ArenaSimulation {
       if (finished && this.lobby) {
         const players = [...this.players.values()];
         if (this.lobby.round < this.lobby.settings.rounds && players.filter(p => p.connected).length >= huntConfig.minPlayers) {
-          this.lobby.round++; this.grenades.clear(); this.waterBullets = [];
+          this.lobby.round++; this.grenades.clear(), this.rockets.clear(); this.waterBullets = [];
           this.hunt.startRound(this.tick, players, this.map.spawns); this.environment.seed = this.hunt.state.seed;
         } else {
           const best = Math.max(0, ...players.map(p => p.points ?? 0));
@@ -391,6 +408,9 @@ export class ArenaSimulation {
         return;
       }
     }
+    this.stepKey();
+    this.environment.fly([...this.players.values()], inputs, this.tick, { hitBox, rayPlayer, strike: (pilot, target, amount, origin) => strike(pilot, target, amount, origin, this.tick) });
+    const pilot = this.environment.state.heli?.pilot;
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       let input = inputs.get(player.id);
       // Aturdido por una explosión: lo que mandó se cambia por pasos al azar (el cliente calcula los mismos).
@@ -403,18 +423,22 @@ export class ArenaSimulation {
           const spawn = this.chooseSpawn(solids, others, player.id);
           if (spawn) {
             const { eliminations, deaths, shots, reloads, lastElimination } = player.combat;
+            dropFound(player);
             player.combat = { ...createCombatState(this.tick), eliminations, deaths, shots, reloads, lastElimination };
-            player.state = createMovementState(spawn); player.yaw = this.map.spawnYaw; player.pitch = 0;
+            player.state = createMovementState(spawn); this.falls.delete(player.id); player.yaw = this.map.spawnYaw; player.pitch = 0;
             this.lastSpawns.set(player.id, { ...spawn });
           }
         }
         continue;
       }
+      // Quien pilota no camina: el helicóptero ya lo movió.
+      if (player.id === pilot) { this.falls.delete(player.id); if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; } continue; }
       const intent = input ?? { ...neutralInput(player.lastProcessedSequence, player.yaw, player.pitch), jump: player.state.jumpHeld };
       if (input) this.environment.use(player, input, this.tick, [...this.players.values()]);
       const solids = [...this.environment.solids(this.tick), ...[...this.players.values()].filter((p) => p.id !== player.id && p.combat.alive).map(playerCollider)];
       if (input) this.hunt?.use(player, input, solids);
       if (!this.environment.carry(player, intent, this.hunt?.state.phase)) player.state = movePlayer(player, this.hunt?.state.phase, player.state, intent, solids, this.map.stepHeight, this.map.water, !!this.payroll);
+      this.land(player);
       this.breathe(player);
       if (input) { player.yaw = input.yaw; player.pitch = input.pitch; player.lastProcessedSequence = input.sequence; }
     }
@@ -430,9 +454,10 @@ export class ArenaSimulation {
     // Movimiento primero; combate despues. Una eliminacion se aplica una sola vez.
     for (const player of [...this.players.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       if (!this.hunt) regenerate(player, this.tick);
+      if (player.id === pilot) continue;
       this.grenades.request(player, inputs.get(player.id), this.tick, this.hunt);
       stepCombat(player, inputs.get(player.id), [...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt,
-        this.map.water && { water: this.map.water, launch: (bullet) => this.waterBullets.push(bullet) });
+        this.map.water && { water: this.map.water, launch: (bullet) => this.waterBullets.push(bullet) }, this.environment.vehicle(player.id, this.tick), (range) => this.rockets.launch(player, range));
       // Un balazo o golpe que llega a un cristal lo rompe (la bala se queda en él).
       const shot = player.combat.lastShot;
       if (shot && shot.tick === this.tick) this.environment.shatter(shot.origin, shot.point);
@@ -441,11 +466,38 @@ export class ArenaSimulation {
     if (this.waterBullets.length) this.waterBullets = stepWaterBullets(this.waterBullets, [...this.players.values()], this.map.water ?? [], !!this.hunt,
       (bullet, target) => { strike(this.players.get(bullet.ownerId), target, bullet.damage, bullet.origin, this.tick, this.hunt); });
     if (this.ffaLimit()) return;
+    this.rockets.step([...this.players.values()], this.environment, this.tick, this.hunt);
+    if (this.ffaLimit()) return;
     this.grenades.step([...this.players.values()], this.environment.solids(this.tick), this.tick, this.hunt);
-    for (const g of this.grenades.list) if (g.exploded && g.kind !== 'jug') this.environment.blast(g.position, grenadeConfig.blastRadius * 0.6);
+    for (const g of this.grenades.list) if (g.exploded && g.kind !== 'jug') {
+      this.environment.blast(g.position, grenadeConfig.blastRadius * 0.6);
+      // Cada explosión le pega al helicóptero una sola vez.
+      if (this.blasted.has(g.id)) continue;
+      this.blasted.add(g.id);
+      const owner = this.grenades.ownerOf(g.id), thrower = owner ? this.players.get(owner) : undefined;
+      if (thrower && this.environment.blastHeli(g.position, grenadeConfig.blastRadius, heliConfig.grenade, thrower.id, this.tick)) thrower.combat.hitTick = this.tick;
+    }
     for (const system of [this.vests, this.mugs, this.medkits, this.jugs]) system.step([...this.players.values()], this.tick);
+    // En «Solo cuerpo a cuerpo» no hay armas de fuego tiradas.
+    if (!this.lobby?.ffa?.settings.meleeOnly) for (const system of [this.snipers, this.bazookas]) system.step([...this.players.values()], this.tick);
     for (const player of this.players.values()) this.grenades.recharge(player, this.tick);
     this.ffaLimit();
+  }
+  /** Altura máxima de cada quien desde que dejó el piso: al tocarlo, lo que cayó de más le hace daño (Vecindario). */
+  private falls = new Map<string, number>();
+  private blasted = new Set<number>();
+  private land(player: ArenaPlayer) {
+    const { grounded, position } = player.state, peak = this.falls.get(player.id);
+    if (!isVecindario(this.map.id) || this.environment.state.lift.riders.includes(player.id)) { this.falls.delete(player.id); return; }
+    if (!grounded) { this.falls.set(player.id, Math.max(peak ?? position.y, position.y)); return; }
+    this.falls.delete(player.id);
+    const extra = peak === undefined ? 0 : peak - position.y - fallConfig.safeHeight;
+    if (extra <= 0) return;
+    const c = player.combat, damage = Math.min(c.health, Math.round(extra * fallConfig.damagePerMeter));
+    c.health -= damage; c.lastDamage = { tick: this.tick, origin: { ...position }, amount: damage };
+    if (c.health > 0) return;
+    c.alive = false; c.deaths++; c.state = 'Empty'; c.respawnTick = this.tick + airTicks(combatConfig.respawnSeconds);
+    c.lastElimination = { tick: this.tick, byId: player.id, byName: player.name, cause: 'fall' };
   }
   /** Bajo el agua se gasta el aire; sin aire se pierde vida (el chaleco no ayuda). En Prop Hunt no llega a matar. */
   private breathe(player: ArenaPlayer) {

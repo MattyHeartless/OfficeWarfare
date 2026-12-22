@@ -24,6 +24,8 @@ export class MovementPredictor {
   liftInterior: readonly [number, number, number, number] | undefined;
   constructor(state: MovementState, public stepHeight = 0) { this.state = structuredClone(state); }
   reset(state: MovementState, acknowledged: number) { this.state = structuredClone(state); this.pending = []; this.nextSequence = acknowledged + 1; }
+  /** Pilotando: se copia lo del servidor sin rebobinar los números de entrada. */
+  follow(state: MovementState) { this.state = structuredClone(state); this.pending = []; }
   predict(input: PlayerInput, solids: readonly BoxCollider[], ride?: number): MovementState {
     if (this.pending.length >= networkConfig.maxPendingInputs) return this.state;
     this.pending.push(input); this.nextSequence = input.sequence + 1;

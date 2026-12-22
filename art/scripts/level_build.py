@@ -26,6 +26,12 @@ doors, spawns, items = [], [], []
 # PH = edificio para prop hunt: sin muebles sueltos (los pone el juego al azar)
 PH = globals().get("PH", False)
 NAME, DATA = ("OWNivelPH", "nivelPH") if PH else ("OWNivel", "nivel")
+# VEC = (x, y, z): versión para el Vecindario (ver torre_vecindario_build.py).
+VEC = globals().get("VEC")
+panes, pane_objs = [], []
+if VEC:
+    import tempfile
+    NAME, DATA, TEX = "OWTorre", "torre", tempfile.mkdtemp()
 LOOSE = ["chair", "desk", "cabinet", "shelf", "plant", "water_cooler",
          "printer", "trash", "sofa", "table", "crate", "tp_barricade",
          "wet_floor", "broom", "mop_bucket", "ladder", "barrel", "workbench",
@@ -219,6 +225,8 @@ SIGNS = {  # nombre: (lineas, fondo, letra)
     "llamar": ("LLAMAR|ASCENSOR", "#2e7d32", "#ffffff"),
     "capacidad": ("CUPO MÁXIMO|6 EMPLEADOS|o 1 jefe", "#eeeeee", "#111111"),
 }
+if VEC:
+    SIGNS["b7"] = ("A|AZOTEA", "#2e7d32", "#ffffff")
 CW, CH, COLS = 512, 320, 4
 ROWS = math.ceil(len(SIGNS) / COLS)
 
@@ -340,9 +348,13 @@ def window_wall(inner, axis, pos, a, b):
             box(mat, pos + off, c, z0, t, w, z1 - z0)
 
     inward = -0.08 if pos > 0 else 0.08
+    # La entrada del Vecindario: un vano de la planta baja, en la fachada que da a la calle.
+    door = 4 if VEC and state["floor"] == 0 and axis == "x" and pos > 0 else None
+    gap = None if door is None else (a + door * step + 0.4, a + (door + 1) * step - 0.4)
     for z0, z1 in ((0.0, 0.9), (2.65, 3.4)):
-        seg("fachada", a, b, z0, z1, 0.24)
-        seg(inner, a, b, z0, z1, 0.08, inward * 1.7)
+        for s0, s1 in ([(a, b)] if gap is None or z0 else [(a, gap[0]), (gap[1], b)]):
+            seg("fachada", s0, s1, z0, z1, 0.24)
+            seg(inner, s0, s1, z0, z1, 0.08, inward * 1.7)
     for i in range(n + 1):
         c = a + i * step
         seg("fachada", max(a, c - 0.4), min(b, c + 0.4), 0.9, 2.65, 0.24)
@@ -350,14 +362,57 @@ def window_wall(inner, axis, pos, a, b):
             inward * 1.7)
     for i in range(n):
         u0, u1 = a + i * step + 0.4, a + (i + 1) * step - 0.4
-        seg("vidrio", u0, u1, 0.9, 2.65, 0.03)
+        if i == door:
+            entrance(u0, u1, pos)
+            continue
+        if VEC:
+            pane(axis, pos, u0, u1)
+        else:
+            seg("vidrio", u0, u1, 0.9, 2.65, 0.03)
         seg("metal_oscuro", (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, 0.9,
             2.65, 0.07)
         seg("metal", u0, u1, 0.9, 0.96, 0.3)
-    if axis == "x":
-        solid(a, pos - 0.14, 0, b, pos + 0.14, 3.4)
-    else:
-        solid(pos - 0.14, a, 0, pos + 0.14, b, 3.4)
+    def hard(u0, u1, z0, z1):
+        if axis == "x":
+            solid(u0, pos - 0.14, z0, u1, pos + 0.14, z1)
+        else:
+            solid(pos - 0.14, u0, z0, pos + 0.14, u1, z1)
+    if not VEC:
+        hard(a, b, 0, 3.4)
+        return
+    # Con cristales rompibles solo es macizo lo que no es vidrio; el vidrio lo suma el juego mientras siga entero.
+    for s0, s1 in ([(a, b)] if gap is None else [(a, gap[0]), (gap[1], b)]):
+        hard(s0, s1, 0, 0.9)
+    hard(a, b, 2.65, 3.4)
+    for i in range(n + 1):
+        c = a + i * step
+        hard(max(a, c - 0.4), min(b, c + 0.4), 0.9, 2.65)
+
+
+def pane(axis, pos, u0, u1):
+    """Un cristal suelto (su propio objeto) para poder romperlo."""
+    c, w, z = (u0 + u1) / 2, u1 - u0, state["z"]
+    size = (w, 0.05, 1.75) if axis == "x" else (0.05, w, 1.75)
+    centre = (c, pos, 0.0) if axis == "x" else (pos, c, 0.0)
+    name = f"Cristal_T{len(panes)}"
+    o = door_object(name, (centre[0], centre[1], z + 1.775), [("vidrio", (0, 0, 0), size)])
+    pane_objs.append((o, state["floor"]))
+    x0, x1 = centre[0] - size[0] / 2, centre[0] + size[0] / 2
+    y0, y1 = centre[1] - size[1] / 2, centre[1] + size[1] / 2
+    panes.append({"id": f"T{len(panes)}", "caja": [x0, z + 0.9, -y1, x1, z + 2.65, -y0]})
+
+
+def entrance(u0, u1, pos):
+    """Puerta doble de la calle; abre hacia adentro."""
+    mid = (u0 + u1) / 2
+    box("fachada", mid, pos, 2.3, u1 - u0, 0.24, 0.35, col=True)
+    name = "Puerta_Entrada"
+    half = (u1 - u0) / 2 - 0.01
+    left = door_object(f"{name}_A", (u0, pos, state["z"]), leaf_parts((1, 0), half, "azul"))
+    right = door_object(f"{name}_B", (u1, pos, state["z"]), leaf_parts((-1, 0), half, "azul"))
+    doors.append({"nombre": name, "piso": 0, "tipo": "doble",
+                  "objs": [(left, "rot", math.radians(-95)), (right, "rot", math.radians(95))],
+                  "caja": closed_box(u0, pos - 0.08, u1, pos + 0.08), "centro": [mid, 1.1, -pos]})
 
 
 def slab(mat, x0, y0, x1, y1, collide=True):
@@ -524,7 +579,7 @@ def shell(n):
     swing_door("Escalera", 10, 3.4, (0, -1), 1.2, 95, "azul")
     swing_door("Cuarto", 10, -5.0, (0, 1), 1.2, -95, "madera")
     elevator()
-    stairs(top)
+    stairs(top and not VEC)
 
     if not top:
         # oficina privada (esquina noroeste)
@@ -589,14 +644,40 @@ for n, kind, x, y in item_floors:
 covers = add_covers()
 cabin()
 set_floor(6)                                   # azotea (grupo aparte)
-slab("concreto", -15, -10, 15, 10, collide=False)
-for x, y in ((-9, -4), (-3, 5), (6, -5)):
-    box("metal", x, y, 0, 2.4, 1.8, 1.0)
-    cyl("metal_oscuro", x, y, 1.0, 0.7, 0.15, 14)
-box("metal_oscuro", 0, -10.1, 0.0, 12, 0.2, 2.2)
-sign("fachada", 0, -10.22, 1.1, "-y", 3.4)
-cyl("metal", 12, 7, 0, 0.08, 3.5, 8)
-ball("led_rojo", 12, 7, 3.55, 0.14)
+if not VEC:
+    slab("concreto", -15, -10, 15, 10, collide=False)
+    for x, y in ((-9, -4), (-3, 5), (6, -5)):
+        box("metal", x, y, 0, 2.4, 1.8, 1.0)
+        cyl("metal_oscuro", x, y, 1.0, 0.7, 0.15, 14)
+    box("metal_oscuro", 0, -10.1, 0.0, 12, 0.2, 2.2)
+    sign("fachada", 0, -10.22, 1.1, "-y", 3.4)
+    cyl("metal", 12, 7, 0, 0.08, 3.5, 8)
+    ball("led_rojo", 12, 7, 3.55, 0.14)
+else:
+    # Azotea transitable con helipuerto. Hueco de la escalera: x 10..15, y 3.6..10.
+    slab("concreto", -15, -10, 10, 10)
+    slab("concreto", 10, -10, 15, -2)
+    slab("concreto", 10, -2, 12, 2)
+    solid(12, -2, -0.2, 15, 2, 0.0)
+    slab("concreto", 10, 2, 15, 3.6)
+    for y in (-10, 10):
+        wall("fachada", -15.12, y, 15.12, y, 0, 1.1, 0.24)
+    for x in (-15, 15):
+        wall("fachada", x, -10, x, 10, 0, 1.1, 0.24)
+    wall("metal", 10.0, 3.6, 12.45, 3.6, 0, 1.05, 0.08)      # barandal (el segundo tramo llega por x 12.5..15)
+    wall("metal", 10.0, 3.6, 10.0, 10.0, 0, 1.05, 0.08)
+    elevator()                                                # caseta del elevador
+    wall("pared_admin", 12.1, -2.0, 15.0, -2.0)
+    wall("pared_admin", 12.1, 2.0, 15.0, 2.0)
+    wall("pared_admin", 15.0, -2.0, 15.0, 2.0)
+    box("losa", 13.5, 0, 3.4, 3.2, 4.2, 0.2, col=True)
+    for i in range(48):                                       # círculo y la H del helipuerto
+        ang = i / 48 * math.tau
+        box("amarillo", -3 + math.cos(ang) * 8.6, math.sin(ang) * 8.6, 0.0, 0.9, 0.35, 0.012, rz=math.degrees(ang) + 90)
+    for dx in (-2.2, 2.2):
+        box("blanco", -3 + dx, 0, 0.0, 0.9, 6.0, 0.014)
+    box("blanco", -3, 0, 0.0, 3.6, 0.9, 0.014)
+    sign("fachada", -3, 10.14, -0.9, "+y", 6.0)
 
 
 # ------------------------------------------------------------ crear objetos
@@ -612,6 +693,10 @@ for n, name in enumerate([*NAMES, "Azotea"]):
 cab = bpy.data.objects.new("Cabina", None)
 scene.collection.objects.link(cab)
 cab.parent = level
+for o, floor in pane_objs:
+    o.parent = roots[floor]
+if VEC:
+    level.location = VEC
 for label, y in (("A", -0.5), ("B", 0.5)):
     leaf = door_object(f"Cabina_Puerta_{label}", (12.15, y, 0.0), [
         ("metal", (0, 0, 1.205), (0.04, 1.0, 2.41)),
@@ -746,10 +831,34 @@ data = {
     "objetos": items,
     "ascensor": elevator_data(),
 }
+if VEC:
+    cx, cy, dz = VEC
+
+    def at(p):
+        return [round(p[0] + cx, 3), round(p[1] + dz, 3), round(p[2] - cy, 3)]
+
+    def boxed(b):
+        return at(b[:3]) + at(b[3:])
+
+    data["colisiones"] = [boxed(b) for b in data["colisiones"]]
+    for d in data["puertas"]:
+        d["caja"], d["centro"] = boxed(d["caja"]), at(d["centro"])
+    data["apariciones"] = [{**a, "pos": at(a["pos"])} for a in data["apariciones"]]
+    lift = data["ascensor"]
+    i = lift["interior"]
+    lift["interior"] = [round(i[0] + cx, 3), round(i[1] - cy, 3), round(i[2] + cx, 3), round(i[3] - cy, 3)]
+    for b in lift["botones"]:
+        b["pos"] = at(b["pos"])
+    lift["pisos"] = [{"y": round(n * FH + dz, 3)} for n in range(7)]
+    data["cristales"] = [{"id": c["id"], "caja": boxed(c["caja"])} for c in panes]
+    data["luces"] = [{"pos": at([x, n * FH + 3.2, -y]), "tipo": "interior"} for n in range(6)
+                     for x, y in [(x, y) for x in (-11, -5, 1, 7) for y in (-6, 0, 6)] + [(12.5, -6)]]
+    data["helicoptero"] = {"x": cx - 3, "y": round(6 * FH + dz, 3), "z": cy, "yaw": round(math.pi / 2, 5)}
 with open(f"{EXP}/{DATA}.json", "w") as f:
     json.dump(data, f, separators=(",", ":"), ensure_ascii=False)
 bpy.ops.object.select_all(action="DESELECT")
-bpy.ops.wm.save_as_mainfile(filepath=f"{ROOT}/blender/{NAME}.blend")
+if not VEC:          # el .blend guardaría rutas personales
+    bpy.ops.wm.save_as_mainfile(filepath=f"{ROOT}/blender/{NAME}.blend")
 result = {
     "kb": os.path.getsize(path) // 1024, "clips": n_clips,
     "puertas": len(doors), "colisiones": len(colliders),

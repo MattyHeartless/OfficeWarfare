@@ -4,8 +4,9 @@ Se ejecuta dentro de level_build.py. Coordenadas de Blender; el hueco ocupa
 x 12..15, y -2..2 en todos los pisos.
 """
 BTN_W, BTN_H = 0.34, 0.2125
+LIFT_FLOORS = 7 if globals().get("VEC") else 6   # en el Vecindario también llega a la azotea
 CAB_BUTTONS = [(k, 1.45 + (-0.19 if k % 2 == 0 else 0.19), 1.02 + (k // 2) * 0.25)
-               for k in range(6)]          # (piso, y, z del centro)
+               for k in range(LIFT_FLOORS)]          # (piso, y, z del centro)
 CALL_Y, CALL_Z = 1.42, 1.18
 
 
@@ -24,7 +25,7 @@ def cabin():
     for y in (-1.43, 1.43):                                      # frente
         box("metal", 12.19, y, 0, 0.02, 0.9, 2.9)
     box("metal", 12.19, 0, 2.4, 0.02, 2.0, 0.5)
-    box("plastico_negro", 12.205, 1.45, 0.86, 0.01, 0.8, 0.82)   # botonera
+    box("plastico_negro", 12.205, 1.45, 0.86, 0.01, 0.8, 0.82 if LIFT_FLOORS == 6 else 1.07)   # botonera
     for k, y, z in CAB_BUTTONS:
         sign("b%d" % (k + 1), 12.213, y, z, "+x", BTN_W)
     sign("capacidad", 12.205, -1.45, 1.6, "+x", 0.7)
@@ -46,11 +47,11 @@ def elevator_data():
                 "normal": [1, 0, 0]} for k, y, z in CAB_BUTTONS]
     buttons += [{"tipo": "llamar", "piso": n,
                  "pos": [11.845, n * FH + CALL_Z, -CALL_Y],
-                 "normal": [-1, 0, 0]} for n in range(6)]
+                 "normal": [-1, 0, 0]} for n in range(LIFT_FLOORS)]
     return {
         "nodo": "Cabina",
         "interior": [12.21, -1.87, 14.7, 1.87],      # minX, minZ, maxX, maxZ
         "botones": buttons, "tamanoBoton": [BTN_W, BTN_H],
         "indicadorCabina": [12.205, 2.64, 0],
-        "indicadores": [[11.865, n * FH + 2.62, 0] for n in range(6)],
+        "indicadores": [[11.865, n * FH + 2.62, 0] for n in range(LIFT_FLOORS)],
     }

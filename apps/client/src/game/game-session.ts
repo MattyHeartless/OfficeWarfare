@@ -5,7 +5,7 @@ import { nominaObstaculos, obstaculoCiclo, obstaculoConfig, obstaculoCruce, obst
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell, pickupSpots } from '@office/simulation';
+import { createMovementState, ArenaSimulation, aimOrigin, liftHeight, cabinShell, pickupSpots, heliCamera } from '@office/simulation';
 import { createPickupEffects } from './pickup-effects';
 import { createEjections } from './ejections';
 import { createJugEffects } from './jug-effects';
@@ -17,7 +17,7 @@ import type { PickupKind } from '@office/game-config';
 import { createPropView } from './prop-view';
 import { HuntPresentation } from './hunt-presentation';
 import type { HuntHUD } from './hunt-presentation';
-import { isTower, isArena, isBalneario, isVecindario, isHuntMap, isPayroll, liftSpec } from '@office/game-config/maps';
+import { isTower, isArena, isBalneario, isVecindario, isEscritorios, isHuntMap, isPayroll, liftSpec, heliSpawn } from '@office/game-config/maps';
 import { createNominaScene } from './nomina-scene';
 import { PayrollSong } from './payroll-song';
 import { nominaData } from '@office/game-config/nomina-data';
@@ -34,6 +34,10 @@ import type { MapId } from '@office/game-config/maps';
 import { createBuildingScene } from './building-scene';
 import { createBalnearioScene } from './balneario-scene';
 import { createVecindarioScene } from './vecindario-scene';
+import { createEscritoriosScene } from './escritorios-scene';
+import { createHelicopterView } from './helicopter-view';
+import { createHeliKeyView } from './heli-key-view';
+import { createRocketEffects } from './rocket-effects';
 import { createRenderEngine } from './render-engine';
 import { createPracticeScene } from './practice-scene';
 import { CameraController } from './camera-controller';
@@ -71,7 +75,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
   const { engine, backend, fallback, canvas } = await createRenderEngine(host);
   canvas.setAttribute('aria-label', `Arena ${map.name}`);
   try {
-    const world = isTower(mapId) ? await createBuildingScene(engine, isHuntMap(mapId)) : isBalneario(mapId) ? await createBalnearioScene(engine, isHuntMap(mapId)) : isVecindario(mapId) ? await createVecindarioScene(engine) : isPayroll(mapId) ? await createNominaScene(engine) : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
+    const world = isEscritorios(mapId) ? await createEscritoriosScene(engine) : isTower(mapId) ? await createBuildingScene(engine, isHuntMap(mapId)) : isBalneario(mapId) ? await createBalnearioScene(engine, isHuntMap(mapId)) : isVecindario(mapId) ? await createVecindarioScene(engine) : isPayroll(mapId) ? await createNominaScene(engine) : { ...createPracticeScene(engine), update: undefined, snapshot: undefined, enableAudio: undefined, setAudioSink: undefined, dispose: undefined };
     const camera = new CameraController(world.scene);
     // El edificio tiene cielo y ciudad a lo lejos: hay que ver más allá de los 100 m.
     if (isArena(mapId)) camera.camera.maxZ = 1500;
@@ -118,7 +122,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     let deathStart: number | null = null; const deathRoll = (Math.random() < 0.5 ? -1 : 1) * 1.1;
     const pickupEffects = await createPickupEffects(world.scene);
     const pickupSeen: Partial<Record<PickupKind, boolean[]>> = {};
-    let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [], jug: [] };
+    let pickupMapKey = '', pickupPositions: Record<PickupKind, ReturnType<typeof pickupSpots>> = { vest: [], mug: [], medkit: [], jug: [], sniper: [], bazooka: [] };
     const grenadeEffects = await createGrenadeEffects(world.scene, (name, source) => {
       emitSound(name, source);
       // La taza al explotar deja una mancha de café en el piso.
@@ -136,7 +140,13 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     world.setAudioSink?.({ play: emitSound, playNearest: emitNearest, motor: {
       start: () => combatAudio.loopStart('ascensor_motor'),
       move: (source) => { const ear = earPosition(); combatAudio.loopMove('ascensor_motor', source, ear, input.yaw, occlusion(ear, source, worldSolids())); },
-      stop: () => combatAudio.loopStop() } });
+      stop: () => combatAudio.loopStop('ascensor_motor') } });
+    const heliView = heliSpawn(mapId) ? await createHelicopterView(world.scene) : null;
+    const keyView = heliSpawn(mapId) ? createHeliKeyView(world.scene) : null;
+    let keyHolder: string | null = null;
+    const heliSounds = { once: (name: string, source: { x: number; y: number; z: number }) => emitSound(name, source), loopStart: (name: string) => combatAudio.loopStart(name), loopStop: (name: string) => combatAudio.loopStop(name),
+      loopMove: (name: string, source: { x: number; y: number; z: number }) => { const ear = earPosition(); combatAudio.loopMove(name, source, ear, input.yaw, occlusion(ear, source, worldSolids())); } };
+    const rocketView = await createRocketEffects(world.scene);
     // Casquillos de los demás: el piso es el de la planta donde caen.
     const worldEjections = await createEjections(world.scene, {
       suelo: (pos) => isTower(mapId) ? Math.max(0, Math.floor((pos.y + 0.05) / 3.6)) * 3.6 : 0,
@@ -232,7 +242,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         tick++;
         const own = network.localPlayer ?? localPlayer;
         // En línea tu disparo se adelanta; en práctica el mundo es local y ya es inmediato. Bajo el agua las balas van lentas y se esperan.
-        if (network.connected && !underwater) {
+        const flying = (network.active ? network.mapState : local.environment.state).heli?.pilot === own.id;
+        if (network.connected && !underwater && !flying) {
           const round = network.hunt, phase = network.lobby?.phase;
           combatView.trigger(intent, own, (!phase || phase === 'playing') && (!round || (own.role === 'hunter' && round.phase === 'hunting')), performance.now(), input.yaw);
         }
@@ -261,14 +272,16 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       grenadeEffects.update(thrown.filter((g) => g.kind !== 'jug'), network.active ? network.status().serverTick : local.tick, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), hand);
       // Chalecos del piso: los puntos salen del mapa; cuáles están en su lugar, del servidor (o de la simulación local).
       const pickupMap = network.active ? network.mapId : mapId;
-      if (pickupMapKey !== pickupMap) { delete pickupSeen.vest; delete pickupSeen.mug; delete pickupSeen.jug; delete pickupSeen.medkit; pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit', 'jug'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isArena(pickupMap)); }
+      if (pickupMapKey !== pickupMap) { delete pickupSeen.vest; delete pickupSeen.mug; delete pickupSeen.jug; delete pickupSeen.medkit; delete pickupSeen.sniper; delete pickupSeen.bazooka; pickupMapKey = pickupMap; for (const kind of ['vest', 'mug', 'medkit', 'jug', 'sniper', 'bazooka'] as const) pickupPositions[kind] = pickupSpots(kind, maps[pickupMap].spawns, isArena(pickupMap)); }
       pickupEffects.update('vest', pickupPositions.vest, network.active ? network.vests : local.vests.list(), now);
       pickupEffects.update('mug', pickupPositions.mug, network.active ? network.mugs : local.mugs.list(), now);
       pickupEffects.update('medkit', pickupPositions.medkit, network.active ? network.medkits : local.medkits.list(), now);
       pickupEffects.update('jug', pickupPositions.jug, network.active ? network.jugs : local.jugs.list(), now);
+      pickupEffects.update('sniper', pickupPositions.sniper, network.active ? network.snipers : local.snipers.list(), now);
+      pickupEffects.update('bazooka', pickupPositions.bazooka, network.active ? network.bazookas : local.bazookas.list(), now);
       // Suena cuando un recogible desaparece porque alguien lo tomó (tú o quien esté cerca de ti).
-      const onFloor = { vest: network.active ? network.vests : local.vests.list(), mug: network.active ? network.mugs : local.mugs.list(), jug: network.active ? network.jugs : local.jugs.list(), medkit: network.active ? network.medkits : local.medkits.list() };
-      for (const kind of ['vest', 'mug', 'jug', 'medkit'] as const) {
+      const onFloor = { vest: network.active ? network.vests : local.vests.list(), mug: network.active ? network.mugs : local.mugs.list(), jug: network.active ? network.jugs : local.jugs.list(), medkit: network.active ? network.medkits : local.medkits.list(), sniper: network.active ? network.snipers : local.snipers.list(), bazooka: network.active ? network.bazookas : local.bazookas.list() };
+      for (const kind of ['vest', 'mug', 'jug', 'medkit', 'sniper', 'bazooka'] as const) {
         const before = pickupSeen[kind];
         pickupSeen[kind] = [...onFloor[kind]];
         before?.forEach((was, index) => {
@@ -277,7 +290,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
           // Al reiniciar la partida también cambian de lugar: solo cuenta si hay alguien encima.
           const takers = [current.position, ...network.buffer.sample(now).filter((p) => p.combat.alive).map((p) => p.state.position)];
           if (!takers.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < pickupConfig[kind].pickupRadius + 0.8 && Math.abs(p.y - spot.y) < 2)) return;
-          emitSound(kind === 'vest' ? `chaleco_${1 + Math.floor(Math.random() * 2)}` : kind === 'mug' ? 'taza_toma' : kind === 'medkit' ? 'botiquin' : 'jug_slosh', { x: spot.x, y: spot.y + 1, z: spot.z });
+          emitSound(kind === 'vest' ? `chaleco_${1 + Math.floor(Math.random() * 2)}` : kind === 'mug' ? 'taza_toma' : kind === 'medkit' ? 'botiquin' : kind === 'sniper' || kind === 'bazooka' ? 'bazooka_sacar' : 'jug_slosh', { x: spot.x, y: spot.y + 1, z: spot.z });
         });
       }
       combatView.update(network.active ? network.players : [localPlayer], own, network.active ? network.status().serverTick : local.tick, now, input.yaw, solids());
@@ -305,6 +318,19 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         flyCamera(freeCamera, input.read(), input.yaw, input.pitch, spectating ? freeCamera.position : current.position, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), spectating ? 3 : 1);
         camera.camera.position.set(freeCamera.position.x, freeCamera.position.y, freeCamera.position.z);
       }
+      // Llave del helicóptero tirada; suena al recogerla.
+      keyView?.update(menuView ? undefined : mapNow.key, now);
+      const holder = mapNow.key?.holder ?? null;
+      if (holder !== keyHolder) { if (holder && mapNow.key) emitSound('taza_toma', { x: mapNow.key.x, y: mapNow.key.y + 1, z: mapNow.key.z }); keyHolder = holder; }
+      // Helicóptero: se dibuja y, si lo pilotas, la cámara va detrás de él.
+      if (heliView && mapNow.heli) {
+        const ride = heliView.update(mapNow.heli, mapNow.key?.holder, own.id, !menuView && own.combat.alive && !own.disguise ? current.position : null, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), menuView ? null : heliSounds);
+        if (menuView) heliView.hide();
+        else if (mapNow.heli.pilot === own.id && own.combat.alive) {
+          const eye = heliCamera(ride, input.yaw, input.pitch);
+          camera.camera.position.set(eye.x, eye.y, eye.z); camera.camera.rotation.set(input.pitch, input.yaw, 0);
+        }
+      }
       // Los pisos que se dibujan son los de donde está la vista.
       const viewY = freeCamera ? freeCamera.position.y - 1.6 : current.position.y;
       // Al morir, la cámara se desploma al piso y se ladea, como el cuerpo cayendo.
@@ -320,7 +346,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       if (!input.locked && now - lastRender < 1000 / fpsConfig.menuRenderHz) return;
       const renderElapsedMs = now - lastRender; lastRender = now;
       const sampled = network.buffer.sample(now), ownId = network.status().sessionId;
-      avatars.update(sampled, ownId, now / 1000, maps[network.active ? network.mapId ?? map.id : map.id].water);
+      // Quien va pilotando está dentro del aparato: no se dibuja su muñeco.
+      avatars.update(mapNow.heli?.pilot ? sampled.filter(p => p.id !== mapNow.heli!.pilot) : sampled, ownId, now / 1000, maps[network.active ? network.mapId ?? map.id : map.id].water);
       if (!menuView) {
         const ear = earPosition(), mapId = network.active ? network.mapId ?? map.id : map.id;
         const walk = (id: string, state: typeof current, mine: boolean) => {
@@ -417,9 +444,14 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         if (hit.id !== ownId) avatars.stagger(hit.id, now / 1000);
       }
       if ('updatePayroll' in world && typeof world.updatePayroll === 'function') (world.updatePayroll as (state: unknown, tick: number, dt: number, where: (id: string) => unknown) => void)(network.payroll, network.serverTick, engine.getDeltaTime() / 1000, (id) => network.positionOf(id));
+      {
+        const eye = camera.camera.position;
+        rocketView.update(network.active ? network.rockets : local.rockets.list, Math.min(renderElapsedMs / 1000, fpsConfig.maxFrameSeconds),
+          { ownId: own.id, eye, muzzle: (id) => id === own.id ? muzzleInWorld(own.combat.weapon) : avatars.muzzle(id) }, menuView ? null : heliSounds);
+      }
       world.scene.render();
       const intent = input.read();
-      const weaponVisible = !document.body.classList.contains('scope-on') && !isPayroll(mapId) && own.combat.alive && own.role !== 'hidden' && (input.locked || weaponPreviewVisible);
+      const weaponVisible = mapNow.heli?.pilot !== own.id && !document.body.classList.contains('scope-on') && !isPayroll(mapId) && own.combat.alive && own.role !== 'hidden' && (input.locked || weaponPreviewVisible);
       if (weaponVisible) weapon.render(renderElapsedMs / 1000, Math.hypot(current.velocity.x, current.velocity.z), intent.aim, intent.sprint);
       const diagnostics = monitor.sample(now, renderElapsedMs, simulationMs, tick, weaponVisible ? weapon.metrics() : undefined, performance.now() - now);
       if (diagnostics) { latestDiagnostics = diagnostics; callbacks.onDiagnostics(diagnostics); callbacks.onNetwork(network.status()); }
@@ -440,6 +472,8 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         unsubscribe(); payrollSong?.dispose(); engine.stopRenderLoop(); huntView.dispose(); props?.dispose(); if (!sharedNetwork) network.dispose(); avatars.dispose(); grenadeEffects.dispose(); combatView.dispose(); weapon.dispose(); input.dispose(); monitor.dispose(); camera.dispose();
         window.removeEventListener('resize', resize);
         if (import.meta.env.DEV) delete window.__officeDebug;
+        heliView?.dispose(); keyView?.dispose();
+        rocketView.dispose();
         world.dispose?.(); world.scene.dispose(); engine.dispose(); canvas.remove();
       }
     };

@@ -127,7 +127,7 @@ export class NetworkManager {
           if (this.needsReset) {
             this.predictor.reset(own.state, own.lastProcessedSequence); this.needsReset = false;
             this.phase = 'connected'; this.saveToken(room.reconnectionToken); this.publish();
-          } else if (!own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids, data.mapState.lift.riders.includes(own.id) ? data.mapState.lift.y : undefined);
+          } else if (!own.combat.alive || (this.previousAlive === false && own.combat.alive)) { this.predictor.reset(own.state, own.lastProcessedSequence); } else if (data.mapState.heli?.pilot === own.id) this.predictor.follow(own.state); else this.predictor.reconcile(own.state, own.lastProcessedSequence, solids, data.mapState.lift.riders.includes(own.id) ? data.mapState.lift.y : undefined);
           this.previousAlive = own.combat.alive;
           const roster = JSON.stringify([data.mapId, data.players.map((player) => [player.id, player.name, player.connected, player.combat.eliminations, player.combat.deaths, player.combat.alive]), data.lobby, data.payroll?.phase, data.payroll?.cycle, data.payroll?.crossed.length]);
           if (roster !== this.lastRoster) { this.lastRoster = roster; this.publish(); }
@@ -195,9 +195,12 @@ export class NetworkManager {
   positionOf(id: string) { return this.snapshot?.players.find(p => p.id === id)?.state.position; }
   get serverTick() { return this.snapshot?.tick ?? 0; }
   get grenades() { return this.snapshot?.grenades ?? []; }
+  get rockets() { return this.snapshot?.rockets ?? []; }
   get vests() { return this.snapshot?.vests ?? []; }
   get mugs() { return this.snapshot?.mugs ?? []; }
   get medkits() { return this.snapshot?.medkits ?? []; }
+  get snipers() { return this.snapshot?.snipers ?? []; }
+  get bazookas() { return this.snapshot?.bazookas ?? []; }
   get jugs() { return this.snapshot?.jugs ?? []; }
   get lobby() { return this.snapshot?.lobby; }
   sendLobby(message: LobbyMessage) { this.room?.send('lobby', message); }
@@ -210,6 +213,8 @@ export class NetworkManager {
     const frame: PlayerInput = { ...neutralInput(this.predictor.nextSequence), ...intent, pitch: this.orientationPitch };
     this.sent += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
     this.room?.send('input', frame);
+    // Pilotando no se predice: la posición la manda el helicóptero.
+    if (this.snapshot?.mapState.heli?.pilot === this.room?.sessionId) { this.predictor.nextSequence++; return this.predictor.state; }
     // Dentro de la cabina en movimiento te mueves libremente, pero la altura la manda la cabina.
     const lift = this.snapshot?.mapState.lift, riding = lift?.riders.includes(this.room?.sessionId ?? '');
     return this.predictor.predict(frame, riding ? [] : this.solids(), riding && lift ? liftHeight(lift, this.presentationTick(performance.now()), liftSpec(this.mapId)?.floorHeight) + (liftSpec(this.mapId)?.baseY ?? 0) : undefined);

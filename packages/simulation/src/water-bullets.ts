@@ -3,8 +3,7 @@ import type { WaterVolume } from '@office/game-config/maps';
 import { fpsConfig } from '@office/game-config';
 import type { ArenaPlayer } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
-import { rayBox } from './geometry';
-import { hitBox } from './hunt-rules';
+import { rayPlayer } from './hunt-rules';
 import { waterSurface } from './water';
 
 /** Bala que va por el agua: en vez de pegar al instante, avanza poco a poco y se puede esquivar. */
@@ -35,7 +34,7 @@ export function stepWaterBullets(bullets: readonly WaterBullet[], players: reado
       let nearest = length, target: ArenaPlayer | null = null;
       for (const other of players) {
         if (other.id === bullet.ownerId || !other.connected || !other.combat.alive || (hunting && other.role !== 'hidden')) continue;
-        const hit = rayBox(bullet.position, bullet.direction, hitBox(other), length);
+        const hit = rayPlayer(bullet.position, bullet.direction, other, length);
         if (hit !== null && hit <= nearest) { nearest = hit; target = other; }
       }
       if (target) { strike(bullet, target); return false; }

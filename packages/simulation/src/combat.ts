@@ -3,9 +3,9 @@ import { waterSurface } from './water';
 import type { WaterBullet } from './water-bullets';
 import { airTicks } from './water';
 import type { WeaponStats } from '@office/game-config';
-import { combatConfig, grenadeConfig, fpsConfig, movementConfig, networkConfig, regenConfig, weaponSlots, weaponStats } from '@office/game-config';
+import { combatConfig, grenadeConfig, rocketConfig, fpsConfig, movementConfig, networkConfig, regenConfig, weaponSlots, weaponStats } from '@office/game-config';
 import { rayBox, lookDirection } from './geometry';
-import { hitBox } from './hunt-rules';
+import { hitBox, rayPlayer } from './hunt-rules';
 import type { PropHunt } from './prop-hunt';
 export { rayBox };
 import type { BoxCollider } from '@office/game-config';
@@ -37,8 +37,10 @@ export function regenerate(player: ArenaPlayer, tick: number, maxHealth: number 
   if (!c.alive || !c.lastDamage || c.health >= maxHealth || since < ticks(regenConfig.delaySeconds)) return;
   if ((since - ticks(regenConfig.delaySeconds)) % Math.round(networkConfig.simulationHz / regenConfig.healthPerSecond) === 0) c.health = Math.min(maxHealth, c.health + 1);
 }
+/** Algo que no es un jugador y recibe balazos (el helicóptero). */
+export interface Vehicle { trace(origin: { x: number; y: number; z: number }, direction: { x: number; y: number; z: number }, max: number): number | null; damage(amount: number): boolean }
 /** El golpe del teclado: alcanza a quien esté cerca, dentro del arco al frente y sin pared en medio. */
-function resolveSwing(player: ArenaPlayer, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
+function resolveSwing(player: ArenaPlayer, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt, vehicle?: Vehicle | null) {
   const c = player.combat, w: WeaponStats = weaponStats[c.weapon], melee = w.melee;
   if (!melee) return;
   const p = player.state.position;
@@ -68,6 +70,11 @@ function resolveSwing(player: ArenaPlayer, players: readonly ArenaPlayer[], soli
     for (const solid of solids) { const at = rayBox(origin, direction, solid, distance); if (at !== null && at < distance) { distance = at; hit = true; } }
     point = { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance };
   }
+  // El golpe también abolla el helicóptero, si es lo que hay al frente.
+  if (!target && vehicle && vehicle.trace(origin, lookDirection(player.yaw, player.pitch), melee.range) !== null) {
+    hit = true;
+    if (vehicle.damage(c.ammo > 0 ? w.damage : melee.emptyDamage)) c.hitTick = tick;
+  }
   if (!hit) return;
   const damage = target ? strike(player, target, c.ammo > 0 ? w.damage : melee.emptyDamage, origin, tick, hunt) : 0;
   c.ammo = Math.max(0, c.ammo - melee.keysPerHit);
@@ -88,12 +95,12 @@ export function strike(player: ArenaPlayer | undefined, target: ArenaPlayer, amo
 }
 /** Solo el mundo oficial invoca este paso. No recibe posicion, objetivo ni dano del cliente. */
 export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt,
-  pools?: { water: readonly WaterVolume[]; launch(bullet: WaterBullet): void }) {
+  pools?: { water: readonly WaterVolume[]; launch(bullet: WaterBullet): void }, vehicle?: Vehicle | null, rocket?: (range: number) => void) {
   const c = player.combat;
   if (!c.alive) return;
   // En Prop Hunt solo disparan los cazadores, y solo durante la cacería.
   if (hunt && (player.role !== 'hunter' || hunt.state.phase !== 'hunting')) { if (input) c.fireHeld = input.fire; return; }
-  if (c.swingTick && tick >= c.swingTick) { c.swingTick = 0; resolveSwing(player, players, solids, tick, hunt); }
+  if (c.swingTick && tick >= c.swingTick) { c.swingTick = 0; resolveSwing(player, players, solids, tick, hunt, vehicle); }
   // Cambio de arma (teclas 1 a 6): cambiar corta la recarga (las balas no entran). Cada arma conserva su munición.
   // Un arma fuera del equipo (o sin comprar) se ignora: la decisión es del servidor, no de la tecla.
   const usable = player.loadout ?? player.owned;
@@ -140,6 +147,12 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   let distance: number = w.range, target: ArenaPlayer | null = null;
   for (const solid of solids) { const hit = rayBox(origin, direction, solid, distance); if (hit !== null && hit < distance) distance = hit; }
   const end = () => ({ x: origin.x + direction.x * distance, y: origin.y + direction.y * distance, z: origin.z + direction.z * distance });
+  // La bazooka no pega al instante: sale un cohete (`rocket.ts`). `point` queda a la salida para no marcar ni romper nada todavía.
+  if (w.id === rocketConfig.weapon) {
+    rocket?.(w.range);
+    c.lastShot = { tick, origin, point: origin, targetId: null, damage: 0 };
+    return;
+  }
   // Solo frena si disparas sumergido: desde fuera, apuntar al agua pega al instante como siempre.
   if (pools && waterSurface(origin, pools.water) !== null) {
     pools.launch({ ownerId: player.id, damage: w.damage, origin, direction, position: origin, remaining: distance });
@@ -148,9 +161,11 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
   }
   for (const other of players) {
     if (other.id === player.id || !other.connected || !other.combat.alive || (hunt && other.role !== 'hidden')) continue;
-    const hit = rayBox(origin, direction, hitBox(other), distance);
+    const hit = rayPlayer(origin, direction, other, distance);
     if (hit !== null && hit < distance) { distance = hit; target = other; }
   }
+  const metal = vehicle?.trace(origin, direction, distance) ?? null;
+  if (metal !== null) { distance = Math.min(distance, metal); target = null; if (vehicle!.damage(w.damage)) c.hitTick = tick; }
   const damage = target ? strike(player, target, w.damage, origin, tick, hunt) : 0;
   c.lastShot = { tick, origin, point: end(), targetId: target?.id ?? null, damage };
 }

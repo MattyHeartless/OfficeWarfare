@@ -1,4 +1,4 @@
-import { maps, isHuntMap, mapDoors, mapPanes, liftSpec, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
+import { maps, isHuntMap, mapDoors, mapPanes, liftSpec, heliSpawn, sourceBox, sourcePoint, mapInteractionConfig as config } from '@office/game-config/maps';
 import type { MapId } from '@office/game-config/maps';
 import { fpsConfig, movementConfig, networkConfig } from '@office/game-config';
 import type { BoxCollider } from '@office/game-config';
@@ -9,11 +9,14 @@ import { doorPlane } from '@office/game-config/door-swing';
 import { rideMove } from './ride';
 import type { MovementInput } from './movement';
 import type { HuntState } from '@office/protocol';
-import { rayBox } from './geometry';
 import { layoutProps } from './prop-layout';
+import { createHeliState, damageHeli, heliBoxes, rayHeli, stepHeli } from './helicopter';
+import { rayBox } from './geometry';
+import type { HeliWorld } from './helicopter';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 export function createMapState(id: MapId): MapState {
-  return { doors: mapDoors(id).map(() => ({ open: false, changedTick: 0, side: 1 as const })), broken: [],
+  const heli = heliSpawn(id);
+  return { ...(heli ? { heli: createHeliState(heli) } : {}), doors: mapDoors(id).map(() => ({ open: false, changedTick: 0, side: 1 as const })), broken: [],
     lift: { floor: 0, y: 0, target: null, fromY: 0, startedTick: 0, arriveTick: 0, queue: [], riders: [] } };
 }
 export function mapSolids(id: MapId, state: MapState, tick: number, seed?: number): BoxCollider[] {
@@ -25,7 +28,8 @@ export function mapSolids(id: MapId, state: MapState, tick: number, seed?: numbe
     cabin.push({ id: 'cabin-floor', min: { x: x0, y: top - 0.3, z: -z1 }, max: { x: x1, y: top, z: -z0 } });
   }
   const panes = mapPanes(id).filter((_, i) => !state.broken.includes(i)).map(p => p.box);
-  return [...maps[id].solids, ...props, ...panes, ...cabin, ...mapDoors(id).flatMap((door, i) => {
+  const parked = state.heli && !state.heli.pilot && !state.heli.wreck ? heliBoxes(state.heli) : [];
+  return [...maps[id].solids, ...parked, ...props, ...panes, ...cabin, ...mapDoors(id).flatMap((door, i) => {
     const d = state.doors[i]!;
     return !d.open || tick - d.changedTick < ticks(config.doorSeconds) ? [sourceBox(door.caja, door.nombre)] : [];
   })];
@@ -52,6 +56,37 @@ export class MapRuntime {
   constructor(readonly id: MapId) { this.state = createMapState(id); this.spec = liftSpec(id); }
   private doorOf(floor: number) { return mapDoors(this.id).findIndex(d => d.nombre === `Ascensor_P${floor + 1}`); }
   remove(id: string) { this.nextUse.delete(id); this.state.lift.riders = this.state.lift.riders.filter(r => r !== id); }
+  /** Sólidos sin el fuselaje estacionado (para volar y para soltar la llave). */
+  solidsWithoutHeli(tick: number) { return mapSolids(this.id, { ...this.state, heli: undefined }, tick, this.seed); }
+  /** Helicóptero: subir, volar, disparar y bajar. */
+  fly(players: readonly ArenaPlayer[], inputs: ReadonlyMap<string, PlayerInput>, tick: number, combat: Pick<HeliWorld, 'hitBox' | 'rayPlayer' | 'strike'>) {
+    const heli = this.state.heli, spawn = heliSpawn(this.id);
+    if (!heli || !spawn) return;
+    // Sin el propio aparato entre los obstáculos.
+    const solids = this.solidsWithoutHeli(tick);
+    stepHeli(heli, spawn, players, inputs, { ...combat, solids, keyHolder: this.state.key?.holder, shatter: (from, to) => this.shatter(from, to) }, tick);
+  }
+  /** El helicóptero como blanco de balas y golpes (null si no hay uno entero). */
+  vehicle(by: string, tick: number) {
+    const heli = this.state.heli;
+    if (!heli || heli.wreck || !heli.health) return null;
+    return {
+      /** Distancia hasta el fuselaje, si está dentro del alcance. */
+      trace: (origin: Vec3, direction: Vec3, max: number) => rayHeli(heli, origin, direction, max + 0.02),
+      damage: (amount: number) => damageHeli(heli, amount, by, tick)
+    };
+  }
+  /** Explosión de taza granada contra el helicóptero. */
+  blastHeli(center: Vec3, radius: number, amount: number, by: string, tick: number) {
+    const heli = this.state.heli;
+    if (!heli || heli.wreck) return false;
+    let best = Infinity;
+    for (const { min, max } of heliBoxes(heli)) {
+      const near = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)) - v;
+      best = Math.min(best, Math.hypot(near(center.x, min.x, max.x), near(center.y, min.y, max.y), near(center.z, min.z, max.z)));
+    }
+    return best < radius && damageHeli(heli, amount * (1 - best / radius), by, tick);
+  }
   /** Rompe los cristales que toca una bala o un golpe (el segmento de `from` a `to`). */
   shatter(from: Vec3, to: Vec3) {
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, length = Math.hypot(dx, dy, dz);

@@ -28,7 +28,7 @@ scene = bpy.context.scene
 set_floor(0)
 spawns, lights = [], []
 DOORS, DOOR_OBJS, PANES, PANE_OBJS, HOLES = [], [], [], [], []
-SLIDERS, ELEV = [], {}
+SLIDERS = []
 HOUSE = {"id": "X", "n": 0}
 AX, AY = 72.0, 54.0          # medio ancho y medio largo del mapa
 
@@ -55,7 +55,7 @@ PALETTE = {  # color, rugosidad, metal, emision
     "agua": ((0.08, 0.45, 0.6), 0.04), "arena_juego": ((0.8, 0.68, 0.42), 1.0), "cancha": ((0.15, 0.3, 0.5), 0.8),
     "carro_rojo": ((0.6, 0.04, 0.04), 0.3, 0.5), "carro_azul": ((0.05, 0.12, 0.45), 0.3, 0.5), "carro_blanco": ((0.8, 0.8, 0.82), 0.3, 0.5),
     "llanta": ((0.02, 0.02, 0.02), 0.9), "cartel": ((0.05, 0.3, 0.12), 0.6), "pasto_lejano": ((0.22, 0.42, 0.15), 1.0), "montana": ((0.45, 0.55, 0.7), 1.0), "colina": ((0.25, 0.42, 0.28), 1.0), "ciudad_lejana": ((0.6, 0.68, 0.78), 1.0), "puerta": ((0.34, 0.19, 0.09), 0.6), "oro": ((0.8, 0.6, 0.15), 0.3, 0.9),
-    "gris_oficina": ((0.55, 0.57, 0.6), 0.8), "cemento": ((0.5, 0.5, 0.48), 0.95), "alfombra_gris": ((0.35, 0.37, 0.4), 1.0),
+    "gris_oficina": ((0.55, 0.57, 0.6), 0.8), "madera": ((0.42, 0.22, 0.09), 0.5), "alfombra_roja": ((0.30, 0.008, 0.012), 0.98), "plastico_negro": ((0.025, 0.027, 0.03), 0.35), "cemento": ((0.5, 0.5, 0.48), 0.95), "alfombra_gris": ((0.35, 0.37, 0.4), 1.0),
 }
 materials, textures = {}, {}
 
@@ -252,7 +252,7 @@ def sign_post(text, x, y, facing, rot=0):
     letters(text, x, y, 2.55, facing)
 
 
-def letters(text, x, y, z, facing, size=0.26):
+def letters(text, x, y, z, facing, size=0.26, mat="blanco", lift=0.05):
     curve = bpy.data.curves.new("letras", "FONT")
     curve.body, curve.size = text, size
     curve.align_x, curve.align_y = "CENTER", "CENTER"
@@ -263,7 +263,7 @@ def letters(text, x, y, z, facing, size=0.26):
     turn = Matrix.Rotation(math.radians(angle), 3, "Z") @ Matrix.Rotation(math.radians(90), 3, "X")
     out = Matrix.Rotation(math.radians(angle), 3, "Z") @ Vector((0, -1, 0))
     center = Vector((x, y, z))
-    push("blanco", [center + turn @ v.co + out * 0.05 for v in mesh.vertices], [list(p.vertices) for p in mesh.polygons])
+    push(mat, [center + turn @ v.co + out * lift for v in mesh.vertices], [list(p.vertices) for p in mesh.polygons])
     bpy.data.objects.remove(temp)
     bpy.data.meshes.remove(mesh)
 
@@ -974,237 +974,6 @@ def ground_strips(holes):
             solid(a, y0, -3.5, b, y1, 0.0)
 
 
-def elevator(LV, SHAFT):
-    """Cabina que sube y baja por todos los pisos y la azotea. Misma forma de datos que el ascensor del edificio de oficinas."""
-    n_levels = len(LV)
-    (dx0, dy0, dx1, dy1) = rect_world(SHAFT[2] - 0.1, 8.1, SHAFT[2] + 0.1, 9.6)   # abertura (mundo)
-    plane = (dx0 + dx1) / 2
-    ya, yb = dy0, dy1
-    cab_in = rect_world(SHAFT[0] + 0.2, SHAFT[1] + 0.2, SHAFT[2] - 0.2, SHAFT[3] - 0.2)  # interior de la cabina (mundo)
-    assert cab_in[0] > plane, "la cabina debe quedar del lado +x de la puerta"
-    ymid = (ya + yb) / 2
-    ccx, ccy = (cab_in[0] + cab_in[2]) / 2, (cab_in[1] + cab_in[3]) / 2
-    zb = FL
-    cab_w, cab_d = cab_in[2] - cab_in[0], cab_in[3] - cab_in[1]
-    front = cab_in[0] - 0.02
-    state["floor"] = "cab"
-    box("metal_oscuro", ccx, ccy, zb, cab_w, cab_d, 0.05)
-    box("alfombra_gris", ccx, ccy, zb + 0.05, cab_w - 0.1, cab_d - 0.1, 0.015)
-    for yy in (cab_in[1], cab_in[3]):
-        box("madera_mueble", ccx, yy, zb, cab_w, 0.04, 2.6)
-        box("metal", ccx, yy + (0.03 if yy == cab_in[1] else -0.03), zb + 0.95, cab_w - 0.1, 0.04, 0.05)
-    box("madera_mueble", cab_in[2], ccy, zb, 0.04, cab_d, 2.6)
-    box("vidrio", cab_in[2] - 0.03, ccy, zb + 1.0, 0.01, cab_d * 0.8, 1.3)
-    box("metal", cab_in[2] - 0.05, ccy, zb + 0.95, 0.04, cab_d - 0.1, 0.05)
-    box("blanco", ccx, ccy, zb + 2.6, cab_w, cab_d, 0.05)
-    box("luz_int", ccx, ccy, zb + 2.58, 1.0, 1.0, 0.02)
-    for lo, hi in ((cab_in[1], ya), (yb, cab_in[3])):
-        box("metal", front, (lo + hi) / 2, zb, 0.04, hi - lo, 2.6)
-    box("metal", front, ymid, zb + 2.4, 0.04, yb - ya, 0.2)
-    # botonera: dos columnas y cuatro filas en el tramo de frente de la derecha
-    py = (yb + cab_in[3]) / 2
-    box("negro", front + 0.015, py, zb + 0.82, 0.02, 0.42, 0.9)
-    BW, BH = 0.16, 0.12
-    cab_buttons = []
-    for k in range(n_levels):
-        yy = py + (-0.1 if k % 2 == 0 else 0.1)
-        zz = zb + 0.93 + (k // 2) * 0.2
-        box("luz_int", front + 0.028, yy, zz - 0.04, 0.012, 0.15, 0.1)
-        letters("PB" if k == 0 else ("A" if k == n_levels - 1 else str(k)), front + 0.036, yy, zz, "E", 0.07)
-        cab_buttons.append({"tipo": "cabina", "piso": k, "pos": [round(front + 0.03, 3), round(zz, 3), round(-yy, 3)], "normal": [1, 0, 0]})
-    state["floor"] = 0
-    box_ = lambda *a: None
-    # hojas de cabina
-    cab_doors = []
-    for label, lo, hi, d in (("A", ya, ymid, -1), ("B", ymid, yb, 1)):
-        o = slide_leaf(f"Cabina_Puerta_{label}", front - 0.0, (lo + hi) / 2, zb, 0.04, hi - lo - 0.02, 2.4)
-        cab_doors.append(o)
-    ELEV["cab_doors"] = cab_doors
-    # hojas de cada piso, botones de llamar e indicadores
-    call_buttons, indicators = [], []
-    for k, z in enumerate(LV):
-        name = f"Ascensor_P{k + 1}"
-        objs = []
-        for label, lo, hi, d in (("A", ya, ymid, -1), ("B", ymid, yb, 1)):
-            o = slide_leaf(f"{name}_{label}", plane - 0.07, (lo + hi) / 2, z, 0.05, hi - lo - 0.02, 2.4)
-            objs.append((o, d * (hi - lo) * 0.93))
-        SLIDERS.append((name, objs))
-        DOORS.append({"nombre": name, "piso": k, "tipo": "corrediza",
-                      "caja": [round(plane - 0.1, 3), round(z, 3), round(-yb, 3), round(plane - 0.03, 3), round(z + 2.4, 3), round(-ya, 3)],
-                      "centro": [round(plane - 0.07, 3), round(z + 1.2, 3), round(-ymid, 3)]})
-        by = yb + 0.3
-        box("metal", plane - 0.1, by, z + 0.98, 0.05, 0.24, 0.4)
-        call_buttons.append({"tipo": "llamar", "piso": k, "pos": [round(plane - 0.13, 3), round(z + 1.18, 3), round(-by, 3)], "normal": [-1, 0, 0]})
-        box("negro", plane - 0.11, ymid, z + 2.52, 0.03, 0.6, 0.28)
-        indicators.append([round(plane - 0.13, 3), round(z + 2.62, 3), round(-ymid, 3)])
-    ELEV.update({"nodo": "Cabina", "interior": [round(cab_in[0], 3), round(-cab_in[3], 3), round(cab_in[2], 3), round(-cab_in[1], 3)],
-                 "botones": cab_buttons + call_buttons, "tamanoBoton": [BW, BH],
-                 "indicadorCabina": [round(front + 0.03, 3), round(zb + 2.3, 3), round(-ymid, 3)], "indicadores": indicators,
-                 "pisos": [{"numero": k + 1, "y": round(z, 3)} for k, z in enumerate(LV)]})
-
-
-HELI = {}
-
-
-def heliport(zr):
-    """Plataforma de 20 x 20 m sobre la azotea (coordenadas de la casa de la torre) con el Mi-24 posado."""
-    zd = zr + 3.6                                   # piso de la plataforma
-    x0, x1, y0, y1 = -2.0, 18.0, -4.0, 16.0
-    hueco = (9.2, 0.3, 14.32, 1.8)                  # por donde sube la escalera (deja 2.3 m libres sobre los escalones)
-    for a in rects_minus((x0, y0, x1, y1), [hueco]):
-        hbox("metal_oscuro", a[0], a[1], zd - 0.3, a[2], a[3], zd - 0.04, True)
-        hbox("concreto", a[0], a[1], zd - 0.04, a[2], a[3], zd, True)
-    for px, py in ((0.3, 0.3), (15.7, 0.3), (0.3, 11.7), (15.7, 11.7), (8.0, 11.7)):
-        hbox("metal", px - 0.2, py - 0.2, zr, px + 0.2, py + 0.2, zd - 0.3, True)
-    # escalera desde la azotea: 19 escalones delgados hacia +x
-    n, run = 19, 0.28
-    rise = (zd - zr) / n
-    for i in range(n):
-        xa = 9.0 + i * run
-        top = zr + rise * (i + 1)
-        hbox("metal", xa, 0.4, top - 0.12, xa + run, 1.7, top)
-        hsolid(xa, 0.4, max(zr, top - 0.35), xa + run, 1.7, top)
-    # orilla amarilla, circulo y la H
-    for a in ((x0, y0, x1, y0 + 0.25), (x0, y1 - 0.25, x1, y1), (x0, y0 + 0.25, x0 + 0.25, y1 - 0.25), (x1 - 0.25, y0 + 0.25, x1, y1 - 0.25)):
-        hbox("oro", a[0], a[1], zd, a[2], a[3], zd + 0.14, True)
-    cx, cy = 8.0, 6.0
-    for k in range(64):
-        t = math.tau * k / 64
-        px, py = cx + 7.6 * math.cos(t), cy + 7.6 * math.sin(t)
-        hbox("oro", px - 0.3, py - 0.3, zd, px + 0.3, py + 0.3, zd + 0.008)
-    for a in ((cx - 3.0, cy - 2.6, cx - 2.2, cy + 2.6), (cx + 2.2, cy - 2.6, cx + 3.0, cy + 2.6), (cx - 2.2, cy - 0.4, cx + 2.2, cy + 0.4)):
-        hbox("blanco", a[0], a[1], zd, a[2], a[3], zd + 0.012)
-    for px, py in ((x0 + 0.5, y0 + 0.5), (x1 - 0.5, y0 + 0.5), (x0 + 0.5, y1 - 0.5), (x1 - 0.5, y1 - 0.5)):
-        hbox("metal", px - 0.08, py - 0.08, zd, px + 0.08, py + 0.08, zd + 0.3)
-        wx, wy = W_(px, py)
-        ball("rojo", wx, wy, zd + 0.4, 0.14)
-        light(wx, wy, zd + 0.5, "calle")
-    wx, wy = W_(cx, cy)
-    HELI.update(pos=(wx, wy, zd))
-
-
-def tower(cx, cy):
-    """Edificio de 7 pisos con azotea para francotiradores. Cristales rompibles; escalera de dos tramos."""
-    H.update(W=16.0, D=12.0, rot=180, cx=cx, cy=cy, z=FL, wall_mat="pared_azul")
-    HOUSE.update(id="Torre", n=0, p=0)
-    W, D, ST, N = 16.0, 12.0, 3.4, 7
-    LV = [FL + ST * k for k in range(N + 1)]
-    foundation("azulejo")
-    hole = (0.15, 1.6, 3.2, 5.1)
-    SHAFT = (6.4, 7.4, 9.3, 10.3)                  # hueco del elevador (muros por el centro)
-    SHAFT_HOLE = (6.3, 7.3, 9.4, 10.4)
-    run = 0.28
-    rise = ST / 18
-    for k in range(N):
-        z0, z1 = LV[k], LV[k + 1] - 0.3
-        wm = "pared_azul"
-        win = lambda a, b: (a, b, z0 + 0.9, z0 + 2.4)
-        dr = lambda a, b: (a, b, None, z0 + 2.2)
-        if k == 0:
-            front = [win(1.0, 3.4), dr(6.9, 8.0), dr(8.0, 9.1), win(12.6, 15.0)]
-            back = [win(1.0, 3.4), win(4.6, 7.0), win(9.0, 11.4), dr(12.8, 13.9)]
-        else:
-            front = [win(1.0, 3.4), win(4.6, 7.0), win(9.0, 11.4), win(12.6, 15.0)]
-            back = list(front)
-        west = [win(2.2, 4.4), win(6.5, 9.5)]
-        east = [win(1.2, 4.2), win(5.2, 8.2), win(9.2, 11.4)]
-        pre = f"Torre_P{k + 1}"
-        hwall(wm, -0.15, 0, W + 0.15, 0, z0, z1, front, 0.3, True, False, True, True, (0, 1), pre + "_N")
-        hwall(wm, -0.15, D, W + 0.15, D, z0, z1, back, 0.3, True, False, True, True, (0, -1), pre + "_S")
-        hwall(wm, 0, 0.15, 0, D - 0.15, z0, z1, west, 0.3, True, False, True, True, (1, 0), pre + "_O")
-        hwall(wm, W, 0.15, W, D - 0.15, z0, z1, east, 0.3, True, False, True, True, (-1, 0), pre + "_E")
-        # rodapie decorativo en cada piso
-        hbox("marco", -0.25, -0.25, LV[k + 1] - 0.45, W + 0.25, D + 0.25, LV[k + 1] - 0.25)
-        # nucleo de la escalera y cuartos
-        hwall("pared_int", 0.15, 5.2, 3.3, 5.2, z0, z1, [], 0.2, True, False, False, False)
-        hwall("pared_int", 3.3, 0.15, 3.3, 5.3, z0, z1, [(0.3, 1.5, None, z0 + 2.2)], 0.2, True, False, True, False)
-        hwall("pared_int", 3.4, 6.0, W - 0.15, 6.0, z0, z1, [(5.0, 6.2, None, z0 + 2.2), (11.0, 12.2, None, z0 + 2.2)], 0.2, True, False, True, False)
-        hwall("pared_int", 9.6, 0.15, 9.6, 5.9, z0, z1, [(2.0, 3.2, None, z0 + 2.2)], 0.2, True, False, True, False)
-        # escalera: dos tramos de 9 escalones y descanso
-        LOSA = 0.3
-        for i in range(9):
-            a, b = LV[k] + rise * (i + 1), LV[k] + rise * (9 + i + 1)
-            hbox("concreto", 0.15, 1.6 + i * run, max(LV[k], a - LOSA), 1.55, 1.6 + (i + 1) * run, a)
-            hbox("concreto", 1.75, 4.12 - (i + 1) * run, b - LOSA, 3.2, 4.12 - i * run, b)
-            if i % 2 == 0:       # el choque junta dos escalones (0.38 m, menos que lo que se sube sin saltar)
-                j = min(i + 2, 9)
-                hsolid(0.15, 1.6 + i * run, max(LV[k], LV[k] + rise * j - LOSA - rise), 1.55, 1.6 + j * run, LV[k] + rise * j)
-                hsolid(1.75, 4.12 - j * run, LV[k] + rise * (9 + j) - LOSA - rise, 3.2, 4.12 - i * run, LV[k] + rise * (9 + j))
-        hbox("concreto", 0.15, 4.12, LV[k] + rise * 9 - 0.2, 3.2, 5.1, LV[k] + rise * 9, True)
-        hbox("pared_int", 1.55, 1.6, LV[k], 1.75, 4.12, z1, True)
-        # muebles de oficina
-        H["z"] = LV[k]
-        if k == 0:
-            counter(10.5, 8.6, 14.5, 9.4, "S")
-            sofa(4.0, 10.6, 6.5, 11.7, "N")
-            sofa(7.2, 10.6, 9.7, 11.7, "N", "tela_roja")
-            potted_plant(4.0, 7.0)
-            potted_plant(15.2, 7.0)
-            table(4.2, 7.4, 5.4, 8.4, "madera_mueble", 0.42)
-            for x in (6.0, 12.0):
-                ceiling_light(x, 3.0, z1)
-            ceiling_light(11.5, 9.0, z1)
-        else:
-            desk(4.8, 0.4, 6.2, 1.1, "N")
-            desk(6.9, 0.4, 8.3, 1.1, "N")
-            desk(10.5, 0.4, 11.9, 1.1, "N")
-            desk(13.2, 0.4, 14.6, 1.1, "N")
-            desk(3.8, 8.4, 5.2, 9.1, "N")
-            desk(10.4, 8.4, 11.8, 9.1, "N")
-            shelf(14.0, 6.2, 15.7, 6.45, "N") if k % 2 else wardrobe(14.4, 6.2, 15.6, 6.8, "S")
-            hb("gris_oficina", 12.6, 10.9, 0, 13.8, 11.8, 1.05, True)
-            potted_plant(15.3, 11.3)
-            for x, y in ((6.5, 3.0), (12.5, 3.0), (4.8, 9.0), (12.5, 9.0)):
-                ceiling_light(x, y, z1)
-        H["z"] = FL
-    # muros del hueco del elevador (de abajo hasta arriba de la caseta de la azotea)
-    for k in range(N + 1):
-        za, zb = LV[k], (LV[k + 1] if k < N else LV[N] + 3.0)
-        wm_ = "concreto" if k < N else "pared_azul"
-        hwall(wm_, SHAFT[0], SHAFT[1], SHAFT[0], SHAFT[3], za, zb, [], 0.2, True, False, False, False)
-        hwall(wm_, SHAFT[0] + 0.1, SHAFT[1], SHAFT[2] - 0.1, SHAFT[1], za, zb, [], 0.2, True, False, False, False)
-        hwall(wm_, SHAFT[0] + 0.1, SHAFT[3], SHAFT[2] - 0.1, SHAFT[3], za, zb, [], 0.2, True, False, False, False)
-        hwall(wm_, SHAFT[2], SHAFT[1], SHAFT[2], SHAFT[3], za, zb, [(8.1, 9.6, None, LV[k] + 2.4)], 0.2, True, False, True, False)
-    hbox("cemento", SHAFT[0] - 0.1, SHAFT[1] - 0.1, LV[N] + 3.0, SHAFT[2] + 0.1, SHAFT[3] + 0.1, LV[N] + 3.2, True)
-    elevator(LV, SHAFT)
-    # losas de cada piso con el hueco de la escalera, y la azotea
-    for k in range(1, N + 1):
-        zt = LV[k]
-        for a in rects_minus((0, 0, W, D), [hole, SHAFT_HOLE]):
-            hbox("cielo_raso" if k < N else "cemento", a[0], a[1], zt - 0.3, a[2], a[3], zt - 0.04, True)
-            hbox("alfombra_gris" if k < N else "concreto", a[0], a[1], zt - 0.04, a[2], a[3], zt)
-    zr = LV[N]
-    hbox("pared_azul", -0.15, -0.15, zr, W + 0.15, 0.15, zr + 1.15, True)
-    hbox("pared_azul", -0.15, D - 0.15, zr, W + 0.15, D + 0.15, zr + 1.15, True)
-    hbox("pared_azul", -0.15, 0.15, zr, 0.15, D - 0.15, zr + 1.15, True)
-    hbox("pared_azul", W - 0.15, 0.15, zr, W + 0.15, D - 0.15, zr + 1.15, True)
-    hbox("marco", -0.2, -0.2, zr + 1.15, W + 0.2, 0.2, zr + 1.25)
-    hbox("marco", -0.2, D - 0.2, zr + 1.15, W + 0.2, D + 0.2, zr + 1.25)
-    hbox("marco", -0.2, 0.2, zr + 1.15, 0.2, D - 0.2, zr + 1.25)
-    hbox("marco", W - 0.2, 0.2, zr + 1.15, W + 0.2, D - 0.2, zr + 1.25)
-    for a in ((hole[0], hole[3], hole[2] + 0.1, hole[3] + 0.06), (hole[2], hole[1], hole[2] + 0.06, hole[3])):
-        hbox("metal", a[0], a[1], zr, a[2], a[3], zr + 1.05, True)
-    # cosas de la azotea
-    hbox("pared_int", 6.0, 3.0, zr, 9.0, 3.3, zr + 1.0, True)
-    hbox("pared_int", 11.0, 8.0, zr, 14.0, 8.3, zr + 1.0, True)
-    hbox("madera_clara", 5.0, 9.0, zr, 6.2, 10.2, zr + 1.1, True)
-    hbox("madera_clara", 12.8, 2.0, zr, 14.0, 3.2, zr + 1.1, True)
-    hbox("gris_oficina", 9.5, 10.0, zr, 11.5, 11.2, zr + 1.2, True)
-    hbox("gris_oficina", 5.0, 4.6, zr, 6.4, 5.6, zr + 0.9, True)
-    tx, ty = W_(14.2, 10.4)
-    for dx_, dy_ in ((-0.6, -0.6), (0.6, -0.6), (-0.6, 0.6), (0.6, 0.6)):
-        cyl("metal", tx + dx_, ty + dy_, zr, 0.07, 1.0, 6)
-    cyl("blanco", tx, ty, zr + 1.0, 1.0, 1.6, 14)
-    cyl("blanco", tx, ty, zr + 2.6, 1.0, 0.2, 14, r2=0.4)
-    solid(tx - 1.1, ty - 1.1, zr, tx + 1.1, ty + 1.1, zr + 2.8)
-    heliport(zr)
-    # letrero
-    lx, ly = W_(W / 2, -0.22)
-    box("metal_oscuro", lx, ly, LV[N - 1] + 0.35, 9.2, 0.1, 1.0)
-    letters("EDIFICIO LOS GODINES", lx, ly + 0.08, LV[N - 1] + 0.85, "N", 0.62)
-    HOUSES.append({"tipo": "Torre", "centro": [cx, cy], "giro": 180, "pisos": N, "azotea": round(zr, 2)})
-
-
 def sky_objects():
     """Cielo, nubes, colinas y ciudad lejana, aparte del mapa (OWVecindarioCielo.glb)."""
     objs = []
@@ -1491,13 +1260,9 @@ def neighborhood():
     lot("E", -54, -30, "C", "pared_salmon", "techo_rojo", [(66, -34, 1, 1.1), (66, -51, 0, 1.1), (47, -52, 2, 1.0)])
     # --- casas del sur (calle en y = -6; se llega por el norte)
     lot("S", -30, 0, "B", "pared_verde", "techo_rojo", [(-27, -50, 0, 1.2), (-4, -50, 1, 1.0), (-27, -35, 2, 1.0), (-4, -40, 0, 1.1)])
-    tower(15.0, -24.0)
-    slab("concreto", 13.8, -17.8, 16.2, -6.12, 0, 0.02)
-    fence(0.3, -6, 29.7, -6, (13.5, 16.5))
-    fence(0.3, -6, 0.3, -AY + 1.5)
-    fence(29.7, -6, 29.7, -AY + 1.5)
-    fence(0.3, -AY + 1.5, 29.7, -AY + 1.5)
-    for x, y, k, sz in ((27, -50, 0, 1.2), (4, -50, 1, 1.0), (27, -35, 2, 1.0), (4, -38, 0, 1.1), (6, -12, 0, 1.0), (24, -12, 1, 1.0)):
+    # El edificio es el de oficinas (torre_vecindario_build.py): aquí solo va su camino desde la banqueta.
+    slab("concreto", 12.6, -13.9, 15.4, -6.12, 0, 0.02)
+    for x, y, k, sz in ((27, -50, 0, 1.2), (4, -50, 1, 1.0), (27, -38, 2, 1.0), (4, -38, 0, 1.1), (6, -12, 0, 1.0), (24, -12, 1, 1.0)):
         tree(x, y, k, sz)
     ground_strips(HOLES)
 
@@ -1637,9 +1402,10 @@ def south_gardens():
         flowerbed(x0 + 2, -14, x0 + 5, -12.5)
         flowerbed(x1 - 5, -14, x1 - 2, -12.5)
         for dx in (6, 12, 18, 24):
-            tree(x0 + dx, -9.5, 2, 0.9)
+            if not 9 < x0 + dx < 19:          # sin árboles delante de la puerta del edificio
+                tree(x0 + dx, -9.5, 2, 0.9)
     bench(-15, -12, 180)
-    bench(15, -12, 180)
+    bench(21, -10, 180)
 
 
 def finish_spawns():
@@ -1659,13 +1425,10 @@ finish_spawns()
 
 root = bpy.data.objects.new("Vecindario", None)
 scene.collection.objects.link(root)
-cab_root = bpy.data.objects.new("Cabina", None)
-scene.collection.objects.link(cab_root)
-cab_root.parent = root
 for (fl_, mat), (verts, faces, uvs, smooth) in buckets.items():
     if not faces:
         continue
-    me = bpy.data.meshes.new(f"{'Cabina' if fl_ == 'cab' else 'Vecindario'}_{mat}")
+    me = bpy.data.meshes.new(f"Vecindario_{mat}")
     me.from_pydata(verts, [], faces)
     me.materials.append(material(mat))
     if mat in textures:                      # UV por proyeccion: 1 textura = 2 m
@@ -1680,11 +1443,9 @@ for (fl_, mat), (verts, faces, uvs, smooth) in buckets.items():
     for p, s_ in zip(me.polygons, smooth):
         p.use_smooth = s_
     me.update()
-    o = bpy.data.objects.new(f"{'Cabina' if fl_ == 'cab' else 'Vecindario'}_{mat}", me)
+    o = bpy.data.objects.new(f"Vecindario_{mat}", me)
     scene.collection.objects.link(o)
-    o.parent = cab_root if fl_ == "cab" else root
-for o in ELEV["cab_doors"]:
-    o.parent = cab_root
+    o.parent = root
 for _, objs in SLIDERS:
     for o, _d in objs:
         o.parent = root
@@ -1692,32 +1453,6 @@ for o in PANE_OBJS:
     o.parent = root
 for o, _ in DOOR_OBJS:
     o.parent = root
-
-# ---- el Mi-24 posado en el helipuerto
-before = set(bpy.data.objects)
-bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "models", "OWMi24.glb"))
-heli_objs = [o for o in bpy.data.objects if o not in before]
-for o in list(heli_objs):
-    o.animation_data_clear()
-    if o.name.startswith("Fogonazo"):
-        heli_objs.remove(o)
-        bpy.data.objects.remove(o, do_unlink=True)
-for a in list(bpy.data.actions):
-    if a.users == 0:
-        bpy.data.actions.remove(a)
-heli_root = bpy.data.objects.new("Helicoptero", None)
-scene.collection.objects.link(heli_root)
-heli_root.parent = root
-hx, hy, hz = HELI["pos"]
-heli_root.location = (hx, hy, hz)
-heli_root.rotation_euler = (0, 0, -math.pi / 2)            # nariz hacia +x (este)
-for o in heli_objs:
-    if o.parent not in heli_objs:
-        o.parent = heli_root
-# choques del aparato posado: cabina, cuerpo, cola, alas y ruedas (x = largo, y = ancho)
-for bx0, by0, bz0, bx1, by1, bz1 in ((3.0, -0.8, 0.8, 6.6, 0.8, 2.9), (-4.8, -1.05, 0.8, 3.0, 1.05, 3.6), (-9.4, -0.35, 2.0, -4.8, 0.35, 2.9),
-                                     (-1.0, -3.6, 0.9, 0.9, -1.05, 1.7), (-1.0, 1.05, 0.9, 0.9, 3.6, 1.7)):
-    solid(hx + bx0, hy + by0, hz + bz0, hx + bx1, hy + by1, hz + bz1)
 
 # ---- animaciones de las puertas (clips Abrir y Cerrar, como en el edificio)
 scene.render.fps = 30
@@ -1846,7 +1581,7 @@ for o in [d[0] for d in DOOR_OBJS] + slide_objs:
 scene.frame_set(0)
 with open(f"{EXP}/vecindario.json", "w") as f:
     json.dump({"apariciones": spawns, "colisiones": [to_game(c) for c in colliders], "luces": lights, "casas": HOUSES,
-               "puertas": DOORS, "cristales": PANES, "ascensor": {k: v for k, v in ELEV.items() if k != "cab_doors"}, "huecos": [[round(v, 2) for v in h] for h in HOLES],
+               "puertas": DOORS, "cristales": PANES, "huecos": [[round(v, 2) for v in h] for h in HOLES],
                "tamano": [AX * 2, AY * 2]}, f, separators=(",", ":"), ensure_ascii=False)
 
 # ================================================================= vistas

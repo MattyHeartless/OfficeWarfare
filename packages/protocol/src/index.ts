@@ -81,7 +81,7 @@ export const combatStateSchema = z.strictObject({
   eliminations: z.number().int().nonnegative(), deaths: z.number().int().nonnegative(),
   lastDamage: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, amount: z.number().positive().max(160) }).nullable(),
   lastElimination: z.strictObject({ tick: z.number().int().nonnegative(), byId: z.string().min(1).max(64), byName: guestSchema.shape.name,
-    cause: z.enum(['shot', 'grenade', 'drown', 'payroll']), weapon: z.enum(weaponSlots).optional() }).nullable(),
+    cause: z.enum(['shot', 'grenade', 'drown', 'fall', 'payroll']), weapon: z.enum(weaponSlots).optional() }).nullable(),
   lastShot: z.strictObject({ tick: z.number().int().nonnegative(), origin: vectorSchema, point: vectorSchema,
     targetId: z.string().nullable(), damage: z.number().nonnegative(), wet: z.boolean().optional() }).nullable()
 });
@@ -185,11 +185,25 @@ export const arenaPlayerSchema = z.strictObject({
   yaw: z.number().finite(), pitch: z.number().finite(),
   lastProcessedSequence: z.number().int().min(-1), state: movementStateSchema, combat: combatStateSchema
 });
+export const heliStateSchema = z.strictObject({
+  x: z.number().finite(), y: z.number().finite(), z: z.number().finite(), yaw: z.number().finite(),
+  vx: z.number().finite(), vy: z.number().finite(), vz: z.number().finite(), rotor: z.number().min(0).max(1), landed: z.boolean(),
+  // Inclinación del aparato: `pitch` positivo = morro abajo; `roll` es el giro sobre su eje largo.
+  pitch: z.number().finite(), roll: z.number().finite(),
+  // `wreck`: momento en que explotó (0 = entero). `last`: quién lo pilotó por última vez.
+  wreck: z.number().int().nonnegative().optional(), health: z.number().int().nonnegative().optional(), by: z.string().max(64).nullable().optional(), last: z.string().max(64).nullable().optional(),
+  pilot: z.string().max(64).nullable(), idleTick: z.number().int().nonnegative(),
+  shot: z.strictObject({ tick: z.number().int().nonnegative(), left: z.boolean(), from: z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() }), to: z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() }) }).nullable()
+});
+export type HeliState = z.infer<typeof heliStateSchema>;
 export const mapStateSchema = z.strictObject({
+  heli: heliStateSchema.optional(),
+  // Llave del helicóptero: dónde está tirada o quién la trae (`holder`).
+  key: z.strictObject({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite(), holder: z.string().max(64).nullable(), since: z.number().int() }).optional(),
   // side: -1 = la puerta se abrió hacia el lado contrario al de su animación original (quien la empujó estaba del otro lado).
-  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(96),
+  doors: z.array(z.strictObject({ open: z.boolean(), changedTick: z.number().int().nonnegative(), side: z.union([z.literal(1), z.literal(-1)]).optional() })).max(128),
   // Cristales ya rotos (su posición en `mapPanes`).
-  broken: z.array(z.number().int().min(0).max(127)).max(128),
+  broken: z.array(z.number().int().min(0).max(511)).max(512),
   lift: z.strictObject({ floor: z.number().int().min(0).max(7), y: z.number().finite(),
     target: z.number().int().min(0).max(7).nullable(), fromY: z.number().finite(), startedTick: z.number().int().nonnegative(),
     arriveTick: z.number().int().nonnegative(), queue: z.array(z.number().int().min(0).max(7)).max(8), riders: z.array(z.string()).max(networkConfig.maxPlayers) })
@@ -201,6 +215,11 @@ export const grenadeSchema = z.strictObject({
   exploded: z.boolean(), kind: z.enum(['mug', 'jug']).default('mug')
 });
 export type GrenadeState = z.infer<typeof grenadeSchema>;
+/** Cohete de bazooka en vuelo (o recién explotado, para que todos lo vean). */
+export const rocketSchema = z.strictObject({
+  id: z.number().int().nonnegative(), owner: z.string().max(64), position: vectorSchema, velocity: vectorSchema, exploded: z.boolean()
+});
+export type RocketState = z.infer<typeof rocketSchema>;
 /** Estado de «Corre por tu nómina»: en qué parte de la canción va Omino-Pal y quién ya cruzó. */
 export const payrollStateSchema = z.strictObject({
   /** singing = canta de espaldas (se puede correr); watching = voltea y mira; returning = vuelve a darles la espalda. */
@@ -227,7 +246,7 @@ export const arenaSnapshotSchema = z.strictObject({
   version: z.literal(networkConfig.protocolVersion), tick: z.number().int().nonnegative(),
   players: z.array(arenaPlayerSchema).max(networkConfig.maxParticipants),
   payroll: payrollStateSchema.optional(),
-  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(128).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
+  mapId: z.enum(mapIds), mapState: mapStateSchema, grenades: z.array(grenadeSchema).max(128).optional(), rockets: z.array(rocketSchema).max(32).optional(), vests: z.array(z.boolean()).max(32).optional(), mugs: z.array(z.boolean()).max(32).optional(), medkits: z.array(z.boolean()).max(32).optional(), jugs: z.array(z.boolean()).max(32).optional(), snipers: z.array(z.boolean()).max(64).optional(), bazookas: z.array(z.boolean()).max(64).optional(), hunt: huntStateSchema.optional(), lobby: lobbySchema.optional(),
   metrics: z.strictObject({ simulationMs: z.number().finite().nonnegative(), tickRate: z.number().finite().nonnegative(), rejectedInputs: z.number().int().nonnegative() })
 });
 export type ArenaPlayer = z.infer<typeof arenaPlayerSchema>;

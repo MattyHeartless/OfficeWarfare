@@ -84,6 +84,15 @@ export const weaponAssets = {
     firstPerson: { position: { x: 0.17, y: -0.2, z: 0.6 }, aimingPosition: { x: 0, y: -0.2, z: 0.6 }, rotation: { x: 0, y: Math.PI, z: 0 }, scale: 0.7, fovDegrees: 60,
       reloadOffset: { position: { x: -0.03, y: 0.06, z: 0.06 }, rotation: { x: -0.2, y: -0.3, z: 0.35 } } }
   },
+  'ow-bazooka': {
+    id: 'ow-bazooka', name: 'BAZOOKA', category: 'precision',
+    model: 'assets/optimized/weapons/ow-bazooka/ow-bazooka.glb',
+    audio: { fire: 'assets/optimized/weapons/ow-bazooka/fire.wav', reload: 'assets/optimized/weapons/ow-bazooka/reload.wav', reloadGain: 0.9, gain: 1, referenceDistance: 6, maxDistance: 220, maxVoices: 4 },
+    sockets: { muzzle: 'Muzzle' },
+    animations: { fire: 'Fire', fireLast: 'Fire', reload: 'Reload', reloadEmpty: 'Reload', equip: 'Equip' },
+    firstPerson: { position: { x: 0.2, y: -0.22, z: 0.6 }, aimingPosition: { x: 0.11, y: -0.2, z: 0.6 }, rotation: { x: 0, y: Math.PI, z: 0 }, scale: 0.6, fovDegrees: 60,
+      reloadOffset: { position: { x: -0.03, y: 0.02, z: 0.06 }, rotation: { x: 0, y: 0, z: 0 } } }
+  },
   'ow-teclado': {
     id: 'ow-teclado', name: 'TECLADO', category: 'melee',
     model: 'assets/optimized/weapons/ow-teclado/ow-teclado.glb',
@@ -149,6 +158,8 @@ export const weaponEffects = {
   // Bala .50 grande y rapidísima, con estela larga; deja un agujero grande.
   'ow-50': { projectile: { model: 'bala50', scale: 8, speed: 1500, spin: 0, trail: { color: '#ffe2a0', width: 0.05, maxLength: 6, alpha: 0.6 } },
     impact: { kind: 'hole', size: 0.2, lifetimeSeconds: null, flashColor: '#ffd84a' } },
+  // La bazooka no traza balas: su cohete vuela aparte (`rocket-effects`).
+  'ow-bazooka': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'scorch', size: 0, lifetimeSeconds: null, flashColor: '#ffb347' } },
   // El teclado no dispara nada: estos valores no se usan.
   'ow-teclado': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } },
   'ow-te-sientas': { projectile: { model: 'bullet', scale: 1, speed: 1, spin: 0, trail: null }, impact: { kind: 'hole', size: 0, lifetimeSeconds: null, flashColor: '#ffffff' } }

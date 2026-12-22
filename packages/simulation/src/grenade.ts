@@ -21,6 +21,7 @@ export class GrenadeSystem {
   /** Lo que viaja en el snapshot. */
   get list(): GrenadeState[] { return this.live.map(({ explodeTick, removeTick, bornTick, ...state }) => state); }
   clear() { this.live = []; this.pending = []; }
+  ownerOf(id: number) { return this.live.find(g => g.id === id)?.owner; }
   remove(owner: string) { this.pending = this.pending.filter(p => p.owner !== owner); }
   /** Cada 20 s se recarga 1 taza, hasta el tope. */
   recharge(player: ArenaPlayer, tick: number) {

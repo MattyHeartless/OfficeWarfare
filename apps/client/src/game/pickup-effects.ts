@@ -8,11 +8,12 @@ import type { PickupKind } from '@office/game-config';
 import vestUrl from '../../../../assets/optimized/effects/chaleco.glb?url';
 import medkitUrl from '../../../../assets/optimized/effects/botiquin.glb?url';
 import jugUrl from '../../../../assets/optimized/effects/garrafon/OWGarrafon.glb?url';
-import { mugModelUrl as mugUrl } from '../assets/weapon-resources';
+import { mugModelUrl as mugUrl, weaponResourceUrls } from '../assets/weapon-resources';
 
 type Vec3 = { x: number; y: number; z: number };
 const models: Record<PickupKind, { url: string; scale: number }> = {
-  vest: { url: vestUrl, scale: 1 }, medkit: { url: medkitUrl, scale: 1.1 }, mug: { url: mugUrl, scale: 3 }, jug: { url: jugUrl, scale: 1 }
+  vest: { url: vestUrl, scale: 1 }, medkit: { url: medkitUrl, scale: 1.1 }, mug: { url: mugUrl, scale: 3 }, jug: { url: jugUrl, scale: 1 },
+  sniper: { url: weaponResourceUrls['ow-50'], scale: 1 }, bazooka: { url: weaponResourceUrls['ow-bazooka'], scale: 1 }
 };
 
 /** Recogibles flotando y dando vueltas sobre el piso (chalecos, tazas, botiquines). Solo presentación: el servidor decide quién los recoge. */
@@ -20,7 +21,7 @@ export async function createPickupEffects(scene: Scene) {
   registerBuiltInLoaders();
   const containers = {} as Record<PickupKind, AssetContainer>;
   for (const kind of Object.keys(models) as PickupKind[]) containers[kind] = await LoadAssetContainerAsync(models[kind].url, scene, { pluginExtension: '.glb' });
-  const pivots: Record<PickupKind, TransformNode[]> = { vest: [], mug: [], medkit: [], jug: [] };
+  const pivots: Record<PickupKind, TransformNode[]> = { vest: [], mug: [], medkit: [], jug: [], sniper: [], bazooka: [] };
   const make = (kind: PickupKind, index: number) => {
     const instance = containers[kind].instantiateModelsToScene((name) => `${kind}-${index}-${name}`, false);
     for (const group of instance.animationGroups) group.stop();

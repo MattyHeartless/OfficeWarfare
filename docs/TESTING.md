@@ -394,3 +394,21 @@ Dos pruebas nuevas en `tests/unit/network-core.test.ts`.
 - `tsc --noEmit` limpio y `vitest run`: 55 archivos, 342 pruebas aprobadas (nuevas: subir a pie hasta el helipuerto, elevador hasta la azotea, cristal que se rompe).
 - En el navegador integrado (práctica): helipuerto, elevador de planta baja a azotea, un interior y un cristal roto de un disparo.
 - **No corrido:** `pnpm test:e2e`, dos personas en línea ni rendimiento (en el navegador integrado los cuadros por segundo variaron de 6 a 34 y no sirven como medida).
+
+### Helicóptero del Vecindario (21 de diciembre)
+- `vitest run`: pruebas nuevas de subir, despegar, avanzar, aterrizar, bajar y dañar con las metralletas.
+- En el navegador integrado (práctica): letrero «Presiona E», controles, vuelo, disparo, escaleras y elevador. No se probó el sonido ni dos personas en línea.
+- En el navegador integrado (práctica): inclinación, salto desde unos 11 m (vida 100 → 45) y el aparato cae al helipuerto y se apaga. 353 pruebas en verde.
+- Explosión del helicóptero: pruebas unitarias (daño cercano, aterrizaje normal sin explotar, reaparición) y vista en el navegador integrado. Sin escuchar el sonido ni probar en línea.
+- Edificio de oficinas en el Vecindario: prueba que camina desde la calle hasta el helipuerto; vistos fachada, entrada, elevador y azotea en el navegador integrado. Rendimiento sin medir.
+
+### Bazooka (22 de diciembre)
+- `tsc --noEmit`, `vitest run` (360 en verde, `tests/unit/bazooka.test.ts`: vuelo y recarga, dos directos al helicóptero, recoger y perder al morir) y build de cliente y servidor.
+- Navegador integrado (práctica, Vecindario): en primera persona, disparo y recarga sin errores en consola. Sin escuchar los sonidos, sin probar en línea, sin ver las armas tiradas en el piso ni correr `pnpm test:e2e`.
+
+### Cajas de golpe (22 de diciembre)
+- `tests/unit/hitbox.test.ts` (cabeza, torso, costados, agachado, fuselaje inclinado, cajas atravesables) y todas las pruebas en verde. Comparación en Blender de lo visible contra las cajas en los tres mapas. Sin probar en línea.
+
+## Llave del helicóptero (2026-12-22)
+
+`tests/unit/heli-key.test.ts`; suite completa: 371 de 371 y `tsc` sin errores. En práctica (Vecindario) se vio la llave, el aviso sin llave y el aviso con llave. Sin probar en línea ni con `test:e2e`.

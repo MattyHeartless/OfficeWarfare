@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 37, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, /* personas (32) + bots (15) que puede tener una partida a la vez */ maxParticipants: 47, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 41, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, /* personas (32) + bots (15) que puede tener una partida a la vez */ maxParticipants: 47, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 /** Medidor de conexión: desde cuándo se pone amarillo o rojo (ida y vuelta, colchón del suavizado y silencio del servidor). */
 export const connectionConfig = Object.freeze({ fairPingMs: 100, badPingMs: 180, fairCushionMs: 135, badCushionMs: 180, silenceMs: 600 });
 /** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
@@ -49,7 +49,8 @@ export const graphicsPresets = Object.freeze([
   { id: 'media', label: 'Media', renderScale: 0.7, shadows: true },
   { id: 'baja', label: 'Baja', renderScale: 0.5, shadows: false }
 ] as const);
-export interface BoxCollider { readonly id: string; readonly min: Vec3; readonly max: Vec3 }
+/** `shootThrough`: frena a las personas, pero balas y rayos la cruzan (cercas, barandales). */
+export interface BoxCollider { readonly id: string; readonly min: Vec3; readonly max: Vec3; readonly shootThrough?: boolean }
 export interface ModeDefinition { readonly id: GameModeId; readonly minPlayers: number; readonly maxPlayers: number; readonly teams: number; readonly durationSeconds: number; readonly scoreLimit: number; readonly roundsToWin: number; readonly respawn: boolean }
 export const modes = {
   ffa: { id: 'ffa', minPlayers: 2, maxPlayers: 8, teams: 0, durationSeconds: 300, scoreLimit: 25, roundsToWin: 0, respawn: true },
@@ -107,16 +108,19 @@ export const weaponStats = {
   // Te Sientas: tajo flácido, un poco más lento que el teclado; la «munición» son las pilas (una por golpe).
   'ow-te-sientas': { id: 'ow-te-sientas', name: 'TE SIENTAS', magazineSize: 8, reserveAmmo: 999, damage: 40, shotsPerSecond: 1.667,
     reloadSeconds: 1.8, reloadEmptySeconds: 1.8, equipSeconds: 0.35, range: 1.7, fireType: 'auto', shotVisualSeconds: 0.12, hitMarkerSeconds: 0.2,
-    melee: { range: 1.7, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 1, emptyDamage: 20 } }
+    melee: { range: 1.7, arcDegrees: 120, hitSeconds: 0.25, keysPerHit: 1, emptyDamage: 20 } },
+  // Bazooka: un cohete por carga; vuela y explota (`rocketConfig`). `damage` es el de un impacto directo.
+  'ow-bazooka': { id: 'ow-bazooka', name: 'BAZOOKA', magazineSize: 1, reserveAmmo: 5, damage: 150, shotsPerSecond: 0.6,
+    reloadSeconds: 3.5, reloadEmptySeconds: 3.5, equipSeconds: 1.5, range: 220, fireType: 'semi', shotVisualSeconds: 0.2, hitMarkerSeconds: 0.25 }
 } as const satisfies Record<string, WeaponStats>;
 export type WeaponId = keyof typeof weaponStats;
-export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado', 'ow-te-sientas', 'ow-50'] as const satisfies readonly WeaponId[];
+export const weaponSlots = ['ow-2000', 'ow-m4', 'ow-engrapadora', 'ow-rayo', 'ow-impresora', 'ow-teclado', 'ow-te-sientas', 'ow-50', 'ow-bazooka'] as const satisfies readonly WeaponId[];
 /** Categorías de arma: a distancia (disparan o se lanzan) y cuerpo a cuerpo (las que traen `melee`: teclado, bates, cuchillos…). */
 export type WeaponCategory = 'ranged' | 'melee';
 export const weaponCategory = (id: WeaponId): WeaponCategory => (weaponStats[id] as WeaponStats).melee ? 'melee' : 'ranged';
 export const initialWeaponId: WeaponId = 'ow-2000';
 /** Tesorería: precio en clips de cada arma que se compra (una sola vez). La pistola y la taza son de todos; el garrafón sale en el mapa. */
-export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-te-sientas': 250, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800, 'ow-50': 1200 });
+export const weaponPrices: Readonly<Partial<Record<WeaponId, number>>> = Object.freeze({ 'ow-teclado': 200, 'ow-te-sientas': 250, 'ow-m4': 300, 'ow-engrapadora': 400, 'ow-rayo': 600, 'ow-impresora': 800, 'ow-50': 1200, 'ow-bazooka': 1500 });
 export const freeWeapons: readonly WeaponId[] = weaponSlots.filter((id) => weaponPrices[id] === undefined);
 /** Cuántas armas de cada tipo entran a una partida en sala (más el arrojable). */
 export const loadoutLimits: Readonly<Record<WeaponCategory, number>> = Object.freeze({ ranged: 2, melee: 1 });
@@ -136,19 +140,28 @@ export const grenadeConfig = Object.freeze({
   gravity: -12, radius: 0.08, restitution: 0.45, friction: 0.75,
   blastRadius: 5, maxDamage: 120, minDamage: 15, selfDamageFactor: 0.5, lingerSeconds: 2, maxActive: 16
 });
+/**
+ * Cohete de la bazooka: avanza a `speed` m/s y explota al tocar algo o al acabarse el alcance. `vehicleDamage`: impacto directo
+ * contra el helicóptero (2500 de blindaje: dos cohetes); si explota cerca le quita hasta `vehicleSplash`.
+ */
+export const rocketConfig = Object.freeze({ weapon: 'ow-bazooka', speed: 45, blastRadius: 5.5, maxDamage: 130, minDamage: 25, selfDamageFactor: 0.5,
+  vehicleDamage: 1300, vehicleSplash: 700, lingerSeconds: 0.5, maxActive: 16 });
 /** Chaleco antibalas: armadura extra que se come el daño antes que la vida. Aparece en el piso, flotando, y reaparece solo. */
 export const vestConfig = Object.freeze({ armor: 50, pickupRadius: 1.3, respawnSeconds: 30, spinSecondsPerTurn: 3, hoverHeight: 0.9 });
 /**
  * Recogibles del piso. `maxActive` = cuántos hay a la vez en el mapa (el resto de los puntos queda vacío y rota).
  * vest: da `amount` de armadura. medkit: cura `amount` de vida. mug: +1 taza (tope `cap`, y +1 sola cada `rechargeSeconds`).
  */
-export type PickupKind = 'vest' | 'mug' | 'medkit' | 'jug';
+export type PickupKind = 'vest' | 'mug' | 'medkit' | 'jug' | 'sniper' | 'bazooka';
 export const pickupConfig = Object.freeze({
   vest: { amount: vestConfig.armor, maxActive: 4, respawnSeconds: 30, pickupRadius: 1.3 },
   medkit: { amount: 50, maxActive: 3, respawnSeconds: 25, pickupRadius: 1.3 },
   mug: { amount: 1, maxActive: 3, respawnSeconds: 20, pickupRadius: 1.2, cap: 4, rechargeSeconds: 20 },
   // Garrafón: hasta 3 a la vez y vuelve rápido para poder probarlo (el valor "raro" era 1 y 45 s). Solo se carga uno.
   jug: { amount: 1, maxActive: 3, respawnSeconds: 15, pickupRadius: 1.3, cap: 1 },
+  // Armas que salen en un punto al azar: quien las recoge las tiene hasta que muere.
+  sniper: { amount: 1, weapon: 'ow-50' as const, maxActive: 1, respawnSeconds: 45, pickupRadius: 1.4 },
+  bazooka: { amount: 1, weapon: 'ow-bazooka' as const, maxActive: 1, respawnSeconds: 60, pickupRadius: 1.4 },
   spinSecondsPerTurn: 3, hoverHeight: 0.9
 });
 /** Garrafón granada: no hace daño; moja la pantalla de quien esté cerca y sin pared en medio. */
@@ -173,3 +186,21 @@ export function rewardFor(player: MatchPlayer, completed: boolean): { total: num
   ].filter((line) => line.coins > 0);
   return { total: lines.reduce((sum, line) => sum + line.coins, 0), lines };
 }
+/** Mi-24 del Vecindario. `body`: puntos del fuselaje a lo largo (metros desde el mástil), de la cola al morro. */
+export const heliConfig = Object.freeze({
+  body: [-8.4, -6.3, -4.2, -2.1, 0, 2.1, 4.2, 5.5], halfWidth: 1.1, height: 3.6, boardReach: 3.6,
+  spoolSeconds: 5, stopSeconds: 7, speed: 24, sideSpeed: 11, climbSpeed: 8, acceleration: 10, turnRate: 1.7, fallSpeed: 14,
+  limits: { x: 70, z: 52, ceiling: 70 }, returnSeconds: 45,
+  // Inclinación que sigue al ratón (`gain` la exagera para que se note con la cámara girando): `down` morro abajo, `up` morro arriba (radianes). Pasado `still`, además se desliza hacia ese lado.
+  tilt: { gain: 1.5, down: 0.75, up: 0.55, rate: 1.5, still: 0.22, push: 0.6, bank: 0.4, bankRate: 1.4 },
+  // Sin piloto, si toca el suelo cayendo a más de `speed` m/s explota; reaparece en el helipuerto a los `respawnSeconds`.
+  crash: { speed: 6, respawnSeconds: 15, radius: 10, damage: 90 },
+  // Blindaje: cada arma le quita su daño normal (M4: 125 tiros; OW-50: 30). La taza granada, hasta `grenade`.
+  health: 2500, grenade: 400,
+  // Llave: sin ella no enciende. Aparece a `minDistance` m o más del aparato y, tirada `returnSeconds`, cambia de lugar.
+  key: { pickupRadius: 1.4, returnSeconds: 60, minDistance: 20 },
+  seat: { forward: 4.6, up: 1 }, camera: { distance: 19, height: 5.5 },
+  gun: { everyTicks: 3, damage: 14, range: 150, forward: 7.6, side: 1.12, up: 1, arc: 0.75 }
+});
+/** Caídas en el Vecindario (saltar del helicóptero o de una azotea): hasta `safeHeight` metros no pasa nada. */
+export const fallConfig = Object.freeze({ safeHeight: 4, damagePerMeter: 8 });

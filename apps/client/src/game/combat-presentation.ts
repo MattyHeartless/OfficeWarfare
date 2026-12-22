@@ -2,7 +2,7 @@ import { waterConfig } from '@office/game-config';
 import { airTicks, wetLength } from '@office/simulation';
 import { maps } from '@office/game-config/maps';
 import { weaponCategory } from '@office/game-config';
-import { networkConfig, fpsConfig, movementConfig, weaponStats } from '@office/game-config';
+import { networkConfig, fpsConfig, movementConfig, weaponStats, rocketConfig } from '@office/game-config';
 import { weaponAssets, weaponEffects } from '@office/game-config/weapon-assets';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -56,7 +56,7 @@ export class CombatPresentation {
     if (shot.weapon === 'ow-impresora') this.audio.ejection('ink', ear, ear, listenerYaw, 0, 200);
     else if (shot.weapon === 'ow-rayo') this.audio.ejection('ray_sparks', ear, ear, listenerYaw, 0);
     if (shot.last) this.audio.jam(shot.weapon, ear, ear, listenerYaw, true, 0);
-    this.pendingShots.push({ at: now, draw: () => { const end = this.aimSource?.(weaponStats[shot.weapon].range); if (end) this.bullets.fire(ear, end, true, true, now, this.muzzleSource?.(shot.weapon), shot.weapon); } });
+    if (shot.weapon !== rocketConfig.weapon) this.pendingShots.push({ at: now, draw: () => { const end = this.aimSource?.(weaponStats[shot.weapon].range); if (end) this.bullets.fire(ear, end, true, true, now, this.muzzleSource?.(shot.weapon), shot.weapon); } });
   }
   /** Dibuja las balas que ya tocan; se llama después de mover cámara y personajes. */
   drawShots(time: number) {
@@ -80,6 +80,10 @@ export class CombatPresentation {
       this.weapon.select(own.combat.weapon);
       const equip = (weaponAssets[own.combat.weapon].animations as { equip?: string }).equip;
       if (equip && this.seen.has(own.id)) this.weapon.play(equip);
+      if (own.combat.weapon === rocketConfig.weapon && this.seen.has(own.id)) {
+        const ear = { ...own.state.position, y: own.state.position.y + movementConfig.standingHeight - fpsConfig.eyeInset };
+        this.audio.spatial('bazooka_sacar', ear, ear, listenerYaw, 0);
+      }
     }
     const stock = own.combat.mugs + own.combat.jugs;
     if (own.combat.held && !this.held) { this.audio.cancelReload(); this.weapon.cancel(); }
@@ -108,7 +112,9 @@ export class CombatPresentation {
       }
       // Tus disparos adelantados ya se vieron y oyeron: de su confirmación solo falta la marca.
       const unseen = before && !melee && c.shots > before.shots ? player.id === own.id ? this.predictor.confirm(c.shots - before.shots) : c.shots - before.shots : 0;
-      if (before && !melee && c.shots > before.shots && c.lastShot && !unseen) {
+      // La bazooka no deja marca ni traza: su cohete lo dibuja `rocket-effects`.
+      const rocket = c.weapon === rocketConfig.weapon;
+      if (before && !melee && !rocket && c.shots > before.shots && c.lastShot && !unseen) {
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
         item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         if (!c.lastShot.wet && c.lastShot.damage <= 0) this.bullets.impact(c.lastShot.origin, p, c.weapon, now, solids);
@@ -125,9 +131,9 @@ export class CombatPresentation {
           const end = shot.wet ? null : mine ? this.aimSource?.(weaponStats[weapon].range) : muzzle ? tracerEnd(muzzle, shot.origin, shot.point, solids) : null;
           this.bullets.fire(shot.origin, shot.point, shot.damage > 0, mine, time, muzzle, weapon, shot.wet ? { length: this.wetPart(shot.origin, shot.point), speed: waterConfig.bulletSpeed } : undefined, end);
         };
-        this.pendingShots.push({ at: mine ? now : now + (this.othersDelayMs?.() ?? 0), draw });
+        if (!rocket) this.pendingShots.push({ at: mine ? now : now + (this.othersDelayMs?.() ?? 0), draw });
         const p = c.lastShot.point, item = this.impacts[this.cursor++ % this.impacts.length]!;
-        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
+        item.mesh.position.set(p.x, p.y, p.z); (item.mesh.material as StandardMaterial).emissiveColor = Color3.FromHexString(weaponEffects[c.weapon].impact.flashColor); item.mesh.setEnabled(!rocket && !c.lastShot.wet); item.until = now + weaponStats[c.weapon].shotVisualSeconds * 1000;
         const b = own.state.position;
         const ear = { ...b, y: b.y + (own.state.crouched ? movementConfig.crouchingHeight : movementConfig.standingHeight) - fpsConfig.eyeInset };
         const walls = player.id === own.id ? 0 : occlusion(ear, c.lastShot.origin, solids), stats = weaponStats[c.weapon];

@@ -1,4 +1,4 @@
-export const ffaMaps = ['office-tower', 'balneario', 'vecindario', 'corporate-floor-practice'] as const;
+export const ffaMaps = ['office-tower', 'balneario', 'vecindario', 'escritorios', 'corporate-floor-practice'] as const;
 /** El mapa de «Corre por tu nómina» no se ofrece en Todos contra todos. */
 export const payrollMaps = ['nomina'] as const;
 export const lobbyMaps = [...ffaMaps, ...payrollMaps] as const;

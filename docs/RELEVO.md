@@ -434,7 +434,33 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 
 ### Vecindario: elevador, cristales, luces, muebles y helipuerto (21 de diciembre)
 - **Hecho:** elevador de 8 paradas (teclas 1 a 8), cristales rompibles, luces de farolas e interiores, escaleras del edificio y puertas tapadas corregidas, muebles reacomodados (además había un error que dibujaba respaldos y cabeceras como placas enormes), helipuerto con el Mi-24 posado. Protocolo 37. Detalle en `docs/VECINDARIO.md` y `docs/adr/021-vecindario-elevador-cristales.md`. Sustituye lo que arriba dice que faltaba del Vecindario (salvo Prop Hunt, sonidos y rendimiento).
-- **Falta:** volar el helicóptero, sonido `cristal_roto.wav`, medir rendimiento, probar con dos personas en línea.
+- **Falta:** volar el helicóptero, medir rendimiento, probar con dos personas en línea.
 - **Git:** sin commit ni subida, por petición de la persona usuaria (su amigo está haciendo otros cambios).
 
 **Al juntar con los cambios de Jair:** se quedó su versión del elevador (`liftSpec`) y su reparto de luces; encima van los cristales rompibles, las farolas que alumbran, los focos encendidos, la pantalla de piso, el helipuerto, las escaleras y los muebles. Donde arriba dice que no hay pantalla de piso o que las farolas no alumbran, ya no aplica.
+
+### Helicóptero, elevador y escaleras (21 de diciembre, tarde)
+- Las escaleras se veían tapadas por la moldura de cada piso (placa completa sin choque); ahora solo rodea la orilla.
+- El elevador del Vecindario copia el del edificio de oficinas.
+- Mi-24 piloteable (ADR 022, protocolo 38). Falta: probar en línea con dos personas, escuchar los sonidos a ojo y afinar velocidades.
+- Sin commit ni subida todavía.
+- Se puede saltar en el aire (daño por caída, protocolo 38) y el morro se inclina siguiendo el ratón. Pendiente, pedido: animación de explosión del helicóptero al caer.
+- Explosión al estrellarse hecha (fuego, humo, pedazos, sonidos de C4; `heliConfig.crash`). Falta verla y oírla jugando.
+- A petición: la torre del Vecindario se cambió por el edificio de oficinas (protocolo 38: hasta 512 cristales y 128 puertas). Lo de arriba sobre la torre de 7 pisos ya no aplica. Falta medir rendimiento (185 cristales sueltos).
+- El helicóptero tiene blindaje y se puede derribar. Pendiente: modelar la bazooka (pedida).
+
+## Bazooka y armas en el piso (22 de diciembre)
+- Bazooka OW-B1 en el juego (ADR 023, protocolo 39): cohete que vuela y explota, rompe cristales y con dos directos tumba el helicóptero.
+- Francotirador y bazooka salen en un punto al azar; se recogen al pasar y se pierden al morir.
+- En práctica ya tienes todas las armas: rueda del mouse hacia arriba desde la pistola llega a la bazooka.
+- Falta: probar en línea con dos personas, afinar a oído y balance. Sin commit ni subida.
+
+### Cajas de golpe (22 de diciembre)
+- Ajustadas personas, helicóptero, cercas, barandales y sombrillas (ADR 024). Falta probarlo en línea. Pendiente de decidir: paredes destructibles.
+
+### Mapa Escritorios (22 de diciembre)
+- Las mesas de la oficina a escala gigante, solo Todos contra todos (protocolo 40). Se construye con `art/scripts/escritorios_build.py` y se importa con `tools/asset-pipeline/import_escritorios.mjs`. En revisión: falta probar en línea y medir rendimiento.
+
+## Llave del helicóptero (2026-12-22)
+
+Llave del helicóptero (Vecindario): aparece tirada en un punto al azar, a 20 m o más del aparato; se recoge caminando encima y sin ella no enciende. Si quien la trae muere o sale, se cae ahí (pilotando, a un lado). Tirada 60 s, cambia de lugar. Cambia cada partida. Protocolo 41 (reiniciar el servidor). Falta probarla en línea con dos personas.

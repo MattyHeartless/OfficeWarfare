@@ -6,9 +6,10 @@ import { propHuntColliders } from './prop-hunt-data';
 import { balnearioData } from './balneario-data';
 import { nominaData } from './nomina-data';
 import { vecindarioData } from './vecindario-data';
+import { escritoriosData } from './escritorios-data';
 import { obstaculoSolidos } from './nomina-obstaculos';
 export { towerData };
-export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props', 'nomina', 'vecindario'] as const;
+export const mapIds = ['corporate-floor-practice', 'office-tower', 'office-tower-props', 'balneario', 'balneario-props', 'nomina', 'vecindario', 'escritorios'] as const;
 export type MapId = typeof mapIds[number];
 /** Distancia preferida a jugadores vivos al aparecer; si no cabe, se usa el punto libre más lejano. */
 export const spawnConfig = Object.freeze({ preferredDistance: 6, floorTolerance: 1.8 });
@@ -22,8 +23,12 @@ export const isTower = (id: MapId) => id.startsWith('office-tower');
 export const isBalneario = (id: MapId) => id.startsWith('balneario');
 /** Vecindario: calles, casas con puertas y un edificio de siete pisos, a cielo abierto (solo Todos contra todos). */
 export const isVecindario = (id: MapId) => id === 'vecindario';
+/** Escritorios: las mesas de la oficina a escala gigante (solo Todos contra todos). */
+export const isEscritorios = (id: MapId) => id === 'escritorios';
 /** Puertas de cada mapa: el edificio y el vecindario las tienen (las corredizas son el elevador). */
 export const mapDoors = (id: MapId): readonly { nombre: string; piso: number; tipo: string; caja: readonly number[]; centro: readonly number[] }[] => isTower(id) ? towerData.puertas : isVecindario(id) ? vecindarioData.puertas : [];
+/** Dónde descansa el helicóptero de cada mapa (null si no tiene). */
+export const heliSpawn = (id: MapId): { x: number; y: number; z: number; yaw: number } | null => isVecindario(id) ? vecindarioData.helicoptero : null;
 /** Cristales que se rompen, en el orden en que el servidor los numera (`mapState.broken`). */
 export const mapPanes = (id: MapId): readonly { readonly id: string; readonly box: BoxCollider }[] => isVecindario(id) ? vecindarioPanes : [];
 /** «Corre por tu nómina»: campo plano con obstáculos, sin puertas, ascensor, agua ni recogibles. */
@@ -49,6 +54,17 @@ export function sourcePoint(v: readonly number[]): Vec3 { return { x: v[0]!, y: 
 export function sourceBox(v: readonly number[], id: string): BoxCollider {
   return { id, min: { x: v[0]!, y: v[1]!, z: -v[5]! }, max: { x: v[3]!, y: v[4]!, z: -v[2]! } };
 }
+/**
+ * Cajas que frenan a las personas pero no a las balas porque lo que se ve es casi puro hueco: cercas y barandales
+ * del Vecindario y del balneario, y las sombrillas (su caja es un cubo y solo hay un palo y una lona).
+ */
+function openToShots(box: BoxCollider): BoxCollider {
+  const x = box.max.x - box.min.x, y = box.max.y - box.min.y, z = box.max.z - box.min.z;
+  const thin = Math.min(x, z) <= 0.121 || Math.min(x, z) <= 0.155 && y > 5, long = Math.max(x, z) >= 1.4;
+  const fence = thin && long && (Math.abs(y - 1) < 0.01 || y >= 3);
+  const parasol = x > 1.9 && x < 2.2 && z > 1.9 && z < 2.2 && y > 2.2 && y < 2.4;
+  return fence || parasol ? { ...box, shootThrough: true } : box;
+}
 const vecindarioPanes = vecindarioData.cristales.map(c => ({ id: c.id, box: sourceBox(c.caja, `vecindario-${c.id}`) }));
 const balnearioWater: readonly WaterVolume[] = balnearioData.agua.map(a => ({ box: sourceBox(a.caja, a.nombre), surface: a.superficie }));
 /** Cuánto se sube sin saltar. En Todos contra todos (edificio y balneario) cubre los estorbos bajos del piso (cajas, botes, bases) para no tropezar con ellos; los escritorios (0.75 m) siguen siendo pared. */
@@ -62,7 +78,13 @@ export const maps: Record<MapId, ArenaMap> = {
     spawn: sourcePoint(vecindarioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: vecindarioData.apariciones.map(s => sourcePoint(s.pos)),
     // Los cristales no van aquí: se suman en `mapSolids` mientras no estén rotos.
-    solids: [...vecindarioData.colisiones.map((box, i) => sourceBox(box, `vecindario-solid-${i}`))], stepHeight: arenaStepHeight },
+    solids: vecindarioData.colisiones.map((box, i) => openToShots(sourceBox(box, `vecindario-solid-${i}`))), stepHeight: arenaStepHeight },
+  escritorios: { id: 'escritorios', name: 'Escritorios de la oficina',
+    spawn: { x: -33, y: 0, z: 0 }, spawnYaw: Math.PI / 2,
+    spawns: escritoriosData.apariciones.map(s => sourcePoint(s.pos)),
+    // Los límites de las orillas son invisibles: detienen a las personas, no a las balas.
+    solids: [...escritoriosData.colisiones.map((box, i) => sourceBox(box, `escritorios-solid-${i}`)),
+      ...escritoriosData.limites.map((box, i) => ({ ...sourceBox(box, `escritorios-limit-${i}`), shootThrough: true }))], stepHeight: arenaStepHeight },
   'corporate-floor-practice': { ...practiceMap, stepHeight: 0 },
   'office-tower': { id: 'office-tower', name: 'Edificio Office Warfare',
     spawn: sourcePoint(towerData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
@@ -75,7 +97,7 @@ export const maps: Record<MapId, ArenaMap> = {
   balneario: { id: 'balneario', name: 'Balneario Los Godines',
     spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),
-    solids: balnearioData.colisiones.map((box, i) => sourceBox(box, `balneario-solid-${i}`)), stepHeight: arenaStepHeight, water: balnearioWater },
+    solids: balnearioData.colisiones.map((box, i) => openToShots(sourceBox(box, `balneario-solid-${i}`))), stepHeight: arenaStepHeight, water: balnearioWater },
   'balneario-props': { id: 'balneario-props', name: 'Prop Hunt · Balneario',
     spawn: sourcePoint(balnearioData.apariciones[0]!.pos), spawnYaw: -Math.PI / 2,
     spawns: balnearioData.apariciones.map(s => sourcePoint(s.pos)),

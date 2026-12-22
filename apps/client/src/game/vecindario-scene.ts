@@ -26,6 +26,7 @@ import { fpsConfig, networkConfig } from '@office/game-config';
 import type { MapState } from '@office/protocol';
 import type { BuildingAudioSink } from './building-scene';
 import mapUrl from '../../../../assets/optimized/environments/vecindario/vecindario.glb?url';
+import towerUrl from '../../../../assets/optimized/environments/vecindario/torre.glb?url';
 import skyUrl from '../../../../assets/optimized/environments/vecindario/cielo.glb?url';
 
 const horizon = new Color3(0.78, 0.88, 0.97);
@@ -37,8 +38,8 @@ const lightPool = { count: 6, refreshSeconds: 0.4,
   interior: { range: 7, intensity: 1.2, color: new Color3(1, 0.94, 0.85) },
   calle: { range: 12, intensity: 1.5, color: new Color3(1, 0.75, 0.38) } };
 /**
- * Vecindario a cielo abierto: calles, casas con puertas que abren y un edificio de siete pisos. Devuelve lo mismo que las demás escenas.
- * El elevador lleva por las ocho paradas y los cristales se rompen.
+ * Vecindario a cielo abierto: calles, casas con puertas que abren y el edificio de oficinas con helipuerto. Devuelve lo mismo que las demás escenas.
+ * El elevador lleva por los seis pisos y la azotea y los cristales se rompen.
  */
 export async function createVecindarioScene(engine: AbstractEngine) {
   registerBuiltInLoaders();
@@ -50,12 +51,15 @@ export async function createVecindarioScene(engine: AbstractEngine) {
   const ambient = new HemisphericLight('vecindario-fill', new Vector3(0, 1, 0), scene); ambient.intensity = 1; ambient.diffuse = new Color3(0.86, 0.92, 1); ambient.groundColor = new Color3(0.58, 0.55, 0.48);
   const sun = new DirectionalLight('vecindario-sun', new Vector3(-0.45, -0.8, 0.4), scene); sun.position.set(40, 70, -35); sun.intensity = 1.7; sun.diffuse = new Color3(1, 0.94, 0.82);
   try {
-    const [container, sky] = await Promise.all([
+    const [container, sky, tower] = await Promise.all([
       LoadAssetContainerAsync(mapUrl, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } }),
-      LoadAssetContainerAsync(skyUrl, scene, { pluginExtension: '.glb' })]);
-    container.addAllToScene(); sky.addAllToScene();
+      LoadAssetContainerAsync(skyUrl, scene, { pluginExtension: '.glb' }),
+      LoadAssetContainerAsync(towerUrl, scene, { pluginExtension: '.glb', pluginOptions: { gltf: { animationStartMode: 0 } } })]);
+    container.addAllToScene(); sky.addAllToScene(); tower.addAllToScene();
+    // El mapa y el edificio de oficinas vienen en archivos aparte: desde aquí se tratan como uno.
+    const meshes = [...container.meshes, ...tower.meshes], materials = [...container.materials, ...tower.materials];
     const anchor = new TransformNode('vecindario-coordinate-adapter', scene); anchor.rotation.y = Math.PI;
-    for (const root of [...container.rootNodes, ...sky.rootNodes]) root.parent = anchor;
+    for (const root of [...container.rootNodes, ...sky.rootNodes, ...tower.rootNodes]) root.parent = anchor;
     // El cielo, las nubes y la ciudad lejana no se iluminan ni dan sombra: se ven tal cual y sin neblina.
     for (const mesh of sky.meshes) { mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.infiniteDistance = false; if (mesh.material) { mesh.material.fogEnabled = false; } }
     // Posición de cada luz ya en el mundo del juego (la z cambia de signo, igual que las colisiones).
@@ -65,10 +69,10 @@ export async function createVecindarioScene(engine: AbstractEngine) {
       light.specular = new Color3(0.3, 0.27, 0.22); light.falloffType = Light.FALLOFF_STANDARD; light.intensity = 0;
       return light;
     });
-    for (const material of container.materials) (material as unknown as { maxSimultaneousLights: number }).maxSimultaneousLights = 2 + lightPool.count;
+    for (const material of materials) (material as unknown as { maxSimultaneousLights: number }).maxSimultaneousLights = 2 + lightPool.count;
     const targets: (typeof lamps[number] | null)[] = pool.map(() => null);
     // Los focos se ven encendidos aunque no les toque una de las luces.
-    for (const material of container.materials) {
+    for (const material of materials) {
       const glow = material.name === 'luz_calle' ? new Color3(1, 0.78, 0.4) : material.name === 'luz_int' ? new Color3(1, 0.92, 0.75) : null;
       if (glow) (material as unknown as { emissiveColor: Color3 }).emissiveColor = glow;
     }
@@ -91,7 +95,7 @@ export async function createVecindarioScene(engine: AbstractEngine) {
         else { light.intensity += (0 - light.intensity) * step; if (light.intensity < 0.02) light.intensity = 0; }
       }
     });
-    const groups = new Map(container.animationGroups.map(g => [g.name, g]));
+    const groups = new Map([...container.animationGroups, ...tower.animationGroups].map(g => [g.name, g]));
     // Puertas de las casas y del edificio, y las corredizas del elevador.
     const doorClips = vecindarioData.puertas.map(door => {
       const open = groups.get(`${door.nombre}_Abrir`), close = groups.get(`${door.nombre}_Cerrar`);
@@ -117,14 +121,14 @@ export async function createVecindarioScene(engine: AbstractEngine) {
     // Lo fijo del mapa proyecta sombra una sola vez; las puertas se mueven pero son pequeñas y no la proyectan.
     const shadowMap = shadows.getShadowMap(); if (shadowMap) shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     const doorMeshes = new Set(doorClips.flatMap(c => c ? c.open.targetedAnimations.flatMap(t => (t.target as TransformNode).getChildMeshes(false)) : []));
-    for (const mesh of container.meshes) {
+    for (const mesh of meshes) {
       mesh.isPickable = false;
       if (!mesh.getTotalVertices()) continue;
       mesh.receiveShadows = true;
       if (!doorMeshes.has(mesh as never) && !/^Cristal_|^Cabina/.test(mesh.name)) shadows.addShadowCaster(mesh, false);
     }
     // Elevador: la cabina sube con la altura que manda el servidor y sus puertas siguen a las del piso donde está.
-    const nodes = [...container.meshes, ...container.transformNodes], find = (name: string) => nodes.find(n => n.name === name);
+    const nodes = [...meshes, ...container.transformNodes, ...tower.transformNodes], find = (name: string) => nodes.find(n => n.name === name);
     const cabin = find('Cabina'), cabinDoors = ['A', 'B'].map(suffix => find(`Cabina_Puerta_${suffix}`));
     const lift = liftSpec('vecindario')!, liftCenter = { x: (lift.interior[0] + lift.interior[2]) / 2, z: -(lift.interior[1] + lift.interior[3]) / 2 };
     // Luz de cada botón: se enciende al elegir un piso y se apaga al llegar (los de la cabina suben con ella).
@@ -143,7 +147,8 @@ export async function createVecindarioScene(engine: AbstractEngine) {
       const screen = MeshBuilder.CreatePlane('lift-display', { width: 0.48, height: 0.2 }, scene); screen.parent = parent;
       screen.position.set(pos[0]! + 0.004, pos[1]!, pos[2]!); screen.rotation.y = rotation; screen.material = displayMaterial; screen.isPickable = false;
     };
-    for (const pos of data.indicadores) display(pos, -Math.PI / 2, anchor);
+    // En el mismo sistema de coordenadas que la cabina (el del modelo).
+    for (const pos of data.indicadores) display(pos, -Math.PI / 2, (cabin?.parent ?? anchor) as TransformNode);
     if (cabin) display(data.indicadorCabina, Math.PI / 2, cabin as TransformNode);
     let label = '';
     // Cristales: se esconden al romperse (y vuelven al empezar otra partida).
@@ -170,11 +175,11 @@ export async function createVecindarioScene(engine: AbstractEngine) {
           const gone = state.broken.includes(i);
           if (gone === broken.has(i)) continue;
           pane.node?.setEnabled(!gone);
-          if (gone) { broken.add(i); sink?.play('cristal_roto', pane.center); } else broken.delete(i);
+          if (gone) { broken.add(i); sink?.play(`cristal_roto_${1 + Math.floor(Math.random() * 4)}`, pane.center); } else broken.delete(i);
         }
         if (cabin) cabin.position.y = liftY;
         const stop = Math.round(state.lift.y / lift.floorHeight), arrow = state.lift.target === null ? '' : state.lift.target * lift.floorHeight > state.lift.fromY ? '↑ ' : '↓ ';
-        const next = `${arrow}${stop <= 0 ? 'PB' : stop >= lift.floors - 1 ? 'A' : stop}`;
+        const next = `${arrow}${stop >= lift.floors - 1 ? 'A' : stop + 1}`;
         if (next !== label) { texture.drawText(next, null, 88, "bold 70px 'OW Fira Sans', sans-serif", '#ff8855', '#10151b', true); label = next; }
         // Las puertas de la cabina se abren y cierran con las del piso donde está parada.
         for (const [n, suffix] of (['A', 'B'] as const).entries()) { const leaf = find(`Ascensor_P${state.lift.floor + 1}_${suffix}`); if (cabinDoors[n] && leaf) cabinDoors[n]!.position.z = leaf.position.z; }
@@ -191,7 +196,7 @@ export async function createVecindarioScene(engine: AbstractEngine) {
         if (moving) sink?.motor.move(liftSource);
         liftMoving = moving;
       },
-      snapshot: () => ({ id: 'vecindario', meshes: container.meshes.filter(m => m.getTotalVertices() > 0).length, triangles: container.meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0), texturesReady: container.textures.every(t => t.isReady()) }),
+      snapshot: () => ({ id: 'vecindario', meshes: meshes.filter(m => m.getTotalVertices() > 0).length, triangles: meshes.reduce((n, m) => n + m.getTotalIndices() / 3, 0), texturesReady: [...container.textures, ...tower.textures].every(t => t.isReady()) }),
       dispose: () => { stopMotor(); } };
   } catch (error) { scene.dispose(); throw error; }
 }

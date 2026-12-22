@@ -413,11 +413,11 @@
       "files": [
         {
           "path": "assets/optimized/environments/vecindario/vecindario.glb",
-          "sha256": "5007bc3e1e8abe9f21daea8a218b59b8733b3ebaea2aeb911a75a74e8f9da67b"
+          "sha256": "1e1d11f83549c56c2dc8308edbd911e66cf50d54ca0722949bedda0339a08398"
         },
         {
           "path": "assets/optimized/environments/vecindario/cielo.glb",
-          "sha256": "fe50cc0005342f5a0b6623f1ba9570007ef4a11a0ca7aabe922bb062c2f5b9af"
+          "sha256": "32a9db5abb7211dba976458f9df3a93266daabd2547949835d4b2b46a4dc96cf"
         }
       ]
     },
@@ -446,6 +446,176 @@
         {
           "path": "assets/optimized/home/inicio.glb",
           "sha256": "ca3521a51d124b841daba8db3211c322477a43340be2e6849b34ad3a1840af4c"
+        }
+      ]
+    },
+    {
+      "id": "cristal-roto-sounds",
+      "type": "audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "cristal_roto1.wav a cristal_roto4.wav generados por la persona usuaria con un generador de sonido a partir de un texto. Se pasaron a un canal (mono) con afconvert.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/office-tower/sonidos/cristal_roto_1.wav",
+          "sha256": "655a17822a45a0ffebe1b38df38d129febf7091a4943d4a8f53cc423f24d3fd0"
+        },
+        {
+          "path": "assets/optimized/environments/office-tower/sonidos/cristal_roto_2.wav",
+          "sha256": "364baa58c4aafaf377b51b191b90854b47d0b2e8c512765b8d05a3d67b548135"
+        },
+        {
+          "path": "assets/optimized/environments/office-tower/sonidos/cristal_roto_3.wav",
+          "sha256": "8cc57e2a9b1678f25da107ef533db8e08dc6a5ae43124a9cfac76cf576f28baa"
+        },
+        {
+          "path": "assets/optimized/environments/office-tower/sonidos/cristal_roto_4.wav",
+          "sha256": "2137072181bc81a1fc4afab803228570b417258ba8de796be17ba5fa24e361a0"
+        }
+      ]
+    },
+    {
+      "id": "mi24-helicopter",
+      "type": "model-and-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "provenance": "mi24.glb modelado en Blender para este proyecto; los sonidos los generó la persona usuaria y se pasaron a mono con afconvert.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "No se adjuntaron condiciones.",
+      "files": [
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_explosion_1.wav",
+          "sha256": "4878b4ab9e047cd2b0d6a41de449be906412bdcbd36ad77a17b436ed5d120670"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_explosion_2.wav",
+          "sha256": "553d5bfe1d3d22b2a5e5fd48877abc1aeb67708645ea0fa0ffa9120b04227860"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_explosion_3.wav",
+          "sha256": "4e0325f472b0c8c96d8ef27fcada8c06aceb3ff0d8f3e3c874e13618a5ad3ba0"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_explosion_4.wav",
+          "sha256": "1d054413e0161ac6496e45743fd05c4f88e679c4c62f5ded1b6d6b8c516bf6fd"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/mi24.glb",
+          "sha256": "7a09cce6a558f3503f3373b165c87d11f0846f657b293aa5e39b229eb2bde682"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_apagado.wav",
+          "sha256": "09907a98e10ab0bec87c69f488b00a4b9f530a7023237a653c08e46895b1e626"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_arranque_rotor.wav",
+          "sha256": "e2e9665daebfdac4dcd01aafb246b0da93a4b2c42e281585fa8328c04ac9573f"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_canon.wav",
+          "sha256": "ab8582d82bdf5576509cbc9f57e978e46aa07077f19e21f102027db66a4957b3"
+        },
+        {
+          "path": "assets/optimized/vehicles/mi24/sonidos/heli_vuelo.wav",
+          "sha256": "a279d5471b5277ad1292fedcf0608a545a76e103589bff47b592f8f927ad21fd"
+        }
+      ]
+    },
+    {
+      "id": "vecindario-tower",
+      "type": "model",
+      "providedBy": "Proyecto Office Warfare",
+      "provenance": "El edificio de oficinas del proyecto adaptado al Vecindario con art/scripts/torre_vecindario_build.py.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "Contenido propio del proyecto.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/vecindario/torre.glb",
+          "sha256": "13123ce89777a08d94c525eb70a9aa762ba1c7a2b4b236dac435ff7cfeb51c3c"
+        }
+      ]
+    },
+    {
+      "id": "bazooka-owb1",
+      "type": "model",
+      "providedBy": "Proyecto Office Warfare",
+      "provenance": "Modelada con art/scripts/bazooka_build.py a partir de una foto de referencia enseñada en la conversación (no se copia la foto).",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "Contenido propio del proyecto.",
+      "files": [
+        {
+          "path": "assets/optimized/weapons/ow-bazooka/ow-bazooka.glb",
+          "sha256": "b646d3de515e967be83a2c0ebca86d142ed5565786a6c94426d20cee5cde88b7"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/cohete.glb",
+          "sha256": "e733d40d72a8c401f556821ed966bb8f6ed7105a957df230e98c3f9916c5c653"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/fogonazo_boca.glb",
+          "sha256": "19e9673cca0247b93f8c015f5cd3f0c65737284071551ce462c3ec4607f626ef"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/rebufo.glb",
+          "sha256": "7a0d3f57e1a14c959b370c26c9ad018547cbca9f422fb42a93fa6e22ce8a0484"
+        }
+      ]
+    },
+    {
+      "id": "bazooka-sounds",
+      "type": "audio",
+      "providedBy": "Equipo de Office Warfare",
+      "provenance": "Generados por la persona usuaria con un generador de audio a partir de prompts; recortados y mezclados para el juego.",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "Contenido propio del proyecto.",
+      "files": [
+        {
+          "path": "assets/optimized/effects/bazooka/bazooka_explosion_1.wav",
+          "sha256": "a8645e9795a2ccd35032225847f6e1d63c0022f2973191f57e96a8672e647aba"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/bazooka_explosion_2.wav",
+          "sha256": "5d2175af56491f48d6ec296bb9bda5c80e460579da8f9d934ba7bb445e89b98b"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/bazooka_explosion_3.wav",
+          "sha256": "058c8d35d528fe7e72c53ece10fe19b1801c21d80f56c915c4c7830c58a25f9c"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/bazooka_sacar.wav",
+          "sha256": "b1b40dd5fe8e3c84ee9fde04db5bcfe13d4d78b6552097314870c24356712cb1"
+        },
+        {
+          "path": "assets/optimized/effects/bazooka/bazooka_vuelo.wav",
+          "sha256": "a3a7b633a33a9cebc342a63caa0a0ffe7108068fc356d3eea4e2b9e20f6fdbe4"
+        },
+        {
+          "path": "assets/optimized/weapons/ow-bazooka/fire.wav",
+          "sha256": "492113c0875405a36663fc16052254835be63ddf8a428f03a09e46f32408e968"
+        },
+        {
+          "path": "assets/optimized/weapons/ow-bazooka/reload.wav",
+          "sha256": "d38983264d9396f09f7bb2729e4032cc98d30e7fd69689b78cd2309f6c0b6196"
+        }
+      ]
+    },
+    {
+      "id": "escritorios-map",
+      "type": "model",
+      "providedBy": "Proyecto Office Warfare",
+      "provenance": "Modelado con art/scripts/escritorios_build.py a partir de fotos de la oficina (marcas y pantallas inventadas). El dibujo del pizarrón es del equipo, calcado trazo por trazo (art/scripts/escritorios_dibujo.json).",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "redistributionTerms": "Contenido propio del proyecto.",
+      "files": [
+        {
+          "path": "assets/optimized/environments/escritorios/escritorios.glb",
+          "sha256": "2ba4aeba9f441965cdc930a0edec824a0eade2fa8561c5c2a822762249702f44"
         }
       ]
     }
