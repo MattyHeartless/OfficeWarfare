@@ -135,13 +135,13 @@ GRAPADORA = mat("Inicio_grapadora", (0.1, 0.1, 0.12), 0.2, 0.4)
 GRAPADORA_ROJA = mat("Inicio_grapadora_pala", (0.75, 0.15, 0.12), 0, 0.4)
 
 # ---------------------------------------------------------------- cuarto
-box("Piso", (14, 12, 0.1), (0, 2.5, -0.05), PISO)
-box("Pared_fondo", (14, 0.2, 3.3), (0, 6.1, 1.65), PARED)
+box("Piso", (25, 12, 0.1), (5.5, 2.5, -0.05), PISO)
+box("Pared_fondo", (25, 0.2, 3.3), (5.5, 6.1, 1.65), PARED)
 box("Pared_izq", (0.2, 12, 3.3), (-7.0, 2.5, 1.65), PARED)
-box("Pared_der", (0.2, 12, 3.3), (7.0, 2.5, 1.65), PARED)
-box("Zocalo_fondo", (14, 0.05, 0.14), (0, 5.97, 0.07), ZOCALO)
-box("Techo", (14, 12, 0.1), (0, 2.5, 3.3), TECHO)
-for i, x in enumerate((-4.5, -1.2, 2.2, 5.4)):
+box("Pared_der", (0.2, 12, 3.3), (18.0, 2.5, 1.65), PARED)
+box("Zocalo_fondo", (25, 0.05, 0.14), (5.5, 5.97, 0.07), ZOCALO)
+box("Techo", (25, 12, 0.1), (5.5, 2.5, 3.3), TECHO)
+for i, x in enumerate((-4.5, -1.2, 2.2, 5.4, 8.8, 12.2, 15.6)):
     box(f"Lampara_{i}", (1.4, 0.55, 0.04), (x, 2.6, 3.24), LAMPARA)
     box(f"Lampara_marco_{i}", (1.5, 0.65, 0.03), (x, 2.6, 3.26), MARCO)
 
@@ -297,13 +297,93 @@ box("Silla_brazo_izq", (0.05, 0.3, 0.04), (sx - 0.27, sy + 0.05, SEAT + 0.2), NE
 box("Silla_brazo_der", (0.05, 0.3, 0.04), (sx + 0.27, sy + 0.05, SEAT + 0.2), NEGRO, 0.012)
 group("Silla", (sx, sy, 0), [o for o in bpy.data.objects if o.name.startswith("Silla_")])
 
+def torno(name, perfil, loc, material, verts=28):
+    """Pieza de revolución: `perfil` es una lista de (radio, altura) de abajo hacia arriba."""
+    cara, pts = [], []
+    for r, z in perfil:
+        pts += [(r * math.cos(2 * math.pi * k / verts), r * math.sin(2 * math.pi * k / verts), z) for k in range(verts)]
+    for i in range(len(perfil) - 1):
+        for k in range(verts):
+            a, b = i * verts + k, i * verts + (k + 1) % verts
+            cara.append((a, b, b + verts, a + verts))
+    cara.append(tuple(reversed(range(verts))))
+    cara.append(tuple(range((len(perfil) - 1) * verts, len(perfil) * verts)))
+    malla = bpy.data.meshes.new(name)
+    malla.from_pydata(pts, [], cara)
+    o = bpy.data.objects.new(name, malla)
+    o.location = loc
+    bpy.context.collection.objects.link(o)
+    malla.materials.append(material)
+    smooth(o)
+    return o
+
+
+def cristal(name, color, alpha, rough=0.15):
+    m = mat(name, color, 0.0, rough)
+    m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = alpha
+    return m
+
+
+def garrafon(n, x, y):
+    """Despachador de agua con su garrafón boca abajo, llaves, charola, vasos y rejilla. El frente mira a -Y."""
+    cuerpo = mat("Inicio_despachador", (0.9, 0.91, 0.93), 0.05, 0.4)
+    gris = mat("Inicio_despachador_gris", (0.36, 0.4, 0.46), 0.1, 0.45)
+    azul = mat("Inicio_llave_azul", (0.04, 0.22, 0.85), 0, 0.3)
+    rojo = mat("Inicio_llave_roja", (0.85, 0.05, 0.04), 0, 0.3)
+    agua = cristal("Inicio_agua_garrafon", (0.03, 0.36, 0.85), 0.82, 0.08)
+    plastico = cristal("Inicio_garrafon_plastico", (0.35, 0.7, 0.98), 0.34, 0.08)
+    brillo = mat("Inicio_garrafon_brillo", (0.92, 0.97, 1.0), 0.0, 0.1)
+    f = y - 0.2  # cara del frente
+    # mueble: zoclo, cuerpo, hueco de las llaves y tapa
+    box(f"{n}_zoclo", (0.4, 0.38, 0.07), (x, y, 0.035), gris, 0.012)
+    box(f"{n}_cuerpo_bajo", (0.42, 0.4, 0.5), (x, y, 0.32), cuerpo, 0.03)
+    box(f"{n}_cuerpo_fondo", (0.42, 0.28, 0.27), (x, y + 0.06, 0.7), cuerpo, 0.01)
+    for dx in (-0.19, 0.19):
+        box(f"{n}_costado_{dx}", (0.04, 0.12, 0.27), (x + dx, y - 0.14, 0.7), cuerpo, 0.012)
+    box(f"{n}_hueco", (0.34, 0.01, 0.27), (x, y - 0.083, 0.7), gris)
+    box(f"{n}_cabeza", (0.42, 0.4, 0.12), (x, y, 0.89), cuerpo, 0.035)
+    box(f"{n}_franja", (0.36, 0.008, 0.035), (x, f - 0.002, 0.89), azul, 0.003)
+    for i, m in enumerate((azul, rojo)):
+        cyl(f"{n}_foco_{i}", 0.012, 0.012, (x + 0.1 + i * 0.04, f - 0.008, 0.925), m, rot=(math.radians(90), 0, 0), verts=12)
+    # llaves con su palanca
+    for dx, m in ((-0.085, azul), (0.085, rojo)):
+        cyl(f"{n}_llave_base_{dx}", 0.028, 0.07, (x + dx, y - 0.115, 0.79), m, rot=(math.radians(90), 0, 0), verts=16)
+        cyl(f"{n}_llave_boquilla_{dx}", 0.013, 0.05, (x + dx, y - 0.14, 0.76), gris, verts=12)
+        box(f"{n}_llave_palanca_{dx}", (0.055, 0.02, 0.05), (x + dx, y - 0.165, 0.805), m, 0.009, rot=(math.radians(-18), 0, 0))
+    # charola con rejilla
+    box(f"{n}_charola", (0.34, 0.13, 0.035), (x, f - 0.02, 0.575), gris, 0.01)
+    for i in range(7):
+        box(f"{n}_rejilla_{i}", (0.016, 0.11, 0.008), (x - 0.12 + i * 0.04, f - 0.02, 0.597), cuerpo, 0.002)
+    # puerta del gabinete, manija, etiqueta y ventilas
+    box(f"{n}_puerta", (0.34, 0.012, 0.34), (x, f - 0.002, 0.31), mat("Inicio_despachador_puerta", (0.8, 0.83, 0.87), 0.1, 0.35), 0.005)
+    box(f"{n}_manija", (0.02, 0.022, 0.12), (x + 0.12, f - 0.018, 0.34), gris, 0.006)
+    box(f"{n}_etiqueta", (0.15, 0.006, 0.07), (x - 0.04, f - 0.01, 0.4), azul, 0.003)
+    sphere(f"{n}_gota", 0.018, (x - 0.085, f - 0.014, 0.4), brillo, (1, 0.25, 1.3))
+    for i in range(4):
+        box(f"{n}_ventila_{i}", (0.22, 0.006, 0.01), (x, f - 0.01, 0.17 + i * 0.022), gris)
+    # tubo de vasos de papel a un lado
+    torno(f"{n}_vasos_tubo", [(0.047, 0.0), (0.047, 0.26), (0.05, 0.27)], (x + 0.26, y - 0.1, 0.52), cristal("Inicio_vasos_tubo", (0.85, 0.92, 1.0), 0.4))
+    for i in range(5):
+        torno(f"{n}_vaso_{i}", [(0.022, 0.0), (0.036, 0.075), (0.04, 0.08)], (x + 0.26, y - 0.1, 0.47 + i * 0.035), mat("Inicio_vaso", (0.97, 0.96, 0.92), 0, 0.6), 16)
+    box(f"{n}_vasos_soporte", (0.05, 0.04, 0.03), (x + 0.22, y - 0.07, 0.7), gris, 0.006)
+    # collar y garrafón boca abajo, con sus costillas
+    torno(f"{n}_collar", [(0.13, 0.0), (0.12, 0.035), (0.075, 0.055)], (x, y, 0.95), gris)
+    perfil = [(0.045, 0.0), (0.045, 0.06), (0.06, 0.075), (0.13, 0.12), (0.165, 0.16), (0.172, 0.19)]
+    for z in (0.23, 0.32, 0.41):
+        perfil += [(0.172, z - 0.022), (0.158, z - 0.008), (0.158, z + 0.008), (0.172, z + 0.022)]
+    perfil += [(0.172, 0.47), (0.158, 0.505), (0.12, 0.525), (0.05, 0.53)]
+    dentro = [(r * 0.92, z) for r, z in perfil if z <= 0.36]
+    torno(f"{n}_agua", dentro + [(0.158, 0.385)], (x, y, 0.97), agua)
+    torno(f"{n}_garrafon", perfil, (x, y, 0.97), plastico)
+    cyl(f"{n}_tapon", 0.052, 0.035, (x, y, 1.0), azul, verts=20)
+    for i, (dx, z, r) in enumerate(((-0.05, 1.19, 0.014), (0.03, 1.27, 0.009), (0.06, 1.14, 0.007), (-0.02, 1.33, 0.011))):
+        sphere(f"{n}_burbuja_{i}", r, (x + dx, y - 0.165, z), brillo)
+    box(f"{n}_reflejo", (0.018, 0.006, 0.27), (x - 0.1, y - 0.142, 1.3), brillo, 0.003, rot=(0, 0, math.radians(-35)))
+
+
 # ---------------------------------------------------------------- garrafón, cajas, plantas
 GX, GY = 0.1, 3.6
-box("Garrafon_base", (0.42, 0.4, 0.9), (GX, GY, 0.45), BLANCO, 0.03)
-cyl("Garrafon_agua", 0.16, 0.42, (GX, GY, 1.2), AGUA)
-cyl("Garrafon_cuello", 0.07, 0.08, (GX, GY, 1.0), AGUA)
-box("Garrafon_llave_azul", (0.04, 0.05, 0.04), (GX - 0.07, GY - 0.22, 0.78), mat("Inicio_llave_azul", (0.2, 0.4, 0.9), 0, 0.4))
-box("Garrafon_llave_roja", (0.04, 0.05, 0.04), (GX + 0.07, GY - 0.22, 0.78), mat("Inicio_llave_roja", (0.9, 0.2, 0.2), 0, 0.4))
+garrafon("Garrafon", GX, GY)
 group("Garrafon", (0, 0, 0), [o for o in bpy.data.objects if o.name.startswith("Garrafon_")])
 
 for i, (x, y, z, w, d, h, a) in enumerate(((0.9, 3.3, 0.0, 0.6, 0.5, 0.4, 5), (0.9, 3.3, 0.4, 0.55, 0.45, 0.4, -8), (1.55, 3.5, 0.0, 0.5, 0.45, 0.35, 12), (0.3, 2.6, 0.0, 0.5, 0.4, 0.3, -10))):
@@ -470,9 +550,9 @@ for k in range(4):
 box("Percha_saco", (0.42, 0.14, 0.7), (PX, PY - 0.1, 1.3), mat("Inicio_saco", (0.22, 0.25, 0.33), 0, 0.85), 0.04)
 box("Percha_corbata", (0.05, 0.02, 0.3), (PX, PY - 0.2, 1.35), mat("Inicio_corbata_percha", (0.75, 0.12, 0.15), 0, 0.6))
 group("Percha", (0, 0, 0), [o for o in bpy.data.objects if o.name.startswith("Percha_")])
-cyl("Papelera_cuerpo", 0.13, 0.34, (0.35, 1.9, 0.17), mat("Inicio_papelera", (0.3, 0.33, 0.38), 0.4, 0.5))
+cyl("Papelera_cuerpo", 0.13, 0.34, (0.35, 1.0, 0.17), mat("Inicio_papelera", (0.3, 0.33, 0.38), 0.4, 0.5))
 for i, (dx, dy, dz, r) in enumerate(((0.0, 0.0, 0.38, 0.07), (0.05, 0.03, 0.4, 0.06), (-0.04, -0.03, 0.36, 0.06))):
-    sphere(f"Papelera_bola_{i}", r, (0.35 + dx, 1.9 + dy, dz), PAPEL)
+    sphere(f"Papelera_bola_{i}", r, (0.35 + dx, 1.0 + dy, dz), PAPEL)
 group("Papelera", (0, 0, 0), [o for o in bpy.data.objects if o.name.startswith("Papelera_")])
 box("Alfombra_escritorio", (3.6, 2.8, 0.012), (-1.6, 1.1, 0.006), mat("Inicio_alfombra_roja", (0.55, 0.22, 0.2), 0, 0.95), 0.004)
 box("Alfombra_escritorio_borde", (3.3, 2.5, 0.014), (-1.6, 1.1, 0.007), mat("Inicio_alfombra_roja_centro", (0.62, 0.28, 0.24), 0, 0.95), 0.004)
@@ -495,10 +575,67 @@ def avion(nombre, x, y, z, giro, inclinacion=0.0):
 avion("Avion_0", -0.1, 0.1, 0.06, 35)
 avion("Avion_1", 1.2, -0.6, 0.06, -70)
 avion("Avion_2", -1.9, -0.5, 0.06, 150)
-avion("Avion_3", 0.2, 2.6, 1.05, 20, -25)
+avion("Avion_3", 0.95, 2.6, 2.05, 20, -25)
 avion("Avion_4", 3.6, -0.2, 0.06, 80)
 sphere("Bola_papel_0", 0.05, (-0.8, 0.0, 0.05), PAPEL)
 sphere("Bola_papel_1", 0.04, (0.9, 0.9, 0.04), PAPEL)
+
+# ---------------------------------------------------------------- zona de las salas (a la derecha; la cámara se desliza hasta aquí)
+ZX = 11.0  # centro de la vista de salas
+for i, x in enumerate((ZX - 3.7, ZX - 1.75)):
+    box(f"Sala_ventana_{i}", (1.6, 0.04, 1.35), (x, 5.97, 1.95), VENTANA)
+    for k in range(9):
+        box(f"Sala_persiana_{i}_{k}", (1.62, 0.025, 0.045), (x, 5.93, 2.55 - k * 0.04 + 0.1), PERSIANA)
+    box(f"Sala_ventana_marco_{i}", (1.74, 0.05, 1.49), (x, 5.99, 1.95), MARCO)
+
+
+def cubiculo(n, x, y, giro_silla):
+    """Mampara con escritorio, monitor, teclado, silla y notas."""
+    box(f"Sala_cub{n}_mampara", (2.3, 0.1, 1.55), (x, y + 0.55, 0.78), MAMPARA, 0.02)
+    box(f"Sala_cub{n}_lado", (0.1, 1.2, 1.55), (x - 1.15, y, 0.78), MAMPARA, 0.02)
+    box(f"Sala_cub{n}_tapa", (1.9, 0.75, 0.05), (x, y, 0.74), MADERA, 0.008)
+    for dx in (-0.9, 0.9):
+        box(f"Sala_cub{n}_pata_{dx}", (0.05, 0.65, 0.72), (x + dx, y, 0.36), METAL)
+    box(f"Sala_cub{n}_monitor", (0.6, 0.05, 0.38), (x - 0.25, y + 0.2, 1.13), NEGRO, 0.012)
+    box(f"Sala_cub{n}_pantalla", (0.54, 0.01, 0.32), (x - 0.25, y + 0.17, 1.13), PANTALLA)
+    box(f"Sala_cub{n}_cuello", (0.05, 0.05, 0.18), (x - 0.25, y + 0.22, 0.86), NEGRO)
+    box(f"Sala_cub{n}_teclado", (0.44, 0.15, 0.02), (x - 0.2, y - 0.15, 0.78), NEGRO, 0.005)
+    for i in range(3):
+        box(f"Sala_cub{n}_hojas_{i}", (0.24, 0.3, 0.025), (x + 0.55, y - 0.02, 0.785 + i * 0.028), PAPEL, rot=(0, 0, math.radians(i * 9 - 8)))
+    for i, (dx, z, m) in enumerate(((0.3, 1.35, AMARILLO), (0.55, 1.15, ROSA), (0.8, 1.38, VERDE_N))):
+        box(f"Sala_cub{n}_nota_{i}", (0.12, 0.012, 0.12), (x + dx, y + 0.49, z), m, rot=(0, math.radians(i * 8 - 8), 0))
+    sy = y - 0.6
+    box(f"Sala_cub{n}_asiento", (0.46, 0.46, 0.07), (x + giro_silla, sy, 0.47), SILLA_TELA, 0.03)
+    box(f"Sala_cub{n}_respaldo", (0.42, 0.07, 0.5), (x + giro_silla, sy - 0.24, 0.82), SILLA_TELA, 0.03)
+    cyl(f"Sala_cub{n}_piston", 0.025, 0.4, (x + giro_silla, sy, 0.24), METAL)
+    cyl(f"Sala_cub{n}_base", 0.23, 0.04, (x + giro_silla, sy, 0.04), METAL, verts=10)
+
+
+cubiculo(0, ZX - 3.2, 3.6, 0.3)
+cubiculo(1, ZX + 1.2, 3.9, -0.2)
+
+# torre de cajas de archivo y carpetas al centro, como en la referencia
+for i, (dx, z, w, a) in enumerate(((0.0, 0.0, 0.62, 3), (0.03, 0.36, 0.58, -6), (-0.02, 0.72, 0.55, 4), (0.72, 0.0, 0.5, -9))):
+    box(f"Sala_caja_{i}", (w, 0.45, 0.36), (ZX - 0.75 + dx, 3.0, z + 0.18), CARTON, 0.012, rot=(0, 0, math.radians(a)))
+    box(f"Sala_caja_etiqueta_{i}", (0.18, 0.01, 0.09), (ZX - 0.75 + dx, 2.765, z + 0.2), PAPEL, rot=(0, 0, math.radians(a)))
+    box(f"Sala_caja_tapa_{i}", (w + 0.03, 0.48, 0.05), (ZX - 0.75 + dx, 3.0, z + 0.345), CARTON, 0.008, rot=(0, 0, math.radians(a)))
+for i in range(5):
+    box(f"Sala_carpeta_{i}", (0.09, 0.3, 0.34), (ZX - 0.2 + i * 0.1, 3.05, 0.55), LIBRO_MATS[i % len(LIBRO_MATS)], 0.006)
+
+garrafon("Sala_garrafon", ZX - 1.6, 4.6)
+box("Sala_pizarron", (1.3, 0.04, 1.0), (ZX + 3.6, 5.97, 1.8), BLANCO, 0.01)
+box("Sala_pizarron_marco", (1.38, 0.03, 1.08), (ZX + 3.6, 5.99, 1.8), METAL)
+cuadro("Sala_cartel", ZX + 0.3, 2.45, 0.6, 0.8, mat("Inicio_cartel_sala", (0.82, 0.3, 0.24), 0, 0.7), [("c", 0, 0.12, 0.14, 0, (0.98, 0.9, 0.55)), ("b", 0, -0.18, 0.42, 0.06, (0.98, 0.96, 0.9)), ("b", 0, -0.3, 0.3, 0.04, (0.98, 0.96, 0.9))])
+planta("Sala_planta_0", ZX + 3.4, 2.4, 1.5)
+planta("Sala_planta_1", ZX - 5.0, 4.0, 1.2)
+
+for i, (dx, y, a) in enumerate(((-2.9, 0.4, 20), (-1.6, -0.6, -35), (-0.4, 1.1, 60), (0.4, -0.2, 12), (-2.2, 2.1, -70), (1.4, 1.8, 40))):
+    box(f"Sala_hoja_piso_{i}", (0.21, 0.297, 0.004), (ZX + dx, y, 0.012), PAPEL, rot=(0, 0, math.radians(a)))
+avion("Sala_avion_0", ZX - 2.95, 1.7, 1.75, 75, 10)
+avion("Sala_avion_1", ZX - 0.35, 1.9, 2.15, -60, -12)
+avion("Sala_avion_2", ZX + 2.1, 0.8, 0.06, 130)
+for n in ("Sala_avion_0", "Sala_avion_1"):
+    bpy.data.objects[n].scale = (1.6, 1.6, 1.6)
 
 # ---------------------------------------------------------------- acercar el escritorio al anaquel (la composición es angosta)
 MOVER = 0.8
