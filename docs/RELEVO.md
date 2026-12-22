@@ -431,3 +431,45 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 - Anaquel: las placas de los cajones pasaron de 0.78×0.14 m a 1.2×0.24 m y el texto de los botones crece con la placa (`HomeMenu.tsx`: el menor entre 58 % del alto y 1/13 del ancho), casi el doble que antes.
 - Anaquel: se quitaron las placas blancas; los textos van directo sobre el color de cada cajón, en crema con borde café oscuro para que se lean en los cinco colores (`.home-drawer` en `home-menu.css`).
 - Fondo de Tesorería, Crea tu godín y Cambiar godín: ya no se ve un rincón al azar del mapa detrás. Se queda la escena del escritorio, desenfocada (regla con \`body:has(dialog.character-creator[open])\` en \`character-creator.css\`); solo se esconden sus botones. En el creador además se oculta al godín sentado (\`HomeMenu\` → \`hideGodin\` → \`setGodinVisible\`) para que no se vea doble junto a la vista previa.
+
+### Salas tras «Iniciar partida» (22 de diciembre)
+- Ya no sale la ventana «Solo / En grupo». Al elegir «Iniciar partida» el godín avienta el auricular (queda colgando de su cable), se levanta, corre hacia la derecha y la cámara lo sigue hasta una segunda zona de la oficina (cubículos, cajas de archivo, garrafón, aviones de papel; modelada en `art/scripts/inicio_build.py`). Ahí se planta con la engrapadora y aparece a la derecha el tablero «Partidas multijugador»: crear sala, lista con «Unirse», buscar por nombre o anfitrión, «Recargar», «← Volver» y «Jugar solo».
+- Todo ocurre sin recargar la página. Con «reducir movimiento» activado, o al entrar por enlace directo (`?entrada=grupo`), no hay carrera: aparece ya en las salas.
+- La carrera y la pose son por código (`home-scene.ts`: `goToRooms`, `goHome`, `aimWeapon`), con las animaciones Correr/Idle y cinemática de brazos.
+- **Pruebas:** `pnpm typecheck` y `tests/e2e/home-menu.spec.ts` (actualizada al flujo nuevo).
+- **Pendiente / sin ver:** la carrera solo se ha visto en capturas de un navegador sin GPU; falta verla fluida en una computadora real y ajustar velocidad, pose y agarre del arma a gusto. La mano de apoyo queda abierta junto al cañón.
+
+### Regreso triste desde las salas (22 de diciembre)
+- La carrera de ida es más rápida (`standSeconds`, `runSpeed`, `panSeconds` en `home-scene.ts`).
+- Con «← Volver» el godín suspira y niega con la cabeza, regresa caminando cabizbajo con la engrapadora colgando, se sienta, recoge el auricular y sigue su llamada (unos 3.5 segundos; el suspiro se deja completo y el trayecto va rápido). La cámara lo acompaña y los cajones se pueden usar desde el principio; si eliges «Iniciar partida» a medio camino, se anima y vuelve corriendo.
+- La pose triste es por código (`slump` en `home-scene.ts`), no hay un clip nuevo en Blender. La cara no cambia: conserva la que tiene cada godín.
+- Con «reducir movimiento» el regreso es inmediato.
+
+### Tablero de salas como la referencia (22 de diciembre)
+- El tablero de salas lleva título arriba (sin subtítulo; el nombre de la sala nueva se pide solo al pulsar «Crear sala», con «Aceptar»; el nombre es obligatorio), marco con esquinas y pinzas, placa amarilla «Crear sala» con engrapadora, hoja con «Salas disponibles» (cada sala: nombre, modo y mapa, jugadores y estado; «Unirse»), buscador, «Recargar» y «Volver» colgando de la esquina (`.rooms-board` en `home-menu.css`, `RoomBrowser.tsx`). Quién creó la sala se ve al pasar el cursor y se puede buscar.
+- Los cajones del archivero usan los colores vivos del tablero de salas (`drawerColors` en `home-scene.ts`), sin el filtro de cámara de la escena para que no se apaguen.
+- Los garrafones de las dos escenas se modelan con `garrafon()` en `inicio_build.py`: botellón translúcido con costillas, agua y burbujas, llaves con palanca, charola, gabinete y vasos.
+
+### Carrera hasta el lugar en la sala de espera (22 de diciembre)
+- Al entrar a una sala, tu godín llega corriendo por un lado y brinca a su podio; quien se une después hace lo mismo. Quienes ya estaban aparecen en su sitio (`arrival` y `run` en `lobby-preview.ts`). Con «reducir movimiento» no hay carrera. La llegada de una segunda persona no se ha visto en capturas.
+- Corregido: si se elegía «Iniciar partida» mientras el escritorio se rehacía (tras guardar o cambiar de godín), el tablero de salas no aparecía.
+
+### Ventanas de la sala de espera como la referencia (22 de diciembre)
+- Letrero de la sala arriba a la izquierda; ajustes en una tabla con clip que se puede guardar (pestaña ◀); Archivero azul, engrane, señal y diagnóstico arriba a la derecha; chat en libreta; «Salir de la sala» rojo abajo a la izquierda; tarjetas de quién está al centro; aviso e «Iniciar partida» abajo a la derecha. Estilos en `apps/client/src/lobby.css` (pantallas de más de 900 px; en más angostas queda el acomodo anterior).
+- En los dos siguientes podios libres sale un círculo punteado con «Esperando jugador…» (`lobby-preview.ts`). El fondo y los personajes no cambiaron.
+- **Comprobado:** `pnpm typecheck` y capturas a 1366×768 y 1024×640 con una sala real de una persona (la sala llena se simuló en la página). No se han visto Prop Hunt, «Corre por tu nómina», la vista de quien se une ni una segunda persona. Las pruebas de `tests/ffa` siguen con botones viejos del menú.
+- **Sala de espera simplificada (22 de diciembre):** arriba solo el letrero (chico) y el engrane; sin indicador de ms ni botón de diagnóstico en la sala (F3 lo sigue abriendo); tabla y chat más chicos; el Archivero va abajo al centro, junto a las tarjetas de jugadores. Esto sustituye el acomodo de la lista anterior.
+- El aviso («Falta al menos otra persona» y los demás) ya no está fijo: aparece como globo al pasar el cursor por el botón de iniciar (pantallas de más de 900 px).
+
+### Poses al azar en la sala de espera (22 de diciembre)
+- Cada personaje toma al azar una de tres: hablar por teléfono, mirar el celular o carrera ninja en su lugar (de perfil). Cambia cada 8–14 s. Con «reducir movimiento» se quedan quietos. El azar es local: cada quien puede ver una pose distinta.
+- El código que pone las poses pasó de `remote-avatars.ts` a `game/arm-rig.ts`, que usan la partida y la sala.
+- **Comprobado:** `pnpm typecheck` y `tests/unit/arm-poses.test.ts`. **Sin comprobar a la vista** (lo revisa Lucho), ni la sala ni las poses en «Corre por tu nómina» tras mover el código.
+- **Arreglo de poses en la sala:** la sala usa coordenadas de mano derecha y la partida de mano izquierda; `arm-rig.ts` ahora refleja los lados según la escena. La carrera ninja mueve solo las piernas y los brazos quedan en la pose. Sin comprobar a la vista.
+- El letrero de la sala ahora dice «Corre por tu nómina» al elegir ese modo (antes seguía en «Todos contra todos»).
+- La casilla «Solo cuerpo a cuerpo» ahora dice «Sin balazos: solo teclazos y tazazos».
+- Al abrir el Archivero se esconden las ventanas de la sala y el fondo se difumina, para que no se encimen. Sin comprobar a la vista.
+
+### El Archivero como cajón con carpetas (22 de diciembre)
+- Según la imagen de referencia: mueble gris, expedientes colgantes, una carpeta por arma, nota pegada con cinta, «Volver» como carpeta azul y placa dorada de «Guardar equipo». Estilos en `apps/client/src/ui/cabinet.css`. Las imágenes de las armas son las de antes (no los dibujos de la referencia) y «Cuerpo a cuerpo» se conserva como tercer expediente. Sin comprobar a la vista.
+- Las notas del Archivero tienen tono de oficina (gafete, Recursos Humanos, requisición en Tesorería).

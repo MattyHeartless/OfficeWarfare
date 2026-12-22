@@ -20,7 +20,8 @@ import { dressCharacter } from './dress-character';
 import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { AvatarAnimationLayer } from './avatar-animation-layer';
-import { armAnglesFor, armPoseFor, armPoseSpecs, type ArmPose } from './arm-poses';
+import { armPoseFor, type ArmPose } from './arm-poses';
+import { applyArmPose, posedBones, type PosedBone } from './arm-rig';
 import { weaponResourceUrls } from '../assets/weapon-resources';
 import { weaponSlots } from '@office/game-config';
 import { weaponAssets } from '@office/game-config/weapon-assets';
@@ -79,7 +80,7 @@ interface Avatar {
   /** Las manos (izquierda, derecha) y el celular que sostiene quien habla por teléfono. */
   hands: (TransformNode | null)[]; phone: TransformNode | null;
   /** Antebrazos, cuello y cabeza: solo se mueven para la pose de brazos. */
-  posed: { node: TransformNode; rest: Quaternion; part: 'lower' | 'hand' | 'fingers' | 'thumb' | 'neck' | 'head'; side: number }[];
+  posed: PosedBone[];
 }
 
 /** Cuántos personajes nuevos se arman por cuadro como máximo (con bots llegan decenas de golpe). */
@@ -91,11 +92,6 @@ const avatarsPerFrame = 3;
 const crowdSize = 12, farMeters = 70, labelMeters = 30;
 /** Duración (s) y fuerza (radianes) de la pose de empujar y del tropiezo de quien recibe. El signo de `forward` es el sentido que levanta los brazos al frente. */
 const shoveSeconds = 0.5, staggerSeconds = 0.9, forward = -1;
-/** Signo con el que `abduct` aleja el brazo del cuerpo (se ajusta mirando al personaje). */
-const outward = -1;
-/** Celular: tamaño respecto al modelo, de qué lado del eje Z mira su pantalla, dónde queda respecto a la mano que lo agarra, y cuánto se cierran los dedos. */
-const phoneScale = 1.2, phoneScreenSign = -1, earOffset = new Vector3(0.028, 0.075, 0), screenOffset = new Vector3(0, 0.07, 0.05);
-const fingerCurl = 1.1, thumbCurl = 0.7, curlAxis = new Vector3(1, 0, 0);
 const shoveArms = 1.45, shoveLean = 0.22, staggerArms = 1.1, staggerLean = 0.38;
 
 /** La apariencia y la pose se dibujan a partir del estado oficial de la sala. */
@@ -155,90 +151,9 @@ export class RemoteAvatars {
     node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * (parentWorld.determinant() < 0 ? -1 : 1)).multiply(node.rotationQuaternion);
     node.computeWorldMatrix(true);
   }
-  /** Gira un hueso alrededor de un eje del mundo, sobre la pose que ya traía. */
-  private rotateAround(node: TransformNode, axisWorld: Vector3, angle: number) {
-    if (!node.rotationQuaternion || !node.parent || Math.abs(angle) < 0.001) return;
-    node.parent.computeWorldMatrix(true);
-    const parentWorld = node.parent.getWorldMatrix();
-    const axis = Vector3.TransformNormal(axisWorld, Matrix.Invert(parentWorld)).normalize();
-    node.rotationQuaternion = Quaternion.RotationAxis(axis, angle * (parentWorld.determinant() < 0 ? -1 : 1)).multiply(node.rotationQuaternion);
-    node.computeWorldMatrix(true);
-  }
   /** Sin armas: las manos van en la pose que le tocó a cada quien. Se suma sobre la animación, antes del empujón. */
   private poseArms(avatar: Avatar) {
-    for (const item of avatar.posed) item.rest.copyFrom(item.node.rotationQuaternion ?? item.rest);
-    const blend = avatar.poseBlend * (1 - avatar.swim);
-    if (!avatar.alive || blend < 0.01) return;
-    const spec = armPoseSpecs[avatar.armPose];
-    const sideAxis = new Vector3(Math.cos(avatar.yaw), 0, -Math.sin(avatar.yaw)), frontAxis = new Vector3(Math.sin(avatar.yaw), 0, Math.cos(avatar.yaw));
-    const up = new Vector3(0, 1, 0);
-    // Agitar: cada brazo a su ritmo (uno sube cuando el otro baja) y cada persona a destiempo de las demás.
-    const flail = (wave: number, side: number, offset: number) => wave * Math.sin(this.nowSeconds * 8.5 + avatar.armPhase + offset + (side > 0 ? 0 : 2.4));
-    const lean = spec.lean * avatar.run * blend;
-    for (const { node } of avatar.spine) this.rotateAround(node, sideAxis, forward * -lean / 2);
-    for (const { node, arm, side } of avatar.limbs) {
-      if (!arm) continue;
-      const angles = armAnglesFor(spec, side);
-      this.rotateAround(node, sideAxis, forward * (angles.flex + angles.runFlex * avatar.run + 0.4 * flail(angles.wave, side, 0)) * blend);
-      this.rotateAround(node, frontAxis, side * outward * (angles.abduct + 0.3 * flail(angles.wave, side, 1.6)) * blend);
-    }
-    const head = spec.head, now = this.nowSeconds;
-    // Cabeza: hacia abajo (+) o arriba, asiente y se ladea; el cuello pone un tercio y la cabeza el resto.
-    const headPitch = head ? head.pitch + head.nod * Math.sin(now * head.nodSpeed + avatar.armPhase) : 0;
-    const headYaw = head ? head.sway * Math.sin(now * 0.9 + avatar.armPhase * 1.7) : 0;
-    const headRoll = head ? head.roll * -(spec.mainSide ?? 0) : 0;
-    for (const { node, part, side } of avatar.posed) {
-      const angles = armAnglesFor(spec, side);
-      if (part === 'lower') {
-        this.rotateAround(node, sideAxis, forward * (angles.bend + (angles.wave ? 0.3 : 0) + 0.4 * flail(angles.wave, side, 3.1)) * blend);
-        this.rotateAround(node, up, side * outward * -angles.turn * blend);
-      } else if (part === 'hand') {
-        this.rotateAround(node, sideAxis, forward * angles.wflex * blend);
-        this.rotateAround(node, up, side * outward * -angles.wturn * blend);
-      } else if (part === 'fingers' || part === 'thumb') {
-        // Los dedos se cierran sobre el celular, girando en el eje del propio hueso.
-        const curl = angles.grip * blend * (part === 'fingers' ? fingerCurl : thumbCurl);
-        if (node.rotationQuaternion && Math.abs(curl) > 0.001) node.rotationQuaternion = node.rotationQuaternion.multiply(Quaternion.RotationAxis(curlAxis, curl * side));
-      } else {
-        const share = part === 'head' ? 0.7 : 0.3;
-        // La cabeza se endereza lo que se inclinó el torso para no mirar al piso.
-        this.rotateAround(node, sideAxis, (headPitch * blend - lean) * share);
-        this.rotateAround(node, up, headYaw * share * blend);
-        this.rotateAround(node, frontAxis, headRoll * share * blend);
-      }
-    }
-    this.placePhone(avatar, blend);
-  }
-  /**
-   * El celular (modelo de Blender) va agarrado por la mano: junto a la oreja de quien llama, o entre las dos manos de quien lo mira.
-   * Siempre con la misma orientación respecto al cuerpo, para que no se tuerza con la mano.
-   */
-  private placePhone(avatar: Avatar, blend: number) {
-    const spec = armPoseSpecs[avatar.armPose];
-    if (!spec.phone) return;
-    if (!avatar.phone) {
-      avatar.phone = new TransformNode('celular', this.scene); avatar.phone.parent = avatar.root; avatar.phone.scaling.setAll(phoneScale);
-      for (const node of this.phoneLibrary.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true }).rootNodes) node.parent = avatar.phone;
-      for (const mesh of avatar.phone.getChildMeshes()) mesh.isPickable = false;
-    }
-    avatar.phone.setEnabled(blend > 0.5);
-    if (blend <= 0.5) return;
-    avatar.root.computeWorldMatrix(true);
-    const inverse = Matrix.Invert(avatar.root.getWorldMatrix());
-    const at = (hand: TransformNode | null) => { hand?.computeWorldMatrix(true); return hand ? Vector3.TransformCoordinates(hand.getAbsolutePosition(), inverse) : Vector3.Zero(); };
-    const hands = avatar.hands;
-    let position: Vector3, screen: Vector3, top: Vector3;
-    if (spec.phone === 'ear') {
-      const side = spec.mainSide ?? -1;
-      position = at(hands[side > 0 ? 0 : 1] ?? null).add(new Vector3(side * earOffset.x, earOffset.y, earOffset.z));
-      screen = new Vector3(side * 0.99, 0, 0.1); top = new Vector3(0, 0.99, -0.12);
-    } else {
-      position = at(hands[0] ?? null).add(at(hands[1] ?? null)).scale(0.5).add(screenOffset);
-      screen = new Vector3(0, 0.78, -0.63); top = new Vector3(0, 0.63, 0.78);
-    }
-    avatar.phone.position.copyFrom(position);
-    // En el modelo la pantalla mira hacia `phoneScreenSign` sobre Z: se gira para que mire hacia `screen` y su parte de arriba hacia `top`.
-    avatar.phone.rotationQuaternion = Quaternion.FromLookDirectionLH(screen.scale(phoneScreenSign), top);
+    applyArmPose(this.scene, this.phoneLibrary, avatar, avatar.poseBlend * (1 - avatar.swim), this.nowSeconds);
   }
   /**
    * Empujar: quien empuja estira los dos brazos al frente con un impulso del torso; quien lo recibe se echa hacia atrás con los brazos arriba.
@@ -412,10 +327,7 @@ export class RemoteAvatars {
     labelMaterial.diffuseTexture = texture; labelMaterial.emissiveColor = Color3.White();
     labelMaterial.backFaceCulling = false; label.material = labelMaterial;
     const bone = (name: string) => model.skeletons[0]?.bones.find((b) => b.name === name)?.getTransformNode();
-    const posed = ([['LowerArm_L', 'lower', 1], ['LowerArm_R', 'lower', -1], ['Hand_L', 'hand', 1], ['Hand_R', 'hand', -1], ['Fingers_L', 'fingers', 1], ['Fingers_R', 'fingers', -1], ['Thumb_L', 'thumb', 1], ['Thumb_R', 'thumb', -1], ['Neck', 'neck', 0], ['Head', 'head', 0]] as const).flatMap(([name, part, side]) => {
-      const node = bone(name);
-      return node?.rotationQuaternion ? [{ node, rest: node.rotationQuaternion.clone(), part, side }] : [];
-    });
+    const posed = posedBones(model);
     return { root, label, model, labelMaterial, texture, materials, text: '', armPose: armPoseFor(player.id), hands: [bone('Hand_L') ?? null, bone('Hand_R') ?? null], phone: null, poseBlend: 0, run: 0, armPhase: [...player.id].reduce((sum, c) => sum + c.charCodeAt(0) * 7, 0) % 63 / 10, posed,
       lower: new AvatarAnimationLayer(lowerClips), upper: new AvatarAnimationLayer(upperClips),
       ...held, grips, swingName: 'Golpe_Teclado_A', swingUntil: 0, hitTick: player.combat.lastShot?.tick ?? -1, weaponClip: null,

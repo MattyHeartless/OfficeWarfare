@@ -1,0 +1,90 @@
+/* Sala de espera: cada ventana es un objeto de oficina (letrero, tabla con clip, libreta). El fondo 3D y los personajes no cambian. */
+.lobby-empty { position: absolute; left: 0; top: 0; pointer-events: none; }
+.lobby-empty i { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border: 3px dashed #7d5f55aa; border-radius: 50%; }
+.lobby-empty span { position: absolute; top: 56px; transform: translateX(-50%); padding: 5px 10px; white-space: nowrap; font: 700 13px 'OW Fira Sans', sans-serif; color: #533728; background: #fff2d8ee; border: 2px solid #d6b588; border-radius: 6px; box-shadow: 0 2px 0 #71584066; }
+.lobby-config { display: contents; }
+.lobby-fold { display: none; }
+.lobby-mug { display: none; }
+
+@media (max-width: 900px) { .lobby-empty { display: none; } }
+
+@media (min-width: 901px) {
+  /* Arriba solo dos cosas: el letrero (chico) a la izquierda y el engrane a la derecha. */
+  .lobby.lobby-board header { top: 20px; left: 24px; right: auto; align-items: flex-start; width: auto; max-width: 320px; gap: 1px; padding: 8px 18px 8px; background: #fff3dc; border: 4px solid #dd7462; border-radius: 10px; box-shadow: 0 4px 0 #9c4a3c, 0 8px 14px #0002; }
+  .lobby.lobby-board header h2 { font-size: 19px; line-height: 1.1; text-transform: uppercase; letter-spacing: -.2px; }
+  .lobby.lobby-board header p { font-size: 12.5px; }
+  .lobby.lobby-board header .eyebrow { margin: 0; font-size: 10px; font-weight: 900; }
+  .lobby.lobby-board .lobby-gear { position: absolute; z-index: 3; top: 20px; right: 24px; }
+  /* En la sala no hacen falta la señal ni el botón de diagnóstico (F3 sigue abriéndolo). */
+  .arena:has(.lobby-board) .connection-badge, .arena:has(.lobby-board) .stats button { display: none; }
+  .arena:has(.lobby-board) .stats { top: 84px; right: 24px; bottom: auto; }
+
+  /* Tabla con clip: la configuración. */
+  .lobby-board .lobby-config { display: flex; flex-direction: column; gap: 10px; position: absolute; z-index: 3; top: 124px; left: 24px; bottom: 90px; width: 290px; pointer-events: none; }
+  .lobby-board .lobby-config > * { pointer-events: auto; }
+  .lobby.lobby-board .lobby-settings { position: relative; top: auto; left: auto; flex-wrap: nowrap; width: 100%; min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; gap: 0; padding: 22px 14px 10px; background: #fff4de; border: 8px solid #c4905c; border-radius: 14px; box-shadow: 0 4px 0 #7d5430, 0 10px 18px #0003; }
+  .lobby.lobby-board .lobby-settings legend { padding: 0 0 6px; margin: 0; font-size: 15px; text-transform: uppercase; border-bottom: 2px solid #dcc193; }
+  .lobby.lobby-board .lobby-settings label { flex: none; min-height: 38px; padding: 3px 0; font-size: 13px; border-bottom: 1px solid #dcc193; }
+  .lobby.lobby-board .lobby-settings select { min-height: 28px; max-width: 170px; padding: 1px 6px; font-size: 12.5px; background: #f3e2bd; border: 2px solid #c6a779; }
+  .lobby.lobby-board .lobby-settings p { flex: none; padding-top: 6px; font-size: 11.5px; }
+  .lobby-board .lobby-settings .lobby-check { border-bottom: 0; }
+  .lobby-board .lobby-check input { accent-color: #3f7fb8; color-scheme: light; }
+  .lobby-board .lobby-config::before { content: ''; position: absolute; z-index: 4; top: -9px; left: 50%; width: 76px; height: 22px; transform: translateX(-50%); border-radius: 8px 8px 3px 3px; pointer-events: none;
+    background: radial-gradient(circle at 50% 35%, #6d7178 3px, transparent 4px), linear-gradient(#f1f3f6, #aab0b9); border: 2px solid #7b8089; box-shadow: 0 2px 3px #0003; }
+  .lobby-board .lobby-config.is-folded::before { display: none; }
+  .lobby-board .lobby-config.is-folded .lobby-settings { display: none; }
+  .lobby-board .lobby-fold { display: block; position: absolute; z-index: 3; top: 28px; left: 100%; width: 24px; height: 38px; padding: 0; color: #533728; background: #fff0d4; border: 3px solid #c4905c; border-left: 0; border-radius: 0 9px 9px 0; cursor: pointer; }
+  .lobby-board .lobby-config.is-folded .lobby-fold { left: -24px; padding-left: 8px; width: 40px; }
+  .lobby-board .lobby-melee-note { position: static; width: 100%; flex: none; font-size: 12px; }
+
+  /* Libreta del chat. */
+  .lobby.lobby-board .lobby-chat { top: auto; right: 24px; bottom: 102px; width: 270px; height: min(230px, calc(100% - 220px)); min-height: 140px; padding: 16px 12px 10px; background: #fff6e2; border: 0; border-radius: 8px; box-shadow: 3px 3px 0 #ecd9b4, 0 10px 18px #0003; }
+  .lobby-board .lobby-chat::before { content: ''; position: absolute; top: -10px; left: 50%; width: 32px; height: 22px; transform: translateX(-50%); background: #262629; clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); }
+  .lobby-board .lobby-chat h3 { padding-bottom: 4px; font-size: 14px; text-transform: uppercase; border-bottom: 2px solid #dcc193; }
+  .lobby-board .lobby-chat ol { line-height: 22px; font-size: 13px; gap: 0; background: repeating-linear-gradient(transparent 0 21px, #e6d3ab 21px 22px); background-attachment: local; }
+  .lobby.lobby-board .lobby-chat input { min-height: 34px; }
+  .lobby.lobby-board .lobby-chat button { min-height: 34px; padding: 0 10px; font-size: 12.5px; text-transform: uppercase; background: linear-gradient(#f9c65a, #eaa12e); border: 2px solid #b5781a; box-shadow: 0 2px 0 #8a5a14; }
+
+  /* Abajo: salir a la izquierda; tú y tus armas al centro; aviso e inicio a la derecha. */
+  .lobby.lobby-board footer { left: 0; right: 24px; bottom: 22px; flex-direction: row; justify-content: flex-end; align-items: center; gap: 10px; }
+  .lobby.lobby-board footer .text-button { left: 24px; bottom: 4px; padding: 9px 16px; font-size: 14px; font-weight: 900; color: #fff6e6; background: linear-gradient(#e9796a, #d65f50); border: 2px solid #f3b0a2; border-radius: 9px; box-shadow: 0 3px 0 #8f382c; }
+  .lobby.lobby-board footer [data-testid="lobby-status"] { max-width: 170px; padding: 7px 10px; font-size: 12.5px; line-height: 1.2; text-align: center; border: 2px solid #e5b94c; border-radius: 8px; transform: none; }
+  .lobby-board footer [data-testid="lobby-status"].is-warning::before { content: '⚠ '; }
+  .lobby.lobby-board footer .primary { width: auto; min-width: 230px; min-height: 56px; padding: 6px 22px; font-size: 19px; border: 5px solid transparent; border-radius: 12px;
+    background: linear-gradient(#ffdc77, #f1ad39) padding-box, repeating-linear-gradient(-45deg, #5a3a1a 0 8px, #eaa12e 8px 16px) border-box; box-shadow: 0 4px 0 #7c4f12, 0 8px 14px #0003; }
+
+  .lobby.lobby-board .lobby-members { position: absolute; left: 50%; bottom: 76px; margin: 0; padding: 0; gap: 6px; width: max-content; max-width: min(520px, calc(100% - 640px)); max-height: 100px; transform: translateX(-50%); background: none; border: 0; box-shadow: none; }
+  .lobby.lobby-board .lobby-members li { display: grid; grid-template-columns: auto auto; justify-items: start; column-gap: 8px; min-width: 120px; padding: 4px 12px; text-align: left; background: #fff1d9; border: 2px solid #d6b588; border-radius: 9px; box-shadow: 0 3px 0 #715840; }
+  .lobby-board .lobby-mug { display: block; grid-row: span 2; align-self: center; font-size: 17px; }
+  .lobby-board .lobby-members strong { font-size: 13px; text-transform: uppercase; }
+  .lobby-board .lobby-members small { font-size: 11px; }
+  .lobby.lobby-board .cabinet-button { top: auto; right: auto; left: 50%; bottom: 20px; transform: translateX(-50%); gap: 8px; max-width: min(320px, calc(100% - 720px)); min-height: 44px; padding: 5px 14px; color: #fff6dd; background: #3f6fa8; border: 2px solid #9db8d8; border-radius: 10px; box-shadow: 0 4px 0 #274669; }
+  .lobby.lobby-board .cabinet-button:hover { transform: translateX(-50%) translateY(-2px); }
+  .lobby-board .cabinet-button > span:first-child { font-size: 19px; }
+  .lobby-board .cabinet-button b { font-size: 14px; }
+  .lobby-board .cabinet-button small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .lobby-board .cabinet-button > span:last-child { min-width: 0; }
+}
+/* En ventanas medianas el aviso va arriba del botón y el Archivero deja solo su nombre. */
+@media (min-width: 901px) and (max-width: 1250px) {
+  .lobby.lobby-board footer { flex-direction: column; align-items: flex-end; gap: 6px; }
+  .lobby.lobby-board footer .primary { min-width: 200px; font-size: 17px; }
+  .lobby.lobby-board .lobby-chat { bottom: 140px; width: 240px; height: min(210px, calc(100% - 260px)); }
+  .lobby.lobby-board .cabinet-button { max-width: 200px; }
+  .lobby.lobby-board .cabinet-button small { display: none; }
+}
+@media (min-width: 601px) and (max-width: 900px) { .lobby-board .lobby-gear { position: absolute; z-index: 3; top: 20px; right: 270px; } }
+@media (max-width: 600px) { .lobby-board .lobby-gear { align-self: flex-end; } }
+
+/* El aviso de la partida no ocupa lugar: sale como globo al pasar el cursor por el botón de iniciar (o de «Estoy listo»). */
+@media (min-width: 901px) {
+  .lobby.lobby-board footer [data-testid="lobby-status"] { position: absolute; right: 0; bottom: calc(100% + 12px); margin: 0; width: max-content; max-width: 240px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease, visibility 120ms; }
+  .lobby.lobby-board footer [data-testid="lobby-status"]::after { content: ''; position: absolute; top: 100%; right: 28px; border: 8px solid transparent; border-top-color: #e5b94c; }
+  .lobby.lobby-board footer [data-testid="lobby-status"]:has(+ .primary:hover), .lobby.lobby-board footer [data-testid="lobby-status"]:has(+ .primary:focus-visible) { opacity: 1; visibility: visible; }
+}
+
+/* Con el Archivero abierto, las ventanas de la sala se guardan para que no se encimen: queda solo el fondo, difuminado. */
+body:has(dialog.cabinet[open]) .lobby-board > :not(.lobby-main),
+body:has(dialog.cabinet[open]) .lobby-board .lobby-members,
+body:has(dialog.cabinet[open]) .lobby-board .lobby-empty { visibility: hidden; }
+dialog.cabinet::backdrop { background: #3b302a66; backdrop-filter: blur(5px); }
