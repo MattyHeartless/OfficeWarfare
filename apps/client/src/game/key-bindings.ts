@@ -34,7 +34,8 @@ export const keyActions = [
   { id: 'freeze', label: 'Quedarte inmóvil', group: 'prop', code: 'KeyT' },
   { id: 'turnLeft', label: 'Girar objeto a la izquierda', group: 'prop', code: 'KeyQ' },
   { id: 'turnRight', label: 'Girar objeto a la derecha', group: 'prop', code: 'KeyR' },
-  { id: 'freeCamera', label: 'Cámara libre', group: 'prop', code: 'KeyV' }
+  { id: 'freeCamera', label: 'Cámara libre', group: 'prop', code: 'KeyV' },
+  { id: 'clone', label: 'Dejar un clon', group: 'prop', code: 'KeyG' }
 ] as const satisfies readonly { id: string; label: string; group: KeyGroup; code: string }[];
 
 export type KeyAction = typeof keyActions[number]['id'];

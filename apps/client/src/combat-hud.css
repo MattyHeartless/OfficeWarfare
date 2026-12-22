@@ -145,3 +145,14 @@
 .hud-weapon.is-active:nth-child(5n+4) { color: #a8425a; }
 .hud-weapon.is-active:nth-child(5n+5) { color: #5b3f8f; }
 .hud-mug.is-held { box-shadow: 0 0 0 3px #f08a24, 0 6px 0 #b7621a; transform: translateY(-5px); }
+
+/* Prop Hunt: hoja con las teclas de quien se esconde. */
+.prop-controls { position: absolute; left: 24px; bottom: 24px; z-index: 3; width: clamp(214px, 18vw, 260px); padding: 0 0 8px; border: 2px solid #b68b5e; border-radius: 12px; background: #fbf1d6f2; color: #4a3f30; box-shadow: 0 4px 0 #795737, 0 10px 18px #0000003d; pointer-events: none; font-family: 'OW Fira Sans', sans-serif; }
+.prop-controls header { margin: 0 0 6px; padding: 7px 12px; border-radius: 10px 10px 0 0; background: #cfe5f6; color: #25507a; font-size: 13px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; text-align: center; }
+.prop-controls ul { display: grid; gap: 4px; margin: 0; padding: 0 10px; list-style: none; }
+.prop-controls li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.prop-controls li > span { display: flex; gap: 3px; min-width: 56px; }
+.prop-controls kbd { min-width: 24px; padding: 3px 5px; border-radius: 5px; background: #fffaf0; box-shadow: 0 2px 0 #c3b89f; font: 800 12px/1 'OW Fira Sans', sans-serif; text-align: center; }
+.prop-controls li b { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #e6dcf8; color: #5b3f8f; text-align: center; font-variant-numeric: tabular-nums; }
+.prop-controls li.is-off { opacity: .42; }
+.prop-controls small { display: block; padding: 6px 12px 0; color: #8a7752; font-size: 11px; font-weight: 700; text-align: center; }

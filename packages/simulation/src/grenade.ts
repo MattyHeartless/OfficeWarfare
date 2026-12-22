@@ -5,6 +5,7 @@ import { sweepAxis } from './collision';
 import { lookDirection, rayBox } from './geometry';
 import { hitBox } from './hunt-rules';
 import { applyDamage } from './combat';
+import { cloneBox } from './clones';
 import type { PropHunt } from './prop-hunt';
 const ticks = (seconds: number) => Math.ceil(seconds * networkConfig.simulationHz);
 const dt = 1 / networkConfig.simulationHz;
@@ -109,11 +110,12 @@ export class GrenadeSystem {
   }
   private touchesPlayer(g: Live, players: readonly ArenaPlayer[], tick: number, hunt?: PropHunt) {
     const r = grenadeConfig.radius, p = g.position;
+    const touches = (box: BoxCollider) => p.x > box.min.x - r && p.x < box.max.x + r && p.y > box.min.y - r && p.y < box.max.y + r && p.z > box.min.z - r && p.z < box.max.z + r;
+    if (g.kind === 'mug' && hunt?.state.clones.some((clone) => touches(cloneBox(clone)))) return true;
     return players.some(other => {
       if (!other.combat.alive || (hunt && other.role !== 'hidden')) return false;
       if (other.id === g.owner && tick - g.bornTick < ticks(0.4)) return false;
-      const box = hitBox(other);
-      return p.x > box.min.x - r && p.x < box.max.x + r && p.y > box.min.y - r && p.y < box.max.y + r && p.z > box.min.z - r && p.z < box.max.z + r;
+      return touches(hitBox(other));
     });
   }
   private explode(g: Live, players: readonly ArenaPlayer[], solids: readonly BoxCollider[], tick: number, hunt?: PropHunt) {
@@ -129,6 +131,11 @@ export class GrenadeSystem {
         target.combat.wet = { tick, strength: Math.round(Math.min(1, 1.35 - distance / jugConfig.blastRadius) * 100) / 100 };
       }
       return;
+    }
+    for (const clone of hunt?.state.clones ?? []) {
+      const box = cloneBox(clone);
+      const near = { x: Math.min(Math.max(center.x, box.min.x), box.max.x), y: Math.min(Math.max(center.y, box.min.y), box.max.y), z: Math.min(Math.max(center.z, box.min.z), box.max.z) };
+      if (Math.hypot(near.x - center.x, near.y - center.y, near.z - center.z) <= grenadeConfig.blastRadius && this.sees(lifted, near, solids)) hunt!.breakClone(clone.id);
     }
     for (const target of players) {
       if (!target.combat.alive || (hunt && target.role !== 'hidden')) continue;

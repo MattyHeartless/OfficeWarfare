@@ -13,11 +13,10 @@ test('la portada muestra al godín y cambia entre menú, modos y configuraciones
   await expect.poll(() => page.evaluate(() => Boolean(window.__officeDebug)), { timeout: 200000 }).toBe(true);
   const before = await page.evaluate(() => window.__officeDebug!.snapshot().state.position);
   await page.getByRole('button', { name: /Iniciar partida/ }).click();
+  await expect(page.getByRole('heading', { name: 'Partidas multijugador' })).toBeVisible({ timeout: 60000 });
   await expect(page.getByRole('button', { name: /Iniciar partida/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Solo/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /En grupo/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Volver al menú principal' })).toBeFocused();
-  await page.getByRole('button', { name: 'Volver al menú principal' }).click();
+  await expect(page.getByRole('button', { name: /Jugar solo/ })).toBeVisible();
+  await page.getByRole('button', { name: /Volver/ }).click();
   await expect(page.getByRole('button', { name: /Iniciar partida/ })).toBeFocused();
   await page.getByRole('button', { name: /Configuraciones/ }).click();
   const settings = page.getByRole('dialog', { name: 'Configuraciones' });
@@ -37,13 +36,28 @@ test('la portada muestra al godín y cambia entre menú, modos y configuraciones
   expect(errors).toEqual([]);
 });
 
-test('los cajones abren al señalarlos y «Iniciar partida» lleva a Solo o En grupo', async ({ page }) => {
+test('los cajones abren al señalarlos y «Iniciar partida» lleva a las salas sin recargar', async ({ page }) => {
+  test.setTimeout(200000);
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // sin carrera: el godín aparece ya en las salas
   await page.goto('/?renderer=webgl2');
   const start = page.getByRole('button', { name: /Iniciar partida/ });
-  await expect(start).toBeVisible({ timeout: 30000 });
+  await expect(start).toBeVisible({ timeout: 60000 });
   await expect(page.locator('.home-drawer')).toHaveCount(5);
   await start.hover();
-  await page.getByRole('button', { name: /Iniciar partida/ }).click();
-  await page.getByRole('button', { name: /En grupo/ }).click();
-  await expect(page).toHaveURL(/entrada=grupo/);
+  const address = page.url();
+  await start.click();
+  await expect(page.getByRole('heading', { name: 'Partidas multijugador' })).toBeVisible({ timeout: 60000 });
+  expect(page.url()).toBe(address);
+  await expect(page.getByRole('button', { name: /Crear sala/ })).toBeVisible({ timeout: 120000 });
+  const roomName = page.getByRole('textbox', { name: 'Nombre de tu sala' });
+  await expect(roomName).toHaveCount(0);
+  await page.getByRole('button', { name: /Crear sala/ }).click();
+  await expect(roomName).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Aceptar' })).toBeDisabled();
+  await roomName.fill('Contabilidad');
+  await expect(page.getByRole('button', { name: 'Aceptar' })).toBeEnabled();
+  await expect(page.getByRole('searchbox', { name: 'Buscar sala' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Recargar/ })).toBeVisible();
+  expect(errors).toEqual([]);
 });

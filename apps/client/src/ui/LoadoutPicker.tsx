@@ -4,6 +4,7 @@ import { cleanLoadout, loadoutLimits, weaponCategory, weaponSlots } from '@offic
 import type { WeaponId } from '@office/game-config';
 import { mugPreview, weaponNames, weaponPreview } from '../assets/weapon-previews';
 import './character-creator.css';
+import './cabinet.css';
 
 const storageKey = 'ow.loadout.v1';
 const remembered = (): WeaponId[] => {
@@ -41,10 +42,10 @@ export function LoadoutPicker({ owned, loadout, onChange }: { owned?: readonly W
   const drawer = (category: 'ranged' | 'melee', title: string) => <section className="cabinet-drawer" aria-label={title}>
     <h2>{title} <small>{loadout.filter((id) => weaponCategory(id) === category).length}/{loadoutLimits[category]}</small></h2>
     <p className="cabinet-help">{category === 'ranged'
-      ? <>Llevas hasta <b>2</b>. <b>Toca una con ✓ para quitarla</b> (también la pistola) y luego toca la que quieras. Siempre debe quedar al menos una.</>
-      : <>Llevas <b>1</b>. Toca la que tiene ✓ si prefieres ir sin ella.</>}</p>
+      ? <>Tu gafete autoriza <b>2 herramientas</b>. <b>Para dar de baja una, toca la que tiene ✓</b> (la pistola también se devuelve) y luego solicita otra. Recursos Humanos exige quedarse con al menos una.</>
+      : <>El reglamento permite <b>1</b> por escritorio. Toca la que tiene ✓ si hoy prefieres llegar con las manos vacías.</>}</p>
     <div className="character-pieces">{weaponSlots.filter((id) => weaponCategory(id) === category && available.includes(id)).map(card)}</div>
-    {!available.some((id) => weaponCategory(id) === category) && <p>Todavía no tienes ninguna: cómprala en la Tesorería.</p>}
+    {!available.some((id) => weaponCategory(id) === category) && <p>Sin existencias a tu nombre: haz tu requisición en la Tesorería.</p>}
   </section>;
 
   return <>
@@ -57,7 +58,7 @@ export function LoadoutPicker({ owned, loadout, onChange }: { owned?: readonly W
       <section className="cabinet-drawer" aria-label="Arrojables">
         <h2>Arrojables <small>1/1</small></h2>
         <div className="character-pieces"><button type="button" aria-pressed="true"><img src={mugPreview} alt="" /><span>Taza</span></button></div>
-        <p>El garrafón no se elige: se recoge en el mapa.</p>
+        <p>El garrafón es propiedad de la empresa: no se solicita, se toma de la oficina.</p>
       </section>
       {drawer('melee', 'Cuerpo a cuerpo')}
     </Cabinet>, document.body)}

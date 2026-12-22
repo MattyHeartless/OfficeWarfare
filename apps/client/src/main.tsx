@@ -8,3 +8,4 @@ if (!root) throw new Error('No se encontró el contenedor de la aplicación.');
 installUiSounds();
 createRoot(root).render(<App />);
 import './home-menu.css';
+import './lobby.css';

@@ -67,12 +67,12 @@ Exportación repetible, rig compartido, colliders separados, clip reproducible, 
 ## Encuadre corregido en fase 3
 El recurso fuente conserva -Z hacia delante. En la escena de primera persona actual el ancla aplica giro Y de PI y altura Y -0.065 m; ADS Y -0.07 m. Una prueba Babylon verifica Muzzle delante de Hammer tras importar. El ZIP y GLB no cambian. Ver ADR-005 y capturas de evidencia/phase-3.
 
-## Música del menú de inicio
-- Archivo: `assets/optimized/audio/home-theme.mp3` (≈ 815 KB, sin recortar). Se reproduce en bucle desde `apps/client/src/game/home-music.ts` mientras el menú principal está en pantalla, al 35 % de volumen, con fundido de 0.4 s al salir.
-- Procedencia: tema de apertura de la serie *The Office* (EE. UU.), tomado de la grabación subida al canal de YouTube "The LogoFan2022". **No es un recurso propio ni tiene licencia de uso.** Se puso a petición del equipo para el uso interno entre compañeros de oficina.
-- Límite: si el juego llega a publicarse (tienda, sitio abierto o video público), hay que quitarlo o reemplazarlo por una pista propia o con licencia. Ver `KNOWN_ISSUES.md`.
-- El navegador no deja sonar audio antes del primer toque o tecla, así que la música empieza con la primera interacción.
-- Botón de silencio arriba a la izquierda del menú (`MuteButton` en `HomeMenu.tsx`): apaga y enciende solo la música, no los sonidos de los botones. Al silenciar la canción se pausa y al reactivarla empieza desde el principio. La elección se guarda en `localStorage` (`ow.music-muted.v1`) y se respeta al volver a abrir el juego.
+## Ambiente del menú de inicio
+- Archivo: `assets/optimized/audio/oficina-ambiente.ogg` (29 s en bucle). Lo reproduce `apps/client/src/game/home-music.ts` mientras el escritorio está en pantalla, al 50 % de volumen, con fundido de 0.4 s al salir.
+- Procedencia: audio de ambiente de oficina entregado por la persona usuaria (falta confirmar herramienta y licencia). Ver `assets/LICENSES.json`.
+- Viene encendido. El navegador no deja sonar audio antes del primer toque o tecla.
+- Botón de silencio arriba a la izquierda (`MuteButton` en `HomeMenu.tsx`); no apaga los sonidos de los botones. La elección se guarda en `localStorage` (`ow.music-on.v3`).
+- Tras «Iniciar partida» (salas y sala de espera) suena `breach-protocol.ogg` (3 min en bucle, al 29 %). En partida no suena ninguna. El menú de la sala de espera tiene su botón para silenciar.
 
 ## Sonidos de los botones
 - Archivos: `assets/optimized/audio/ui-click.wav` (botón normal) y `ui-start.wav` (botones principales). Los dos son estéreo a 48 kHz, con el silencio inicial recortado y el volumen emparejado (pico 0.70 y 0.85). No hay sonido al pasar el mouse. `ui-page-1.wav` y `ui-page-2.wav` (hoja que pasa, recortados a su parte audible y con pico 0.70) suenan al cambiar de pestaña en el creador de personaje.

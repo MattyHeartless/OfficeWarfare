@@ -1,0 +1,48 @@
+/* El Archivero como un cajón de oficina: mueble gris, expedientes colgantes y una carpeta por arma. */
+.character-creator.cabinet .character-top h1 span:first-child { color: #f4ead2; -webkit-text-stroke: .15em #b98a57; }
+.character-creator.cabinet .character-top h1 span:last-child { color: #f4ead2; -webkit-text-stroke: .15em #b98a57; text-shadow: 0 .07em 0 #7d5a34; }
+.character-creator.cabinet .character-top h1::after { content: 'Expedientes de armamento'; margin-top: 8px; padding: 5px 14px; font: 800 14px/1 'OW Fira Sans', sans-serif; letter-spacing: .5px; color: #4a3a28; background: #f1dfb6; border-radius: 4px; box-shadow: 0 2px 0 #b79a66; }
+
+/* Volver: una carpeta azul con su etiqueta. */
+.character-creator.cabinet .character-close { position: relative; margin-top: 10px; color: #33291e; background: #f7eed6; border: 7px solid #4f7ca8; border-radius: 4px 10px 10px 10px; box-shadow: 0 4px 0 #315374; }
+.character-creator.cabinet .character-close::before { content: ''; position: absolute; left: -7px; bottom: calc(100% + 6px); width: 74px; height: 11px; background: #4f7ca8; border-radius: 8px 8px 0 0; }
+
+/* El mueble: marco de metal con remaches y fondo oscuro. */
+.character-creator.cabinet .character-card { border: 16px solid #8c948f; border-radius: 10px; background: #474b42; box-shadow: 0 14px 22px #0004, inset 0 0 0 3px #5d635b, 0 0 0 3px #666d68; }
+.character-creator.cabinet .character-card::before, .character-creator.cabinet .character-card::after { top: 6px; bottom: 6px; width: 8px; background: linear-gradient(90deg, #b9c0bb, #737a75); }
+.character-creator.cabinet .character-options { padding: 14px 26px 8px; scrollbar-color: #b9c0bb #474b42; }
+
+.character-creator.cabinet .cabinet-drawer { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 14px; padding: 0; border: 0; }
+.character-creator.cabinet .cabinet-drawer:last-child { margin-bottom: 0; }
+/* La nota pegada con cinta va arriba de su pestaña. */
+.character-creator.cabinet p.cabinet-help { order: -1; position: relative; margin: 0 6px 10px; padding: 8px 18px; text-align: center; font-style: italic; color: #3b3022; background: #f6ecc8; border-radius: 2px; box-shadow: 0 2px 4px #0004; transform: rotate(-.2deg); }
+.character-creator.cabinet p.cabinet-help::before, .character-creator.cabinet p.cabinet-help::after { content: ''; position: absolute; top: -5px; width: 30px; height: 12px; background: #e8d9a0b3; transform: rotate(-32deg); left: -9px; }
+.character-creator.cabinet p.cabinet-help::after { left: auto; right: -9px; transform: rotate(32deg); }
+/* Pestaña del expediente y, debajo, la carpeta colgante. */
+.character-creator.cabinet .cabinet-drawer h2 { align-self: flex-start; margin: 0 0 0 10px; padding: 6px 18px 4px; font-size: 14px; color: #4a3a28; background: #cda878; border-radius: 10px 14px 0 0; }
+.character-creator.cabinet .cabinet-drawer h2::before { content: '🗂 '; }
+.character-creator.cabinet .cabinet-drawer h2 small { color: #4a3a28; }
+.character-creator.cabinet .cabinet-drawer .character-pieces { grid-template-columns: repeat(auto-fill, 128px); justify-content: space-evenly; row-gap: 22px; padding: 24px 14px 14px; background: linear-gradient(#8d9268, #777c55); border-top: 5px solid #b9a06f; border-radius: 4px 4px 8px 8px; box-shadow: 0 5px 8px #0005; }
+.character-creator.cabinet .cabinet-drawer > p:not(.cabinet-help) { margin-top: 6px; color: #e9e6d8; }
+
+/* Cada arma, su carpeta: pestaña arriba y la hoja con la imagen sujeta adentro. */
+.character-creator.cabinet .character-pieces button { border-width: 3px; border-radius: 3px 10px 10px 10px; box-shadow: 0 4px 6px #0004; }
+.character-creator.cabinet .character-pieces button::before { content: ''; position: absolute; left: -3px; bottom: calc(100% + 1px); width: 56%; height: 13px; background: var(--pc); border-radius: 9px 12px 0 0; }
+.character-creator.cabinet .character-pieces button img { border-radius: 3px; box-shadow: 0 2px 4px #0003; transform: rotate(-1.5deg); }
+.character-creator.cabinet .character-pieces button:nth-child(even) img { transform: rotate(1.5deg); }
+.character-creator.cabinet .character-pieces button[aria-pressed=true] { box-shadow: 0 0 0 3px #fff8e0, 0 0 0 6px var(--pc), 0 8px 10px #0005; }
+.character-creator.cabinet .character-pieces button[aria-pressed=true]::after { top: -12px; border-radius: 6px; background: #3f7fb8; z-index: 1; }
+/* Huecos de carpetas vacías, solo de adorno. */
+.character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces { grid-template-columns: repeat(3, 128px); justify-content: start; column-gap: 42px; }
+.character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces::before, .character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces::after { content: ''; order: 2; min-height: 90px; border: 2px solid #c9cba84d; border-radius: 3px 10px 10px 10px; }
+
+/* Guardar: la placa dorada del cajón, con su jaladera. */
+.character-creator.cabinet .cabinet-done { justify-content: center; max-width: 420px; color: #4a3410; text-transform: uppercase; background: linear-gradient(#f7d675, #d9a83f); border: 4px solid #8a6b2a; border-radius: 8px; box-shadow: 0 0 0 7px #8c948f, 0 10px 0 4px #666d68; }
+.character-creator.cabinet .cabinet-done::before, .character-creator.cabinet .cabinet-done::after { left: 10px; right: auto; top: 50%; bottom: auto; width: 9px; height: 9px; border-radius: 50%; background: #8a6b2a; transform: translateY(-50%); }
+.character-creator.cabinet .cabinet-done::after { left: auto; right: 10px; }
+.character-creator.cabinet .cabinet-done span { margin-left: 4px; }
+
+@media (max-width: 520px) {
+  .character-creator.cabinet .cabinet-drawer .character-pieces, .character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); column-gap: 12px; }
+  .character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces::before, .character-creator.cabinet .cabinet-drawer[aria-label="Arrojables"] .character-pieces::after { display: none; }
+}

@@ -47,9 +47,10 @@ Los números son **un punto de partida**: se ajustan jugando.
 - Apuntan a un objeto y pulsan **F** para convertirse en él.
 - **Q/R** giran, **T** los deja inmóviles (la cámara sigue libre), **X** vuelve a ser godín.
 - Máximo **3 cambios** de disfraz por ronda después del tiempo de esconderse.
+- Disfrazados pueden dejar hasta **3 clones** por ronda con **G**: copias inmóviles para engañar. Un disparo, golpe o taza las deshace; no dan puntos.
 - Disfrazados corren más que los cazadores: **7 m/s**, y **9 m/s con Shift** (el cazador camina a 4.5 y corre a 7).
 - La vida depende del tamaño del objeto (`disfraz.vida`: de 40 a 160). Grande aguanta más, pero se nota más.
-- Cada **20 s** sueltan un sonido delator (grapadora o teléfono).
+- Cada **10 s** sueltan un silbido delator uno tras otro (con 1 s entre cada quien), que se oye desde donde están: más fuerte de cerca, por el lado en que quedan y apagado si hay paredes en medio.
 - Pueden usar puertas y ascensor, también disfrazados.
 
 ### Cazadores

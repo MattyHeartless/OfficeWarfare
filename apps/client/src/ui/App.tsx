@@ -29,6 +29,7 @@ import { IntroSplash } from './IntroSplash';
 import { AccountChip, LoginScreen } from './LoginScreen';
 import { RewardNote } from './RewardNote';
 import type { Reward } from './RewardNote';
+import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
 import { isGuest, loadSession, readViewSettings, setGuest, signOut, storeViewSettings, syncProfile } from '../network/account';
 import type { SessionState } from '../network/account';
 import { PauseBoard, WbIcon } from './PauseBoard';
@@ -123,11 +124,10 @@ export function App() {
   // El personaje se guarda en este navegador; sin guardar, todos salen con el predeterminado.
   const [hasCharacter, setHasCharacter] = useState(hasPlayableCharacter);
 
-  const [mode, setMode] = useState<'solo' | 'group'>(params.get('entrada') === 'grupo' ? 'group' : 'solo');
-  const [step, setStep] = useState<'home' | 'modes' | 'setup'>(startedInSetup ? 'setup' : 'home');
-  // La práctica es local; cualquier otro modo se juega en una sala.
-  // Se decide al llegar a esta pantalla; cambiar de mapa jugando solo no te manda a una sala.
-  useEffect(() => { if (step === 'setup' && network.phase === 'local') setMode(params.get('entrada') === 'solo' || selectedMap === 'corporate-floor-practice' ? 'solo' : 'group'); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [mode, setMode] = useState<'solo' | 'group'>(
+    // La práctica es local; cualquier otro modo se juega en una sala. Con un enlace directo (`?map=` o `?entrada=`) se decide aquí.
+    params.get('entrada') === 'solo' || initialMap === 'corporate-floor-practice' || !startedInSetup ? 'solo' : 'group');
+  const [step, setStep] = useState<'home' | 'setup'>(startedInSetup ? 'setup' : 'home');
 
   const [lookRevision, setLookRevision] = useState(0);
   // La colección tal como estaba al abrir el creador (al guardar, el creador ya pisó las claves del godín activo).
@@ -287,6 +287,11 @@ export function App() {
   // Jugar solo tiene su propia sala de espera, con modo y mapa.
   const soloLobby = mainMenu && step === 'setup' && mode === 'solo' && network.phase === 'local';
   const homeScreen = mainMenu && !soloLobby;
+  // Escritorio: ambiente de oficina. Salas y sala de espera (tras «Iniciar partida»): la canción. En partida, silencio.
+  const menuTrack = homeScreen ? (step === 'home' ? 'office' : 'battle') : inLobby || soloLobby ? 'battle' : null;
+  useEffect(() => menuTrack ? startHomeMusic(menuTrack) : undefined, [menuTrack]);
+  const [musicOff, setMusicOff] = useState(isMusicMuted);
+  const toggleMusic = () => { const off = !isMusicMuted(); setMusicMuted(off); setMusicOff(off); syncProfile(); };
   useEffect(() => { session.current?.setMenuView(mainMenu); }, [mainMenu, ready]);
   useEffect(() => { session.current?.setMenuAside(creatingCharacter); }, [creatingCharacter, ready]);
   useEffect(() => { if (inLobby || inResults) setStarted(false); }, [inLobby, inResults]);
@@ -294,6 +299,7 @@ export function App() {
 
   // En la sala de espera (en grupo o solo), el engrane y Escape abren el mismo menú.
   const [lobbyMenu, setLobbyMenu] = useState<'menu' | 'options' | 'kick' | null>(null);
+  useEffect(() => { setMusicOff(isMusicMuted()); }, [lobbyMenu]);
   const waitingRoom = inLobby || soloLobby;
   useEffect(() => {
     if (!waitingRoom) { setLobbyMenu(null); return; }
@@ -421,6 +427,7 @@ export function App() {
         <h2>Menú</h2>
         <button type="button" autoFocus className="primary wb-btn wb-yellow" onClick={() => setLobbyMenu(null)}>Seguir en la sala <span>↗</span><WbIcon name="stapler" /></button>
         <button type="button" className="secondary wb-btn wb-blue" onClick={() => setLobbyMenu('options')}>Opciones<WbIcon name="gear" /></button>
+        <button type="button" className="secondary wb-btn wb-ink" onClick={toggleMusic}>{musicOff ? 'Activar la música' : 'Silenciar la música'}<span aria-hidden="true">{musicOff ? '🔇' : '🔊'}</span></button>
         {inLobby && isRoomHost(network) && network.players.filter(p => !p.bot).length > 1 && <button type="button" className="secondary wb-btn wb-ink" onClick={() => setLobbyMenu('kick')}>Expulsar a alguien</button>}
         <button type="button" className="secondary wb-btn wb-red" onClick={() => { setLobbyMenu(null); if (inLobby) void leave(); else setStep('home'); }}>{inLobby ? 'Salir de la sala' : 'Volver al menú'}<WbIcon name="exit" /></button>
       </>}
@@ -454,29 +461,27 @@ export function App() {
 
     {homeScreen && step === 'setup' && <div className="setup-tools" inert={showOptions}>
       <button type="button" aria-label={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} title={hasCharacter ? 'Editar mi personaje' : 'Crea tu personaje'} onClick={() => setCreatingCharacter(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" /></svg></button>
-      <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button>
+      <button type="button" aria-label="Opciones" title="Opciones" onClick={() => setShowOptions(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M9.8 5L10.2 2.4L13.8 2.4L14.2 5L15.3 5.5L17.6 3.9L20.1 6.4L18.5 8.7L19 9.8L21.6 10.2L21.6 13.8L19 14.2L18.5 15.3L20.1 17.6L17.6 20.1L15.3 18.5L14.2 19L13.8 21.6L10.2 21.6L9.8 19L8.7 18.5L6.4 20.1L3.9 17.6L5.5 15.3L5 14.2L2.4 13.8L2.4 10.2L5 9.8L5.5 8.7L3.9 6.4L6.4 3.9L8.7 5.5Z" /></svg></button>
     </div>}
 
-    {homeScreen && <HomeMenu blocked={showOptions || loginOpen} hideGodin={creatingCharacter} selecting={step === 'modes'} name={guestName} revision={String(lookRevision)} onStart={() => setStep('modes')} onBack={() => setStep('home')} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)} onExit={toggleAccount}>
-      {step === 'setup' && <div className="office-preparation">
-        <div className="folder-heading"><button className="folder-back" aria-label="Volver a los modos" onClick={() => setStep('modes')}>←</button><h2>En grupo</h2></div>
+    {homeScreen && <HomeMenu blocked={showOptions || loginOpen} hideGodin={creatingCharacter} rooms={step === 'setup'} name={guestName} revision={String(lookRevision)} onStart={() => { setMode('group'); setStep('setup'); }} onCharacter={newGodin} onSwitch={() => setSwitching(true)} onShop={() => setShopping(true)} onOptions={() => setShowOptions(true)} onExit={toggleAccount}>
+      <div className="rooms-board menu-panel">
+        <header className="rooms-title"><h2>Partidas multijugador</h2></header>
         {mode === 'group' && (network.phase === 'local' || network.phase === 'disconnected') && !fatal ? <>
-          {!hasCharacter && <p>Primero crea tu godín: al elegir una sala se abre el creador.</p>}
+          {!hasCharacter && <p className="room-note">Primero crea tu godín: al elegir una sala se abre el creador.</p>}
           {error && <p role="alert" className="error-message">{error}</p>}
           {ready || pending ? <RoomBrowser onList={listRooms} onJoin={(target) => { void joinRoom(target); }} disabled={pending} /> : <p className="room-loading" role="status">Preparando la oficina… En un momento puedes crear una sala o unirte.</p>}
         </> : <>
           <p>{error ? 'No se pudo entrar. Inténtalo otra vez.' : !hasCharacter ? 'Primero crea tu godín.' : 'Entrando a la sala…'}</p>
           {error && <p role="alert" className="error-message">{error}</p>}
-          {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? (mode === 'group' ? 'Conectándose a sala…' : connectionLabels[network.phase]) : !hasCharacter ? 'Crea tu personaje para entrar' : mode === 'group' ? 'Entrar a sala' : 'Entrar a la oficina'} <span>↗</span></button>}
+          {fatal ? <button className="primary" onClick={() => { setFatal(false); setError(''); setSceneAttempt(n => n + 1); }}>Volver a cargar</button> : <button className="primary" disabled={!ready || pending} onClick={() => { void enter(); }}>{!ready ? 'Preparando la oficina…' : pending ? 'Entrando…' : 'Entrar a sala'}</button>}
+          {network.phase !== 'local' && <button className="setup-options" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
         </>}
-        <p className="setup-help">
-          <span className="help-item"><span className="help-keys"><kbd>{keyLabel(bindings.forward)}</kbd><kbd>{keyLabel(bindings.left)}</kbd><kbd>{keyLabel(bindings.back)}</kbd><kbd>{keyLabel(bindings.right)}</kbd></span>moverte</span>
-          <span className="help-item"><svg className="help-mouse" viewBox="0 0 16 24" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="21" rx="6.5" /><path d="M8 1.5v8M1.5 9.5h13" /></svg>mirar</span>
-          <span className="help-item"><kbd>{keyLabel(bindings.crouch)}</kbd>agacharte</span>
-          <span className="help-item"><kbd>Esc</kbd>pausa</span>
-        </p>
-        {network.phase !== 'local' && <button className="setup-options" disabled={network.phase === 'connecting'} onClick={() => { void leave(); }}>Salir de la sala</button>}
-      </div>}
+        <footer className="rooms-footer">
+          <button type="button" className="character-close" onClick={() => setStep('home')}>← Volver al menú</button>
+          {network.phase === 'local' && <button type="button" className="rooms-solo" onClick={() => setMode('solo')}>Jugar solo →</button>}
+        </footer>
+      </div>
     </HomeMenu>}
 
     <footer className="bottom-bar">

@@ -6,6 +6,7 @@ import type { WeaponStats } from '@office/game-config';
 import { combatConfig, grenadeConfig, rocketConfig, fpsConfig, movementConfig, networkConfig, regenConfig, weaponSlots, weaponStats } from '@office/game-config';
 import { rayBox, lookDirection } from './geometry';
 import { hitBox, rayPlayer } from './hunt-rules';
+import { cloneBox } from './clones';
 import type { PropHunt } from './prop-hunt';
 export { rayBox };
 import type { BoxCollider } from '@office/game-config';
@@ -51,19 +52,24 @@ function resolveSwing(player: ArenaPlayer, players: readonly ArenaPlayer[], soli
     const direction = { x: d.x / length, y: d.y / length, z: d.z / length };
     return solids.some((solid) => { const hit = rayBox(origin, direction, solid, length); return hit !== null && hit < length - 0.05; });
   };
-  let target: ArenaPlayer | null = null, best = Infinity, point = { x: 0, y: 0, z: 0 };
-  for (const other of players) {
-    if (other.id === player.id || !other.connected || !other.combat.alive || (hunt && other.role !== 'hidden')) continue;
-    const box = hitBox(other), nx = Math.min(Math.max(p.x, box.min.x), box.max.x), nz = Math.min(Math.max(p.z, box.min.z), box.max.z);
+  let target: ArenaPlayer | null = null, decoy: number | null = null, best = Infinity, point = { x: 0, y: 0, z: 0 };
+  // Los clones se golpean igual que una persona: quien pega no sabe cuál es cuál.
+  const candidates = [
+    ...players.filter((other) => other.id !== player.id && other.connected && other.combat.alive && (!hunt || other.role === 'hidden')).map((other) => ({ other, clone: null, box: hitBox(other), y: other.state.position.y })),
+    ...(hunt?.state.clones ?? []).map((clone) => ({ other: null, clone: clone.id, box: cloneBox(clone), y: clone.position.y }))
+  ];
+  for (const { other, clone, box, y } of candidates) {
+    const nx = Math.min(Math.max(p.x, box.min.x), box.max.x), nz = Math.min(Math.max(p.z, box.min.z), box.max.z);
     const reach = Math.hypot(nx - p.x, nz - p.z), cx = (box.min.x + box.max.x) / 2 - p.x, cz = (box.min.z + box.max.z) / 2 - p.z, flat = Math.hypot(cx, cz);
-    if (reach > melee.range || reach >= best || Math.abs(other.state.position.y - p.y) > 1.5) continue;
+    if (reach > melee.range || reach >= best || Math.abs(y - p.y) > 1.5) continue;
     if (flat > 0.01 && (cx * forward.x + cz * forward.z) / flat < minDot) continue;
     const chest = { x: p.x + cx, y: Math.min(Math.max(origin.y - 0.3, box.min.y), box.max.y), z: p.z + cz };
     if (blocked(chest)) continue;
-    target = other; best = reach; point = chest;
+    target = other; decoy = clone; best = reach; point = chest;
   }
-  let hit = !!target;
-  if (!target) {
+  if (decoy !== null) hunt?.breakClone(decoy);
+  let hit = !!target || decoy !== null;
+  if (!hit) {
     // Sin nadie al frente: ¿pegó en una pared o mueble?
     const direction = lookDirection(player.yaw, player.pitch);
     let distance: number = melee.range;
@@ -164,8 +170,12 @@ export function stepCombat(player: ArenaPlayer, input: PlayerInput | undefined, 
     const hit = rayPlayer(origin, direction, other, distance);
     if (hit !== null && hit < distance) { distance = hit; target = other; }
   }
+  // El helicóptero y los clones de Prop Hunt también paran balas: gana lo que esté más cerca.
   const metal = vehicle?.trace(origin, direction, distance) ?? null;
-  if (metal !== null) { distance = Math.min(distance, metal); target = null; if (vehicle!.damage(w.damage)) c.hitTick = tick; }
+  if (metal !== null) { distance = Math.min(distance, metal); target = null; }
+  const decoy = hunt?.cloneOnRay(origin, direction, distance);
+  if (decoy) { hunt!.breakClone(decoy.id); distance = decoy.distance; target = null; }
+  else if (metal !== null && vehicle!.damage(w.damage)) c.hitTick = tick;
   const damage = target ? strike(player, target, w.damage, origin, tick, hunt) : 0;
   c.lastShot = { tick, origin, point: end(), targetId: target?.id ?? null, damage };
 }

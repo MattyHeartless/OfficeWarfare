@@ -59,6 +59,9 @@ export const mugModelUrl = mugUrl;
 /** Sonidos del edificio (puertas y ascensor), por nombre de archivo sin extensión. */
 const mapSounds = import.meta.glob('../../../../assets/optimized/environments/office-tower/sonidos/*.wav', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 export const mapSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(mapSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
+// Sonidos delatores de Prop Hunt: pasan por el audio del juego para oírse desde donde está quien se esconde.
+const huntNoises = import.meta.glob<string>('../../../../assets/optimized/environments/prop-hunt/sonidos/delator_*.wav', { eager: true, query: '?url', import: 'default' });
+export const huntNoiseUrls: Record<string, string> = Object.fromEntries(Object.entries(huntNoises).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));
 const ejectionSounds = import.meta.glob<string>('../../../../assets/optimized/effects/expulsiones/*.wav', { eager: true, query: '?url', import: 'default' });
 /** Sonidos de las expulsiones, por nombre de archivo: casing_pistol, casing_rifle, casing_staple, ink_1, ink_2, ray_sparks. */
 export const ejectionSoundUrls: Record<string, string> = Object.fromEntries(Object.entries(ejectionSounds).map(([path, url]) => [path.split('/').pop()!.replace('.wav', ''), url]));

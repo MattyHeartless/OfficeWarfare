@@ -432,6 +432,82 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 - Anaquel: se quitaron las placas blancas; los textos van directo sobre el color de cada cajón, en crema con borde café oscuro para que se lean en los cinco colores (`.home-drawer` en `home-menu.css`).
 - Fondo de Tesorería, Crea tu godín y Cambiar godín: ya no se ve un rincón al azar del mapa detrás. Se queda la escena del escritorio, desenfocada (regla con \`body:has(dialog.character-creator[open])\` en \`character-creator.css\`); solo se esconden sus botones. En el creador además se oculta al godín sentado (\`HomeMenu\` → \`hideGodin\` → \`setGodinVisible\`) para que no se vea doble junto a la vista previa.
 
+### Salas tras «Iniciar partida» (22 de diciembre)
+- Ya no sale la ventana «Solo / En grupo». Al elegir «Iniciar partida» el godín avienta el auricular (queda colgando de su cable), se levanta, corre hacia la derecha y la cámara lo sigue hasta una segunda zona de la oficina (cubículos, cajas de archivo, garrafón, aviones de papel; modelada en `art/scripts/inicio_build.py`). Ahí se planta con la engrapadora y aparece a la derecha el tablero «Partidas multijugador»: crear sala, lista con «Unirse», buscar por nombre o anfitrión, «Recargar», «← Volver» y «Jugar solo».
+- Todo ocurre sin recargar la página. Con «reducir movimiento» activado, o al entrar por enlace directo (`?entrada=grupo`), no hay carrera: aparece ya en las salas.
+- La carrera y la pose son por código (`home-scene.ts`: `goToRooms`, `goHome`, `aimWeapon`), con las animaciones Correr/Idle y cinemática de brazos.
+- **Pruebas:** `pnpm typecheck` y `tests/e2e/home-menu.spec.ts` (actualizada al flujo nuevo).
+- **Pendiente / sin ver:** la carrera solo se ha visto en capturas de un navegador sin GPU; falta verla fluida en una computadora real y ajustar velocidad, pose y agarre del arma a gusto. La mano de apoyo queda abierta junto al cañón.
+
+### Regreso triste desde las salas (22 de diciembre)
+- La carrera de ida es más rápida (`standSeconds`, `runSpeed`, `panSeconds` en `home-scene.ts`).
+- Con «← Volver» el godín suspira y niega con la cabeza, regresa caminando cabizbajo con la engrapadora colgando, se sienta, recoge el auricular y sigue su llamada (unos 3.5 segundos; el suspiro se deja completo y el trayecto va rápido). La cámara lo acompaña y los cajones se pueden usar desde el principio; si eliges «Iniciar partida» a medio camino, se anima y vuelve corriendo.
+- La pose triste es por código (`slump` en `home-scene.ts`), no hay un clip nuevo en Blender. La cara no cambia: conserva la que tiene cada godín.
+- Con «reducir movimiento» el regreso es inmediato.
+
+### Tablero de salas como la referencia (22 de diciembre)
+- El tablero de salas lleva título arriba (sin subtítulo; el nombre de la sala nueva se pide solo al pulsar «Crear sala», con «Aceptar»; el nombre es obligatorio), marco con esquinas y pinzas, placa amarilla «Crear sala» con engrapadora, hoja con «Salas disponibles» (cada sala: nombre, modo y mapa, jugadores y estado; «Unirse»), buscador, «Recargar» y «Volver» colgando de la esquina (`.rooms-board` en `home-menu.css`, `RoomBrowser.tsx`). Quién creó la sala se ve al pasar el cursor y se puede buscar.
+- Los cajones del archivero usan los colores vivos del tablero de salas (`drawerColors` en `home-scene.ts`), sin el filtro de cámara de la escena para que no se apaguen.
+- Los garrafones de las dos escenas se modelan con `garrafon()` en `inicio_build.py`: botellón translúcido con costillas, agua y burbujas, llaves con palanca, charola, gabinete y vasos.
+
+### Carrera hasta el lugar en la sala de espera (22 de diciembre)
+- Al entrar a una sala, tu godín llega corriendo por un lado y brinca a su podio; quien se une después hace lo mismo. Quienes ya estaban aparecen en su sitio (`arrival` y `run` en `lobby-preview.ts`). Con «reducir movimiento» no hay carrera. La llegada de una segunda persona no se ha visto en capturas.
+- Corregido: si se elegía «Iniciar partida» mientras el escritorio se rehacía (tras guardar o cambiar de godín), el tablero de salas no aparecía.
+
+### Ventanas de la sala de espera como la referencia (22 de diciembre)
+- Letrero de la sala arriba a la izquierda; ajustes en una tabla con clip que se puede guardar (pestaña ◀); Archivero azul, engrane, señal y diagnóstico arriba a la derecha; chat en libreta; «Salir de la sala» rojo abajo a la izquierda; tarjetas de quién está al centro; aviso e «Iniciar partida» abajo a la derecha. Estilos en `apps/client/src/lobby.css` (pantallas de más de 900 px; en más angostas queda el acomodo anterior).
+- En los dos siguientes podios libres sale un círculo punteado con «Esperando jugador…» (`lobby-preview.ts`). El fondo y los personajes no cambiaron.
+- **Comprobado:** `pnpm typecheck` y capturas a 1366×768 y 1024×640 con una sala real de una persona (la sala llena se simuló en la página). No se han visto Prop Hunt, «Corre por tu nómina», la vista de quien se une ni una segunda persona. Las pruebas de `tests/ffa` siguen con botones viejos del menú.
+- **Sala de espera simplificada (22 de diciembre):** arriba solo el letrero (chico) y el engrane; sin indicador de ms ni botón de diagnóstico en la sala (F3 lo sigue abriendo); tabla y chat más chicos; el Archivero va abajo al centro, junto a las tarjetas de jugadores. Esto sustituye el acomodo de la lista anterior.
+- El aviso («Falta al menos otra persona» y los demás) ya no está fijo: aparece como globo al pasar el cursor por el botón de iniciar (pantallas de más de 900 px).
+
+### Poses al azar en la sala de espera (22 de diciembre)
+- Cada personaje toma al azar una de tres: hablar por teléfono, mirar el celular o carrera ninja en su lugar (de perfil). Cambia cada 8–14 s. Con «reducir movimiento» se quedan quietos. El azar es local: cada quien puede ver una pose distinta.
+- El código que pone las poses pasó de `remote-avatars.ts` a `game/arm-rig.ts`, que usan la partida y la sala.
+- **Comprobado:** `pnpm typecheck` y `tests/unit/arm-poses.test.ts`. **Sin comprobar a la vista** (lo revisa Lucho), ni la sala ni las poses en «Corre por tu nómina» tras mover el código.
+- **Arreglo de poses en la sala:** la sala usa coordenadas de mano derecha y la partida de mano izquierda; `arm-rig.ts` ahora refleja los lados según la escena. La carrera ninja mueve solo las piernas y los brazos quedan en la pose. Sin comprobar a la vista.
+- El letrero de la sala ahora dice «Corre por tu nómina» al elegir ese modo (antes seguía en «Todos contra todos»).
+- La casilla «Solo cuerpo a cuerpo» ahora dice «Sin balazos: solo teclazos y tazazos».
+- Al abrir el Archivero se esconden las ventanas de la sala y el fondo se difumina, para que no se encimen. Sin comprobar a la vista.
+
+### El Archivero como cajón con carpetas (22 de diciembre)
+- Según la imagen de referencia: mueble gris, expedientes colgantes, una carpeta por arma, nota pegada con cinta, «Volver» como carpeta azul y placa dorada de «Guardar equipo». Estilos en `apps/client/src/ui/cabinet.css`. Las imágenes de las armas son las de antes (no los dibujos de la referencia) y «Cuerpo a cuerpo» se conserva como tercer expediente. Sin comprobar a la vista.
+- Las notas del Archivero tienen tono de oficina (gafete, Recursos Humanos, requisición en Tesorería).
+
+### Sonido de oficina en el menú (22 de diciembre)
+- Se quitó la canción de *The Office*. En su lugar suena un ambiente de oficina en bucle, ahora encendido de inicio.
+- Falta la pista movida para después de «Iniciar partida»; mientras, el ambiente sigue en las salas. Sin comprobar de oído en el navegador.
+- «Breach Protocol» suena desde «Iniciar partida» (salas y sala de espera) y se calla al empezar la partida; el menú de la sala de espera permite silenciarla. Sin comprobar de oído.
+- Con todos listos, «Iniciar partida» ya no muestra globo; solo sale cuando falta algo.
+
+- **Arreglo «Salir de la sala»:** a veces había que darle dos veces; un aviso de la sala que llegaba durante la salida te regresaba. Prueba: `tests/unit/network-leave.test.ts`.
+
+- **Godín armado en las salas:** ya no se queda quieto: va apuntando a varios lados (frente, un costado, arriba y agachado), en un ciclo de 7 s. Con «reducir movimiento» no cambia. Sin comprobar a la vista.
+- **Cajas de la pantalla inicial y las salas:** ahora tienen tapa, cantos, asa, etiqueta escrita, cinta, flechas y sello; una de cada grupo va abierta con expedientes. Vista comprobada en el render de Blender, no en el juego.
+- **Cuadros, escritorios, cubículos, pizarrones y macetas** con más detalle. Lo fijo del fondo se une en una sola pieza (`Fondo_fijo`) al exportar, para que no cueste cuadros por segundo. Vista comprobada en Blender, no en el juego.
+- Los aviones de papel tienen mejor forma y los tres que van en el aire planean en óvalos (quietos con «reducir movimiento»). Sin comprobar a la vista.
+- Logo nuevo (imagen) en la pantalla inicial, las salas y el inicio de sesión: `assets/optimized/ui/logo-office-warfare.webp`. Sin comprobar a la vista.
+- El botón de diagnóstico ya no se ve en la pantalla inicial ni en las salas (F3 lo abre).
+
+### Jugadores atorados en «reconectando» (22 de diciembre)
+- **Causa encontrada:** tras 3 s sin datos el cliente cerraba con código 1000, que la librería toma como salida voluntaria: no reintentaba. Ahora cierra con «reintentar» y recupera su lugar.
+- Además, una traba del juego (cargando, equipo lento) ya no cuenta como corte.
+- Pruebas: `tests/integration/reconexion.test.ts` y `tests/unit/network-leave.test.ts`. **Falta confirmar con las personas a las que les pasaba** (su red o el túnel pueden tener otras causas).
+
+### Clones en Prop Hunt (22 de diciembre)
+- **G** deja un clon del disfraz (máx. 3 por ronda); se deshace de un golpe. Protocolo 37: reiniciar cliente y servidor. **Falta probarlo jugando.**
+- Prop Hunt: las teclas del disfraz salen en un recuadro abajo a la izquierda (antes en la barra del centro, que ahora solo dice en qué te puedes convertir). Sin comprobar a la vista.
+- Prop Hunt: la pista sonora ahora es cada 10 s (antes 20) y se ubica de oído (izquierda/derecha, distancia y paredes). Antes solo cambiaba el volumen. **Falta probarlo con audífonos entre dos personas.**
+- Prop Hunt: el aviso de arriba muestra la cuenta regresiva del siguiente silbido (amarillo en los últimos 3 s). Los escondidos suenan uno tras otro, con 1 s de separación.
+
+### Firefox no disparaba (22 de diciembre)
+- **Causa:** Babylon cancelaba el `pointerdown` del lienzo; Firefox entonces no manda `mousedown`, que es lo que lee el juego. Se desactiva en todas las escenas de la partida (`game-session.ts`).
+- Comprobado en Firefox 162 y Chromium: las balas bajan al hacer clic (en Firefox la captura del mouse se simuló). Confirmado jugando por la persona usuaria.
+- Prop Hunt: el sonido delator es ahora el silbido grabado (`delator_silbido.wav`), más fuerte y con volumen según la distancia. Se quitaron los de grapadora y teléfono.
+- Prop Hunt: al sonar un silbido, quien caza ve un arco amarillo con 📣 hacia donde sonó (1.8 s; no sigue a la persona). Sin comprobar jugando.
+- Silbido: de cerca estaba demasiado fuerte; ahora suena a menos de la mitad y se pierde más despacio con la distancia.
+- Podio (Prop Hunt): escalones de oro, plata y bronce con número, quien gana brinca con los brazos en V y los demás festejan, rayos de fondo, confeti, medallas y sonido de premio. Visto en captura con jugadores de prueba; falta verlo al final de una partida real.
+
 ### Vecindario: elevador, cristales, luces, muebles y helipuerto (21 de diciembre)
 - **Hecho:** elevador de 8 paradas (teclas 1 a 8), cristales rompibles, luces de farolas e interiores, escaleras del edificio y puertas tapadas corregidas, muebles reacomodados (además había un error que dibujaba respaldos y cabeceras como placas enormes), helipuerto con el Mi-24 posado. Protocolo 37. Detalle en `docs/VECINDARIO.md` y `docs/adr/021-vecindario-elevador-cristales.md`. Sustituye lo que arriba dice que faltaba del Vecindario (salvo Prop Hunt, sonidos y rendimiento).
 - **Falta:** volar el helicóptero, medir rendimiento, probar con dos personas en línea.
@@ -464,3 +540,7 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 ## Llave del helicóptero (2026-12-22)
 
 Llave del helicóptero (Vecindario): aparece tirada en un punto al azar, a 20 m o más del aparato; se recoge caminando encima y sin ella no enciende. Si quien la trae muere o sale, se cae ahí (pilotando, a un lado). Tirada 60 s, cambia de lugar. Cambia cada partida. Protocolo 41 (reiniciar el servidor). Falta probarla en línea con dos personas.
+
+## Unión con origin/main (2026-12-22)
+
+Se juntó el trabajo de ambos (hasta f4c010b). El protocolo queda en 42 (reiniciar el servidor). Balas: el helicóptero y los clones de Prop Hunt paran el disparo, gana el más cercano. `tsc`, 377 pruebas y las construcciones de cliente y servidor pasan; sin `test:e2e` ni prueba en línea. Respaldo de antes de unir: rama local `respaldo-antes-de-juntar`.

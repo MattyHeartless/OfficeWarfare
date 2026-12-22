@@ -39,6 +39,8 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const preview = useRef<Awaited<ReturnType<typeof createLobbyPreview>> | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Guarda la tabla de ajustes para ver la sala completa. */
+  const [folded, setFolded] = useState(false);
 
   useEffect(() => {
     const surface = host.current;
@@ -57,8 +59,8 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const botCount = network.players.length - members.length;
   const looks = JSON.stringify(members.map((p) => [p.id, p.appearance]));
   useEffect(() => {
-    if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })), network.sessionId);
-  }, [loaded, looks]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (loaded) preview.current?.show(members.map((p) => ({ id: p.id, look: p.appearance ?? defaultCharacterLook })), network.sessionId, solo ? 0 : network.lobby?.maxPlayers ?? 0);
+  }, [loaded, looks, network.lobby?.maxPlayers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lobby = network.lobby!;
   const isHost = lobby.host === network.sessionId;
@@ -79,10 +81,12 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
   const sizeField = <label>Máximo de jugadores<select aria-label="Máximo de jugadores" value={lobby.maxPlayers} onChange={e => onMaxPlayers?.(Number(e.target.value))}>
     {roomSizeChoices.map(n => <option key={n} value={n} disabled={n < members.length}>{n}</option>)}</select></label>;
 
-  return <section className="lobby" aria-label="Sala de espera" inert={blocked}>
-    <header><div><p className="eyebrow">{solo ? 'JUGANDO SOLO' : 'SALA DE ESPERA'}</p><h2>{title}</h2></div>
-      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{lobby.maxPlayers} personas{botCount > 0 && <> · {botCount} bots</>}</>}</p>
-      <button type="button" className="lobby-gear" aria-label="Configuraciones" title="Configuraciones (Esc)" onClick={onMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg></button></header>
+  return <section className="lobby lobby-board" aria-label="Sala de espera" inert={blocked}>
+    <header><div><p className="eyebrow"><span aria-hidden="true">📌 </span>{solo ? 'JUGANDO SOLO' : 'SALA DE ESPERA'}</p><h2>{payroll ? 'Corre por tu nómina' : title}</h2></div>
+      <p>{solo ? 'Sin rivales: para conocer el mapa' : <>Sala <strong>{network.roomId}</strong> · {members.length}/{lobby.maxPlayers} personas{botCount > 0 && <> · {botCount} bots</>}</>}</p></header>
+    <button type="button" className="lobby-gear" aria-label="Configuraciones" title="Configuraciones (Esc)" onClick={onMenu}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M9.8 5L10.2 2.4L13.8 2.4L14.2 5L15.3 5.5L17.6 3.9L20.1 6.4L18.5 8.7L19 9.8L21.6 10.2L21.6 13.8L19 14.2L18.5 15.3L20.1 17.6L17.6 20.1L15.3 18.5L14.2 19L13.8 21.6L10.2 21.6L9.8 19L8.7 18.5L6.4 20.1L3.9 17.6L5.5 15.3L5 14.2L2.4 13.8L2.4 10.2L5 9.8L5.5 8.7L3.9 6.4L6.4 3.9L8.7 5.5Z" /></svg></button>
+    <div className={`lobby-config${folded ? ' is-folded' : ''}`}>
+      <button type="button" className="lobby-fold" aria-expanded={!folded} aria-label={folded ? 'Mostrar los ajustes' : 'Ocultar los ajustes'} title={folded ? 'Mostrar los ajustes' : 'Ocultar los ajustes'} onClick={() => setFolded((value) => !value)}>{folded ? '▶' : '◀'}</button>
     {solo && <fieldset className="lobby-settings">
       <legend>Elige qué recorrer</legend>
       {modeField}
@@ -122,10 +126,11 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
         {ffaChoices.durationSeconds.map(s => <option key={s} value={s}>{s / 60} min</option>)}</select></label>
       <label>Límite de eliminaciones<select aria-label="Límite de eliminaciones" value={lobby.ffa.settings.eliminationLimit} onChange={e => onFfaSettings({ eliminationLimit: Number(e.target.value) })}>
         {ffaChoices.eliminationLimit.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-      <label className="lobby-check"><input type="checkbox" aria-label="Solo cuerpo a cuerpo" checked={lobby.ffa.settings.meleeOnly} onChange={e => onFfaSettings({ meleeOnly: e.target.checked })} />Solo cuerpo a cuerpo (sin armas de fuego)</label>
-      <p>La partida termina al llegar al límite o agotarse el tiempo.</p>
+      <label className="lobby-check"><input type="checkbox" aria-label="Sin balazos, solo teclazos" checked={lobby.ffa.settings.meleeOnly} onChange={e => onFfaSettings({ meleeOnly: e.target.checked })} />Sin balazos: solo teclazos y tazazos</label>
+
     </fieldset>}
-    {!solo && lobby.ffa?.settings.meleeOnly && <p className="lobby-melee-note" role="status">Esta sala juega solo cuerpo a cuerpo: todos llevan las mismas armas de golpe, hayas comprado o no.</p>}
+    {!solo && lobby.ffa?.settings.meleeOnly && <p className="lobby-melee-note" role="status">Junta sin balazos: todos arreglan sus diferencias a golpes de oficina, con las mismas armas, hayas comprado o no.</p>}
+    </div>
     {!solo && !payroll && !lobby.ffa?.settings.meleeOnly && <LoadoutPicker owned={me?.owned} loadout={me?.loadout} onChange={onLoadout} />}
     <div className="lobby-main">
       <div className="lobby-stage">
@@ -135,7 +140,7 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
           {members.map((player) => {
             const state = solo ? 'Listo para recorrer' : !player.connected ? 'Reconectando…' : player.id === lobby.host ? 'Creó la sala' : lobby.ready.includes(player.id) ? '✓ Listo' : 'No está listo';
             return <li key={player.id} className={lobby.ready.includes(player.id) || player.id === lobby.host ? 'is-ready' : ''}>
-              <strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}</small>
+              <span className="lobby-mug" aria-hidden="true">☕</span><strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{state}{player.id === lobby.host && !solo && <span aria-hidden="true"> ★</span>}</small>
               {!solo && onKick && lobby.host === network.sessionId && player.id !== network.sessionId && <button type="button" className="lobby-kick" title={`Proponer expulsar a ${player.name}`} aria-label={`Expulsar a ${player.name}`} disabled={!!network.kickPoll} onClick={() => onKick(player.id)}>✕</button>}</li>;
           })}
         </ul>
@@ -143,12 +148,12 @@ export function Lobby({ network, title, propHunt, onReady, onStart, onLeave, onS
       {!solo && onChat && <LobbyChat entries={network.chat} me={network.sessionId} onSend={onChat} />}
     </div>
     <footer>
-      <button type="button" className="text-button" onClick={onLeave}>{solo ? 'Volver al menú' : 'Salir de la sala'}</button>
-      <p role="status" data-testid="lobby-status">{solo ? (solo.canEnter ? 'Todo listo' : 'Preparando el mapa…') : status}</p>
+      <button type="button" className="text-button" onClick={onLeave}><span aria-hidden="true">← </span>{solo ? 'Volver al menú' : 'Salir de la sala'}</button>
+      <p role="status" data-testid="lobby-status" id="lobby-status" className={!solo && (tooFew || missing > 0) ? 'is-warning' : ''}>{solo ? (solo.canEnter ? 'Todo listo' : 'Preparando el mapa…') : status}</p>
       {solo
         ? <button type="button" className="primary" disabled={!solo.canEnter} onClick={onStart}>Entrar <span>▶</span></button>
         : isHost
-        ? <button type="button" className="primary" disabled={tooFew || missing > 0} onClick={onStart}>Iniciar partida <span>▶</span></button>
+        ? <button type="button" className="primary" aria-describedby="lobby-status" disabled={tooFew || missing > 0} onClick={onStart}>Iniciar partida <span>▶</span></button>
         : <button type="button" className="primary" aria-pressed={ready} onClick={() => onReady(!ready)}>{ready ? 'Ya no estoy listo' : 'Estoy listo'} <span>{ready ? '✕' : '✓'}</span></button>}
     </footer>
   </section>;

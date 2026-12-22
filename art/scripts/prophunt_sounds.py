@@ -32,26 +32,9 @@ def encontrado():
     return peak_norm(mix, 0.55)
 
 
-def grapadora():
-    rng = random.Random(82)
-    mix = silence(0.5)
-    for at in (0.0, 0.22):
-        add(mix, knock(rng, (1300, 2700, 4100), 0.007, 600), at, 1.0)
-        add(mix, knock(rng, (350, 700), 0.012, 250), at + 0.045, 0.7)
-    return peak_norm(mix, 0.6)
-
-
-def telefono():
-    mix = silence(1.1)
-    for start in (0.0, 0.55):
-        for k in range(10):
-            add(mix, tone(1400 if k % 2 else 1100, 1400 if k % 2 else 1100,
-                          0.045, 0.3), start + k * 0.035, 0.5)
-    return peak_norm(mix, 0.45)
+# El sonido delator ya no se genera aquí: es `delator_silbido.wav`, una grabación.
 
 
 os.makedirs(OUT, exist_ok=True)
 write("transformar.wav", transformar())
 write("encontrado.wav", encontrado())
-write("delator_grapadora.wav", grapadora())
-write("delator_telefono.wav", telefono())

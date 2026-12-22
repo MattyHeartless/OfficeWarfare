@@ -21,14 +21,14 @@ export function LobbyChat({ entries, me, onSend }: Props) {
     setWait(Math.ceil(chatConfig.minIntervalMs / 1000)); onSend(clean); setText('');
   }
   return <section className="lobby-chat" aria-label="Chat de la sala">
-    <h3>Chat</h3>
+    <h3><span aria-hidden="true">💬 </span>Chat</h3>
     <ol ref={list} role="log" aria-live="polite">
-      {entries.length === 0 && <li className="is-empty">Nadie ha escrito todavía.</li>}
+      {entries.length === 0 && <li className="is-empty">Nadie ha escrito todavía.<br />¡Bienvenido a la oficina!</li>}
       {entries.map((entry, index) => <li key={`${index}-${entry.id}`} className={entry.id === me ? 'is-mine' : ''}><strong>{entry.name}</strong> {entry.text}</li>)}
     </ol>
     <form onSubmit={submit}>
       <input aria-label="Mensaje" placeholder="Escribe un mensaje" autoComplete="off" maxLength={chatConfig.maxLength} value={text} onChange={(event) => setText(event.target.value)} />
-      <button type="submit" disabled={!!wait || !text.trim()}>{wait ? `Espera ${wait} s` : 'Enviar'}</button>
+      <button type="submit" disabled={!!wait || !text.trim()}>{wait ? `Espera ${wait} s` : <>Enviar <span aria-hidden="true">→</span></>}</button>
     </form>
   </section>;
 }

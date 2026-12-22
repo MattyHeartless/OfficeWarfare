@@ -5,6 +5,7 @@ import type { ArenaPlayer } from '@office/protocol';
 import type { Vec3 } from '@office/shared';
 import { rayPlayer } from './hunt-rules';
 import { waterSurface } from './water';
+import type { PropHunt } from './prop-hunt';
 
 /** Bala que va por el agua: en vez de pegar al instante, avanza poco a poco y se puede esquivar. */
 export interface WaterBullet {
@@ -26,7 +27,7 @@ export function wetLength(origin: Vec3, direction: Vec3, length: number, water: 
 
 /** Avanza un paso de simulación. Solo gasta tiempo el tramo mojado. Devuelve las que siguen en vuelo. */
 export function stepWaterBullets(bullets: readonly WaterBullet[], players: readonly ArenaPlayer[], water: readonly WaterVolume[], hunting: boolean,
-  strike: (bullet: WaterBullet, target: ArenaPlayer) => void): WaterBullet[] {
+  strike: (bullet: WaterBullet, target: ArenaPlayer) => void, hunt?: PropHunt): WaterBullet[] {
   return bullets.filter((bullet) => {
     let spent = 0;
     while (spent < fpsConfig.stepSeconds && bullet.remaining > 0) {
@@ -37,6 +38,8 @@ export function stepWaterBullets(bullets: readonly WaterBullet[], players: reado
         const hit = rayPlayer(bullet.position, bullet.direction, other, length);
         if (hit !== null && hit <= nearest) { nearest = hit; target = other; }
       }
+      const decoy = hunt?.cloneOnRay(bullet.position, bullet.direction, nearest);
+      if (decoy) { hunt!.breakClone(decoy.id); return false; }
       if (target) { strike(bullet, target); return false; }
       bullet.position = along(bullet.position, bullet.direction, length);
       bullet.remaining -= length;

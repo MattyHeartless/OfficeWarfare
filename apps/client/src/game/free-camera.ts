@@ -19,4 +19,4 @@ export function flyCamera(camera: PropView, move: Pick<MovementInput, 'moveX' | 
 /** Lo que se manda mientras la cámara está libre: el objeto no se mueve ni hace nada. */
 export const stillInput = <T extends object>(intent: T, camera: PropView) => ({ ...intent,
   moveX: 0, moveZ: 0, jump: false, crouch: false, sprint: false, aim: false, fire: false, reload: false, grenade: false, jug: false, draw: false,
-  interact: false, liftFloor: null, transform: false, revert: false, freeze: false, turn: 0, yaw: camera.bodyYaw });
+  interact: false, liftFloor: null, transform: false, revert: false, freeze: false, clone: false, turn: 0, yaw: camera.bodyYaw });

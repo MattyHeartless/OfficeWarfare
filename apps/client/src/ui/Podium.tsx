@@ -2,8 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { defaultCharacterLook } from '@office/game-config/characters';
 import type { createLobbyPreview } from '../game/lobby-preview';
 import type { NetworkStatus } from '../network/network-status';
+import { playUiSound } from '../game/ui-sounds';
 
-const heights = [0.35, 0.65, 0.2]; // segundo, primero, tercero
+const heights = [0.55, 0.85, 0.38]; // segundo, primero, tercero
+const medals = ['🥇', '🥈', '🥉'];
+const confettiColors = ['#ffd83d', '#ff6b6b', '#5ec8ff', '#7fe08a', '#c79bff', '#ff9f45'];
+/** Papelitos con posición y ritmo fijos, para que no cambien al redibujar. */
+const confetti = Array.from({ length: 80 }, (_, i) => ({
+  left: `${(i * 37.7) % 100}%`, background: confettiColors[i % confettiColors.length]!,
+  animationDelay: `${-((i * 0.53) % 6)}s`, animationDuration: `${4 + (i % 7) * 0.45}s`
+}));
 
 export function Podium({ network, onAgain, onLeave }: { network: NetworkStatus; onAgain(): void; onLeave(): void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -32,13 +40,15 @@ export function Podium({ network, onAgain, onLeave }: { network: NetworkStatus; 
   }, [loaded, looks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isHost = network.lobby?.host === network.sessionId;
+  useEffect(() => playUiSound('tandaEpic'), []);
   return <section className="lobby podium" aria-label="Resultados finales">
     <header><div><p className="eyebrow">FIN DE LA PARTIDA</p><h2>{ranking[0] ? `¡Gana ${ranking[0].name}!` : 'Resultados'}</h2></div></header>
+    <div className="podium-confetti" aria-hidden="true">{confetti.map((style, index) => <i key={index} style={style} />)}</div>
     <div className="lobby-stage">
       <div ref={host} className="lobby-view" />
       <ul className="lobby-members" style={{ ['--lobby-column' as string]: '33.333%' }}>
         {steps.map((player, index) => <li key={player?.id ?? `vacio-${index}`}>
-          {player && <><em>{place(player.points ?? 0)}º lugar</em><strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{player.points ?? 0} puntos</small></>}
+          {player && <><em><span aria-hidden="true">{medals[place(player.points ?? 0) - 1] ?? ''} </span>{place(player.points ?? 0)}º lugar</em><strong>{player.name}{player.id === network.sessionId && ' (tú)'}</strong><small>{player.points ?? 0} puntos</small></>}
         </li>)}
       </ul>
     </div>

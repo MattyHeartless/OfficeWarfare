@@ -17,8 +17,8 @@
 .employee-badge strong { display: block; font-size: clamp(18px, 2vw, 26px); overflow-wrap: anywhere; }
 .home-actions { position: absolute; top: 4%; right: 7%; width: min(42%, 520px); bottom: 8%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 /* Letras crema con contorno azul, como en el emblema. */
-.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; font: 900 clamp(42px, 5.1vw, 74px)/1 'OW Fira Sans', sans-serif; letter-spacing: -1px; transform: rotate(-3deg); }
-.office-logo > span { color: #fff3c9; -webkit-text-stroke: .16em #8cc4e9; paint-order: stroke fill; text-shadow: 0 .06em 0 #4d86ad; filter: drop-shadow(0 .06em .05em #162b3980) drop-shadow(0 .12em .12em #162b3955); }
+.office-logo { position: relative; flex: none; margin: 0 0 28px; display: flex; justify-content: center; width: 100%; }
+.office-logo img { display: block; width: 100%; max-width: 640px; height: auto; filter: drop-shadow(0 6px 8px #162b3955); }
 .office-buttons { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .office-button { width: 100%; min-height: 80px; display: flex; gap: 16px; align-items: center; padding: 12px 24px; text-align: left; text-transform: uppercase; font: 900 clamp(18px, 2vw, 27px)/1.1 'OW Fira Sans', sans-serif; border: 3px solid var(--rim); border-radius: 12px; color: var(--label); background: linear-gradient(var(--light), var(--fill)); box-shadow: inset 0 0 0 3px #ffffff55, inset 0 -6px 0 #00000015, 0 5px 0 var(--rim), 0 9px 18px #152c3f44; transition: transform 160ms cubic-bezier(.22,1,.36,1), filter 160ms ease, box-shadow 160ms ease; cursor: pointer; }
 .office-button > span { font-size: 32px; width: 32px; text-align: center; }
@@ -74,7 +74,7 @@
 .office-preparation .primary:disabled { opacity: .6; }
 .office-preparation .setup-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 16px; margin-bottom: 0; font-size: 12px; color: #705335; }
 .office-preparation .error-message { color: #9b3028; }
-@media (max-width: 1024px) { .home-actions { right: 4%; width: 48%; } .home-person { right: 49%; left: 0; } .office-logo { letter-spacing: -2px; } .office-logo > span { padding: 10px 16px 12px; gap: 4px; } .office-button { padding: 12px 16px; min-height: 72px; gap: 12px; } .employee-badge { left: 5%; right: 5%; } .employee-badge .badge-mug { display: none; } .desk-note { margin-top: 20px; } }
+@media (max-width: 1024px) { .home-actions { right: 4%; width: 48%; } .home-person { right: 49%; left: 0; } .office-button { padding: 12px 16px; min-height: 72px; gap: 12px; } .employee-badge { left: 5%; right: 5%; } .employee-badge .badge-mug { display: none; } .desk-note { margin-top: 20px; } }
 @media (max-height: 760px) and (min-width: 701px) { .office-logo { margin-bottom: 16px; font-size: 54px; }  .office-button { min-height: 64px; } .desk-note { margin-top: 16px; padding: 8px 16px; } .mode-folder { padding: 16px 24px; } .office-mode { padding: 12px 0; } }
 @media (max-width: 700px) { .is-home.arena { min-height: 700px; } .home-actions { top: 3%; right: 6%; left: 6%; width: auto; bottom: auto; justify-content: flex-start; z-index: 1; } .office-logo { font-size: 48px; margin-bottom: 24px; }  .office-buttons { gap: 12px; width: 100%; } .office-button { min-height: 60px; font-size: 19px; padding: 12px 16px; } .office-button > span { font-size: 25px; } .desk-note { display: none; } .home-person { inset: 45% 25% 9% -12%; } .employee-badge { bottom: -8%; left: 24%; right: 0; min-height: 60px; padding: 8px 12px; } .employee-badge strong { font-size: 18px; } .employee-badge div > span { font-size: 9px; } .badge-avatar { width: 32px; font-size: 28px; } .home-location { bottom: 16px; right: 6%; left: 6%; max-width: none; padding: 8px 12px; } .home-location div > span { font-size: 11px; } .mode-folder { padding: 16px; } .office-mode { padding: 12px 0; gap: 12px; } .office-mode strong { font-size: 20px; } .office-mode small { font-size: 13px; } .office-home:has(.mode-folder) .home-person { opacity: .28; pointer-events: none; } .folder-heading h2 { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .menu-panel { animation: none; } .office-home button { transition: none; } }
@@ -231,24 +231,6 @@
 .air-meter.is-low strong { color: #ff9a90; }
 .air-meter small { opacity: 0.75; }
 
-/* Salas: crear una o elegir a cuál entrar. */
-.room-browser { display: grid; gap: 10px; color: #533728; }
-.room-browser h3 { margin: 8px 0 0; font: 900 15px 'OW Fira Sans', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8a5a2b; }
-.room-create { display: flex; gap: 8px; }
-.room-create input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; color: #533728; background: #fffaf0; border: 2px solid #c6a779; border-radius: 8px; font: 600 15px 'OW Fira Sans', sans-serif; }
-.room-create button, .room-list button { min-height: 44px; padding: 0 16px; color: #4a3410; background: linear-gradient(#ffdc77, #f1ad39); border: 2px solid #d9a93a; border-radius: 8px; font: 900 14px 'OW Fira Sans', sans-serif; cursor: pointer; white-space: nowrap; }
-.room-create button:hover:not(:disabled), .room-list button:hover:not(:disabled) { filter: brightness(1.08); }
-.room-create button:disabled, .room-list button:disabled { opacity: .55; cursor: default; filter: grayscale(.4); }
-.room-create input:focus-visible, .room-create button:focus-visible, .room-list button:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 2px; }
-.room-note { margin: 0; font-size: 14px; color: #705335; }
-.room-note.is-error { color: #9b3028; }
-.room-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: min(34vh, 300px); overflow-y: auto; }
-.room-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff6dc; border: 2px solid #e4cf9f; border-radius: 10px; }
-.room-list li > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.room-list strong { font: 900 16px 'OW Fira Sans', sans-serif; overflow-wrap: anywhere; }
-.room-list small { font-size: 12px; color: #7a6a52; }
-.room-count { font: 900 16px 'OW Fira Sans', sans-serif; color: #2e6b4a; }
-@media (max-width: 700px) { .room-create { flex-direction: column; } .room-list { max-height: 30vh; } }
 
 .setup-help .help-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .setup-help .help-keys { display: inline-flex; gap: 2px; }
@@ -272,10 +254,72 @@
 .home-drawer b { margin-left: auto; font-size: 1.1em; }
 .home-drawer:hover, .home-drawer:focus-visible { background: #ffffff33; outline: 3px solid #fff8dc; outline-offset: 2px; }
 .home-title { position: absolute; top: 3%; left: 50%; transform: translateX(-50%); width: min(44%, 560px); pointer-events: none; }
-.home-title .office-logo { margin: 0; transform: rotate(-2deg); }
+.home-title .office-logo { margin: 0; }
 .home-name { position: absolute; left: 24px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 10px 16px; background: #fff2d8e6; border: 3px solid #b78d62; border-radius: 10px; }
 .home-name small { font-size: 11px; letter-spacing: 1.2px; font-weight: 800; }
 .home-name strong { font-size: 20px; overflow-wrap: anywhere; }
 .home-name button { margin-top: 4px; padding: 4px 10px; font: 800 13px 'OW Fira Sans', sans-serif; color: #4a3322; background: #ffe9a8; border: 2px solid #b78d62; border-radius: 8px; cursor: pointer; }
 .home-actions { z-index: 2; }
 @media (max-width: 700px) { .home-title { width: 62%; } }
+
+/* Salas: título arriba y tablero de corcho con marco, esquinas de latón y pinzas, como en la referencia. */
+.office-home.is-rooms .home-title { left: auto; right: max(150px, 11%); transform: none; top: 2%; width: min(34%, 440px); }
+.office-home.is-rooms .home-actions { position: absolute; top: max(92px, 14%); right: 4%; bottom: 3%; left: auto; width: min(40%, 520px); display: flex; flex-direction: column; justify-content: flex-start; z-index: 3; }
+.rooms-board { position: relative; display: flex; flex-direction: column; min-height: 0; max-height: 100%; margin-top: 48px; padding: 24px 18px 34px; color: #3f2f22;
+  background: radial-gradient(#8a5a2b55 1px, transparent 1.6px) 0 0 / 7px 7px, radial-gradient(#f0cf9c88 1px, transparent 1.6px) 3px 4px / 9px 9px, #c7925a;
+  border: 7px solid #8d8f93; border-radius: 14px; box-shadow: inset 0 0 0 3px #6d4a2a, 0 0 0 2px #5c5e62, 0 14px 26px #0006; }
+/* Esquinas de latón. */
+.rooms-board::before { content: ''; position: absolute; inset: -7px; border-radius: 14px; pointer-events: none;
+  background: linear-gradient(#c99a3f, #c99a3f) top left, linear-gradient(#c99a3f, #c99a3f) top right, linear-gradient(#c99a3f, #c99a3f) bottom left, linear-gradient(#c99a3f, #c99a3f) bottom right; background-size: 22px 22px; background-repeat: no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); padding: 8px; }
+/* Pinzas negras en el borde derecho. */
+.rooms-board::after { content: ''; position: absolute; top: 14%; right: -20px; width: 22px; height: 70%; pointer-events: none;
+  background: var(--pinza) 0 0 / 22px 32px, var(--pinza) 0 50% / 22px 32px, var(--pinza) 0 100% / 22px 32px; background-repeat: no-repeat; filter: drop-shadow(0 2px 2px #0006);
+  --pinza: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 32'%3E%3Cpath d='M10 9h8a4 4 0 0 1 0 14h-8' fill='none' stroke='%23c9ced6' stroke-width='2.5'/%3E%3Cpath d='M0 3l13 4v18L0 29z' fill='%23262629'/%3E%3C/svg%3E"); }
+.rooms-board .rooms-title { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 12px; text-align: center; pointer-events: none; z-index: 1; }
+.rooms-board .rooms-title h2 { margin: 0; font: 900 clamp(20px, 2.6vw, 37px)/1.05 'OW Fira Sans', sans-serif; white-space: nowrap; text-transform: uppercase; color: #fff1cc; -webkit-text-stroke: .2em #4d2f17; paint-order: stroke fill; filter: drop-shadow(0 3px 0 #4d2f17); }
+.rooms-board .room-browser { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; gap: 12px; margin: 0; color: inherit; }
+/* Placa amarilla con franjas de precaución. */
+.rooms-board .room-create { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 15px 14px 15px; border: 3px solid #a86d18; border-radius: 10px; box-shadow: 0 5px 0 #7c4f12;
+  background: repeating-linear-gradient(-45deg, #2f261c 0 9px, #f2b02c 9px 18px) top / 68% 11px no-repeat,
+    repeating-linear-gradient(-45deg, #2f261c 0 9px, #f2b02c 9px 18px) bottom / 68% 11px no-repeat, linear-gradient(#f8bd3e, #e89d1f); }
+.rooms-board .room-create .room-new { display: flex; align-items: center; justify-content: center; gap: 12px; width: 82%; min-height: 0; padding: 4px 8px; font: 900 clamp(20px, 2.2vw, 31px)/1.2 'OW Fira Sans', sans-serif; text-transform: uppercase; color: #3f2a14;
+  background: linear-gradient(#ffe08a, #ffc73f); border: 3px solid #b5781a; border-radius: 9px; box-shadow: 0 3px 0 #9a6414; cursor: pointer; }
+.rooms-board .room-create .room-new span { font-size: 1.35em; line-height: .8; }
+.rooms-board .room-create svg { width: 1.35em; height: 1em; fill: #3f2a14; }
+.rooms-board .room-create form { display: flex; gap: 8px; width: 82%; }
+.rooms-board .room-create input { flex: 1; width: auto; min-width: 0; min-height: 0; padding: 6px 10px; font: 700 13px 'OW Fira Sans', sans-serif; color: #3f2f22; background: #fff4d4; border: 2px solid #c58a2a; border-radius: 6px; }
+.rooms-board .room-create form button { padding: 5px 14px; font: 900 14px 'OW Fira Sans', sans-serif; text-transform: uppercase; color: #2f3a0d; background: linear-gradient(#dbe76a, #b3c73d); border: 3px solid #7c8f25; border-radius: 8px; box-shadow: 0 3px 0 #5f6e1c; cursor: pointer; }
+/* Hoja de papel con la lista. */
+.rooms-board .room-sheet { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; gap: 8px; padding: 8px 10px 10px; background: #f3e6c8; border: 2px solid #b18a5a; border-radius: 8px; box-shadow: 0 3px 6px #0004; }
+.rooms-board h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 900 16px 'OW Fira Sans', sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #3f2f22; }
+.rooms-board h3::before, .rooms-board h3::after { content: ''; flex: 1; height: 2px; background: #b18a5a; }
+.rooms-board .room-scroll { flex: 0 1 auto; min-height: 66px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b18a5a transparent; }
+.rooms-board .room-list { display: flex; flex-direction: column; gap: 6px; max-height: none; overflow: visible; margin: 0; padding: 0; list-style: none; }
+.rooms-board .room-list li { display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: #fffaec; border: 2px solid #cdb289; border-left: 5px solid #cdb289; border-radius: 7px; box-shadow: 0 2px 0 #0002; }
+.rooms-board .room-list li:hover, .rooms-board .room-list li:focus-within, .rooms-board .room-list li:first-child { background: #fff3c6; border-left-color: #eca92c; }
+.rooms-board .room-list li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.rooms-board .room-list strong { font: 900 17px 'OW Fira Sans', sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+.rooms-board .room-list small { font-size: 12.5px; font-weight: 600; color: #4f3f30; }
+/* Botones verdes. */
+.rooms-board .room-list button, .rooms-board .primary, .rooms-board .setup-options { min-height: 0; padding: 8px 14px; font: 900 15px 'OW Fira Sans', sans-serif; text-transform: uppercase; white-space: nowrap; color: #2f3a0d;
+  background: linear-gradient(#dbe76a, #b3c73d); border: 3px solid #7c8f25; border-radius: 8px; box-shadow: 0 3px 0 #5f6e1c; cursor: pointer; }
+.rooms-board button:hover:not(:disabled) { filter: brightness(1.07); }
+.rooms-board button:active:not(:disabled) { transform: translateY(2px); }
+.rooms-board button:disabled { opacity: .55; cursor: default; }
+.rooms-board button:focus-visible, .rooms-board input:focus-visible { outline: 3px dotted #2c4a6b; outline-offset: 2px; }
+.rooms-board .room-note, .rooms-board .room-loading, .rooms-board > p, .rooms-board .error-message { margin: 0 0 6px; padding: 10px; background: #fffaec; border: 2px solid #cdb289; border-radius: 7px; font-weight: 700; font-size: 14px; text-align: center; }
+.rooms-board .room-tools { display: flex; gap: 8px; }
+.rooms-board .room-tools label { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 8px; background: #e6d6b2; border: 2px solid #b18a5a; border-radius: 6px; }
+.rooms-board .room-tools input { flex: 1; min-width: 0; padding: 6px 0; font: 600 13px 'OW Fira Sans', sans-serif; color: #3f2f22; background: none; border: 0; }
+.rooms-board .room-tools button { padding: 5px 12px; font: 900 14px 'OW Fira Sans', sans-serif; text-transform: uppercase; color: #3f2f22; background: #fff6dd; border: 2px solid #b18a5a; border-radius: 6px; box-shadow: 0 2px 0 #9a7446; cursor: pointer; }
+/* «Volver» (el mismo botón «Volver al menú» de Tesorería y Crea tu godín, `.character-close`) y «Jugar solo» cuelgan de la esquina del tablero. */
+.rooms-footer { position: absolute; left: -12px; right: 0; bottom: -22px; display: flex; justify-content: flex-start; align-items: center; gap: 18px; z-index: 1; }
+.rooms-footer .rooms-solo { padding: 8px 16px; font: 900 13px 'OW Fira Sans', sans-serif; text-transform: uppercase; color: #3f2f22; background: #fff6dd; border: 2px solid #b18a5a; border-radius: 8px; box-shadow: 0 4px 0 #9a7446; cursor: pointer; }
+@media (max-width: 700px) { .office-home.is-rooms .home-actions { top: 20%; left: 5%; right: 7%; width: auto; } .office-home.is-rooms .home-title { display: none; } .rooms-board .rooms-title h2 { font-size: 19px; } }
+/* En ventanas bajas se compacta para que la lista conserve sitio. */
+@media (max-height: 700px) { .rooms-board { margin-top: 36px; padding-top: 16px; } .rooms-board .room-create { padding: 13px 10px 6px; } .rooms-board .room-create .room-new { font-size: 19px; } .rooms-board .rooms-title h2 { font-size: 24px; } .rooms-board .room-browser { gap: 8px; } }
+.rooms-board .room-note.is-error, .rooms-board .error-message { color: #9b3028; }
+
+/* En la pantalla inicial (escritorio y salas) no se ofrece el diagnóstico; F3 lo sigue abriendo. */
+.arena.is-home .stats button { display: none; }

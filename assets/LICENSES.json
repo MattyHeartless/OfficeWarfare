@@ -445,9 +445,53 @@
       "files": [
         {
           "path": "assets/optimized/home/inicio.glb",
-          "sha256": "ca3521a51d124b841daba8db3211c322477a43340be2e6849b34ad3a1840af4c"
+          "sha256": "bb4a16bcb888220703aa0d0352356fc06ddd72592cd859f8c711811f365aeaff"
         }
       ]
+    },
+    {
+      "id": "oficina-ambiente",
+      "type": "ambient-audio",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Entregado como «Realistic_ambient_ba_#1-1797965827057.wav» (falta confirmar herramienta y licencia). Convertido a OGG, con 14 dB más de volumen y el final fundido con el inicio para repetirlo sin corte.",
+      "source": "assets/optimized/audio/oficina-ambiente.ogg",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "a52c556ee248e6eba4f8d3979c4402aedb748269cc9a1d9180b7872f44188c91"
+    },
+    {
+      "id": "breach-protocol",
+      "type": "menu-music",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Canción «Breach Protocol», entregada por la persona usuaria (falta confirmar herramienta y licencia). Convertida de WAV a OGG, sin el silencio final.",
+      "source": "assets/optimized/audio/breach-protocol.ogg",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "56b137d957f63703451e4efa7bac7f98bcb62637dd7ffc6c8d1da9923a75179a"
+    },
+    {
+      "id": "logo-office-warfare",
+      "type": "logo-image",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Uso en Office Warfare solicitado expresamente en la conversación.",
+      "licenseDocument": null,
+      "provenance": "Imagen del logo entregada por la persona usuaria (falta confirmar herramienta y licencia). Solo se recortó el margen transparente.",
+      "source": "assets/optimized/ui/logo-office-warfare.webp",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "fac9013942a432e881af91ecb3ac8cb609fd25cf34ed72a5bfdb579e8bf43a06"
+    },
+    {
+      "id": "silbido-prop-hunt",
+      "type": "sound-effect",
+      "providedBy": "Persona usuaria del proyecto",
+      "projectPermission": "Grabación propia entregada para usarla en Office Warfare.",
+      "licenseDocument": null,
+      "provenance": "Silbido grabado por la persona usuaria (silbido.mp4). Se recortó el silencio, se suavizaron los extremos y se subió el volumen.",
+      "source": "assets/optimized/environments/prop-hunt/sonidos/delator_silbido.wav",
+      "redistributionTerms": "No se adjuntó un documento de licencia o condiciones de redistribución.",
+      "sha256": "fc6c6e9ae7c17f83ea9caaa658720bc90d74172c6b98cb22e7f76fa274bbabdf"
     },
     {
       "id": "cristal-roto-sounds",

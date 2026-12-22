@@ -1,17 +1,19 @@
-import musicUrl from '../../../../assets/optimized/audio/home-theme.mp3?url';
+import officeUrl from '../../../../assets/optimized/audio/oficina-ambiente.ogg?url';
+import battleUrl from '../../../../assets/optimized/audio/breach-protocol.ogg?url';
 
-/** Volumen de la música del menú: de fondo, por debajo de los efectos del juego. */
-const menuVolume = 0.35;
+/** Ambiente de oficina en el escritorio; canción movida tras «Iniciar partida». El volumen va por debajo de los efectos del juego. */
+const tracks = { office: { url: officeUrl, volume: 0.5 }, battle: { url: battleUrl, volume: 0.29 } };
+export type MenuTrack = keyof typeof tracks;
 const fadeMs = 400;
-// v2: la música viene apagada. Se ignora lo guardado antes, que decía "encendida" aunque nadie lo hubiera elegido.
-const musicKey = 'ow.music-on.v2';
+// v3: el ambiente de oficina viene encendido. Lo guardado con la canción anterior se ignora.
+const musicKey = 'ow.music-on.v3';
 
 let current: HTMLAudioElement | null = null;
-/** Apagada de inicio; si la persona la enciende se recuerda para la próxima vez que abra el juego. */
+/** Encendido de inicio; si la persona lo apaga se recuerda para la próxima vez que abra el juego. */
 export function isMusicMuted(): boolean {
-  try { return localStorage.getItem(musicKey) !== '1'; } catch { return true; }
+  try { return localStorage.getItem(musicKey) === '0'; } catch { return false; }
 }
-/** Silenciar pausa la canción; volver a activarla la empieza desde el principio. */
+/** Silenciar pausa el ambiente; volver a activarla la empieza desde el principio. */
 export function setMusicMuted(muted: boolean) {
   try { localStorage.setItem(musicKey, muted ? '0' : '1'); } catch { /* sin almacenamiento: vale solo mientras esté abierta */ }
   if (!current) return;
@@ -21,14 +23,15 @@ export function setMusicMuted(muted: boolean) {
 }
 
 /**
- * Pone la música del menú de inicio en bucle. El navegador no deja sonar nada antes de que la persona toque la
+ * Pone en bucle el sonido que toca en los menús. El navegador no deja sonar nada antes de que la persona toque la
  * pantalla o una tecla, así que si el primer intento falla se reintenta con el primer gesto.
  * Devuelve la función que la apaga con un fundido corto.
  */
-export function startHomeMusic(): () => void {
-  const audio = new Audio(musicUrl);
+export function startHomeMusic(track: MenuTrack): () => void {
+  const { url, volume } = tracks[track];
+  const audio = new Audio(url);
   audio.loop = true;
-  audio.volume = menuVolume;
+  audio.volume = volume;
   audio.preload = 'auto';
   current = audio;
   let stopped = false;
@@ -48,7 +51,7 @@ export function startHomeMusic(): () => void {
     const fade = window.setInterval(() => {
       const left = 1 - (performance.now() - start) / fadeMs;
       if (left <= 0) { window.clearInterval(fade); audio.pause(); audio.removeAttribute('src'); audio.load(); return; }
-      audio.volume = menuVolume * left;
+      audio.volume = volume * left;
     }, 40);
   };
 }

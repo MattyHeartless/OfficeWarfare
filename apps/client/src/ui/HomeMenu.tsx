@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readCharacterLook } from '../assets/character-catalog';
-import { isMusicMuted, setMusicMuted, startHomeMusic } from '../game/home-music';
+import { isMusicMuted, setMusicMuted } from '../game/home-music';
+import logoUrl from '../../../../assets/optimized/ui/logo-office-warfare.webp?url';
 import type { ReactNode } from 'react';
 import { syncProfile } from '../network/account';
 
@@ -13,20 +14,15 @@ export function HomeSettings({ children, onClose }: { children: ReactNode; onClo
 function MuteButton() {
   const [muted, setMuted] = useState(isMusicMuted);
   function toggle() { const next = !muted; setMusicMuted(next); setMuted(next); syncProfile(); }
-  return <button type="button" className="home-mute" onClick={toggle} aria-pressed={muted} aria-label={muted ? 'Activar la música' : 'Silenciar la música'} title={muted ? 'Activar la música' : 'Silenciar la música'}>
-    <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><small>{muted ? 'Música apagada' : 'Música'}</small>
+  return <button type="button" className="home-mute" onClick={toggle} aria-pressed={muted} aria-label={muted ? 'Activar el sonido de oficina' : 'Silenciar el sonido de oficina'} title={muted ? 'Activar la música' : 'Silenciar la música'}>
+    <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span><small>{muted ? 'Sonido apagado' : 'Sonido'}</small>
   </button>;
 }
 
 /** Logo del menú: solo el nombre, con las letras crema y contorno azul del emblema. */
 export function OfficeLogo() {
-  return <h1 className="office-logo" aria-label="Office Warfare."><span aria-hidden="true">OfficeWarfare</span></h1>;
+  return <h1 className="office-logo"><img src={logoUrl} alt="Office Warfare." width={1251} height={270} /></h1>;
 }
-
-const entries = [
-  { id: 'solo', label: 'Solo', icon: '◎', note: 'Tú y la oficina.', detail: 'Elige modo y mapa y recórrelo sin rivales.' },
-  { id: 'grupo', label: 'En grupo', icon: '✦', note: 'Con tus compañeros de trabajo.', detail: 'En la sala eligen modo, mapa y ajustes.' },
-] as const;
 
 /** Los cajones del anaquel: cada uno es una opción del menú y su letrero se coloca sobre el frente del cajón 3D. */
 const drawers = [
@@ -38,7 +34,7 @@ const drawers = [
 ] as const;
 
 /** Escena 3D de la pantalla inicial y, encima, un botón por cajón que sigue al cajón mientras se abre. */
-function HomeStage({ revision, menu, hideGodin, onChoose, children }: { revision: string; menu: boolean; hideGodin: boolean; onChoose(id: typeof drawers[number]['id']): void; children?: ReactNode }) {
+function HomeStage({ revision, menu, rooms, hideGodin, onArrive, onChoose, children }: { revision: string; menu: boolean; rooms: boolean; hideGodin: boolean; onArrive(): void; onChoose(id: typeof drawers[number]['id']): void; children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const lastSpots = useRef<{ x: number; y: number; width: number; height: number }[]>([]);
@@ -49,11 +45,14 @@ function HomeStage({ revision, menu, hideGodin, onChoose, children }: { revision
   };
   const view = useRef<Awaited<ReturnType<typeof import('../game/home-scene').createHomeScene>> | null>(null);
   const [state, setState] = useState('Preparando tu escritorio…');
+  const seenDesk = useRef(false);
   useEffect(() => {
     let disposed = false;
     let scene: Awaited<ReturnType<typeof import('../game/home-scene').createHomeScene>> | undefined;
     const surface = host.current;
     if (!surface) return;
+    // Al cambiar de godín la escena se rehace: al estar lista hay que volver a decirle dónde debe estar (sin carrera).
+    setState('Preparando tu escritorio…'); seenDesk.current = false;
     // Un instante de espera: así, el montaje doble de React en desarrollo no crea dos motores gráficos.
     const timer = setTimeout(() => void import('../game/home-scene').then(async ({ createHomeScene }) => {
       const created = await createHomeScene(surface, readCharacterLook(), () => disposed);
@@ -65,6 +64,15 @@ function HomeStage({ revision, menu, hideGodin, onChoose, children }: { revision
     return () => { clearTimeout(timer); disposed = true; view.current = null; scene?.dispose(); surface.replaceChildren(); };
   }, [revision]);
   useEffect(() => { view.current?.setGodinVisible(!hideGodin); }, [hideGodin, state]);
+  // Si la pantalla ya estaba en las salas cuando la escena terminó de cargar (enlace directo), no hay carrera: se aparece ahí.
+  const failed = state.startsWith('No se pudo');
+  useEffect(() => {
+    if (failed) { if (rooms) onArrive(); return; }
+    const scene = view.current;
+    if (!scene) return;
+    if (rooms) scene.goToRooms(!seenDesk.current, onArrive);
+    else { scene.goHome(); seenDesk.current = true; }
+  }, [rooms, state]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="home-stage"><div className="home-stage-canvas" ref={host} />
     {state && <p className="home-stage-status" role="status">{state}</p>}
     {menu && <nav className="home-drawers" aria-label="Menú principal">
@@ -77,38 +85,30 @@ function HomeStage({ revision, menu, hideGodin, onChoose, children }: { revision
 }
 
 interface Props {
-  selecting: boolean; name: string; revision: string;
+  /** En las salas (tras «Iniciar partida»); si no, en el escritorio. */
+  rooms: boolean; name: string; revision: string;
   children?: ReactNode;
   blocked?: boolean;
   /** Oculta al godín del escritorio (el creador de personajes muestra el suyo). */
   hideGodin?: boolean;
-  onStart(): void; onBack(): void; onCharacter(): void; onSwitch(): void; onShop(): void; onOptions(): void; onExit(): void;
+  onStart(): void; onCharacter(): void; onSwitch(): void; onShop(): void; onOptions(): void; onExit(): void;
 }
-export function HomeMenu({ selecting, name, revision, onStart, onBack, onCharacter, onSwitch, onShop, onOptions, onExit, children, blocked, hideGodin = false }: Props) {
+export function HomeMenu({ rooms, name, revision, onStart, onCharacter, onSwitch, onShop, onOptions, onExit, children, blocked, hideGodin = false }: Props) {
   const panel = useRef<HTMLElement>(null);
-  const previous = useRef(selecting);
-  useEffect(() => startHomeMusic(), []);
+  const previous = useRef(rooms);
+  // El panel de salas aparece cuando el godín termina de llegar.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => { if (!rooms) setArrived(false); }, [rooms]);
   useEffect(() => {
-    if (previous.current !== selecting) panel.current?.querySelector<HTMLButtonElement>(selecting ? '.home-actions button' : '.home-drawer')?.focus();
-    previous.current = selecting;
-  }, [selecting]);
-  function select(entry: typeof entries[number]['id']) {
-    const url = new URL(location.href);
-    url.searchParams.set('map', 'office-tower'); url.searchParams.set('entrada', entry);
-    location.assign(url);
-  }
+    if (previous.current !== rooms) panel.current?.querySelector<HTMLButtonElement>(rooms ? '.home-actions button' : '.home-drawer')?.focus();
+    if (!rooms || arrived) previous.current = rooms;
+  }, [rooms, arrived]);
   const choose = (id: typeof drawers[number]['id']) => ({ start: onStart, character: onCharacter, shop: onShop, options: onOptions, exit: onExit })[id]();
-  const showDrawers = !children && !selecting;
-  return <section className="office-home" ref={panel} aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
-    <HomeStage revision={revision} menu={showDrawers} hideGodin={hideGodin} onChoose={choose} />
+  return <section className={`office-home ${rooms ? 'is-rooms' : ''}`} ref={panel} aria-label="Menú principal" inert={blocked} aria-hidden={blocked || undefined}>
+    <HomeStage revision={revision} menu={!rooms} rooms={rooms} hideGodin={hideGodin} onArrive={() => setArrived(true)} onChoose={choose} />
     <MuteButton key={revision} />
     <div className="home-title"><OfficeLogo /></div>
-    <div className="home-name"><small>{name ? 'TURNO DE' : 'CREA TU GODÍN PARA ENTRAR'}</small>{name && <strong>{name}</strong>}<button type="button" onClick={onSwitch}>⇄ Cambiar godín</button></div>
-    {!showDrawers && <div className="home-actions">
-      {children ? <div className="mode-folder setup-folder menu-panel">{children}</div> : <div className="mode-folder menu-panel" data-open="true" aria-label="Seleccionar modo de juego">
-        <div className="folder-heading"><button className="folder-back" onClick={onBack} aria-label="Volver al menú principal">←</button><h2>Elige tu turno</h2></div>
-        {entries.map(item => <button className="office-mode" key={item.id} onClick={() => select(item.id)}><span className="mode-stamp" aria-hidden="true">{item.icon}</span><span><strong>{item.label}</strong><small>{item.note}</small><small>{item.detail}</small></span><b aria-hidden="true">↗</b></button>)}
-      </div>}
-    </div>}
+    {!rooms && <div className="home-name"><small>{name ? 'TURNO DE' : 'CREA TU GODÍN PARA ENTRAR'}</small>{name && <strong>{name}</strong>}<button type="button" onClick={onSwitch}>⇄ Cambiar godín</button></div>}
+    {rooms && arrived && <div className="home-actions">{children}</div>}
   </section>;
 }
