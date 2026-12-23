@@ -1,10 +1,28 @@
 # Relevo: dónde está Office Warfare
 
-Actualizado el 10 de diciembre de 2026 · protocolo 29 · rama `main`.
+Actualizado el 23 de diciembre de 2026 · protocolo 43 · rama `main`.
 
 Léelo antes de seguir. Resume todo lo hecho desde el inicio de sesión con Google, lo que falta y lo que hay que corregir. Los detalles técnicos cortos están en `AGENTS.md`.
 
-## Lo último (10 de diciembre): red, sonido y disparos
+## Lo último (23 de diciembre): helicóptero, bazooka y mapa de escritorios
+
+Ya está en `main`. **Después de bajar los cambios, reinicia el servidor y recarga la pestaña** (protocolo 43).
+
+### Helicóptero
+- **Llave (Vecindario):** aparece en un punto al azar; sin ella no enciende. Se recoge caminando encima y se cae si quien la trae muere o sale. Si nadie la toca en 60 s, cambia de lugar.
+- **Vuelo tipo Battlefield** (modelo propio): W o Espacio suben, S o C bajan, el ratón gira e inclina (mirar abajo avanza), A y D ladean, E sale. Números en `heliConfig.flight` y `heliConfig.tilt` (`packages/game-config/src/index.ts`).
+- **Apuntar:** con clic derecho se mantienen inclinación y rumbo mientras mueves la mira; al soltar regresa la vista. Las balas salen de la boca del cañón y van rectas. Los cañones solo cubren el frente.
+
+### Armas y mapa
+- **Bazooka** y **francotirador** salen en un punto al azar del mapa. También se consiguen en la tienda (bazooka 1500 clips, francotirador 1200) o en la ruleta; invitados y práctica las tienen abiertas.
+- **Cajas de golpe** ajustadas (personas, helicóptero, cercas, barandales y sombrillas).
+- **Mapa Escritorios:** las mesas de la oficina a escala gigante, con nuestro dibujo en los pizarrones. Solo Todos contra todos.
+
+### Qué está comprobado
+- `tsc` y 380 pruebas pasan. El vuelo se probó en práctica y se siente bien.
+- **Falta:** probar en línea con dos personas, medir rendimiento en Vecindario y Escritorios, ver en juego que la estela de las balas del helicóptero salga recta y correr `test:e2e`.
+
+## Antes (10 de diciembre): red, sonido y disparos
 
 ### Red
 - **Compresión de envíos:** el servidor comprime lo que manda (`perMessageDeflate`, `apps/game-server/src/server.ts`). De 11 a 14 veces menos datos y, con 16 jugadores automáticos por la dirección pública, muchas menos esperas. Tablas y forma de repetirlo en `docs/TESTING.md` (`tools/load-test.ts`; los datos por la dirección pública solo se cuentan en macOS).
@@ -529,7 +547,7 @@ Después: crear los efectos ocultos solo cuando se usan (~4 500 mallas apagadas)
 - Bazooka OW-B1 en el juego (ADR 023, protocolo 39): cohete que vuela y explota, rompe cristales y con dos directos tumba el helicóptero.
 - Francotirador y bazooka salen en un punto al azar; se recogen al pasar y se pierden al morir.
 - En práctica ya tienes todas las armas: rueda del mouse hacia arriba desde la pistola llega a la bazooka.
-- Falta: probar en línea con dos personas, afinar a oído y balance. Sin commit ni subida.
+- Falta: probar en línea con dos personas, afinar a oído y balance.
 
 ### Cajas de golpe (22 de diciembre)
 - Ajustadas personas, helicóptero, cercas, barandales y sombrillas (ADR 024). Falta probarlo en línea. Pendiente de decidir: paredes destructibles.
@@ -547,6 +565,6 @@ Se juntó el trabajo de ambos (hasta f4c010b). El protocolo queda en 42 (reinici
 
 ## Vuelo tipo Battlefield (2026-12-23)
 
-Modelo propio en `packages/simulation/src/helicopter.ts` (no se copió código externo). Protocolo 43: reiniciar servidor. `tsc` y 378 pruebas pasan; falta que alguien lo pilote y ajustar números en `heliConfig.flight`.
+Modelo propio en `packages/simulation/src/helicopter.ts` (no se copió código externo). Protocolo 43: reiniciar servidor. Ya se pilotó en práctica; los números se ajustan en `heliConfig.flight`.
 
 Apuntado del piloto (2026-12-23): clic derecho mantiene inclinación y rumbo y al soltar regresa la vista. Las balas salen de la boca real del cañón (con alabeo e inclinación) rectas al punto de la mira, y lo que esté detrás del aparato ya no las desvía. 380 pruebas y `tsc` pasan.
