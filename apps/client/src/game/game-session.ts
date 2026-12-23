@@ -225,6 +225,7 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
     const snapshot = (): DebugSnapshot => structuredClone({ mug: grenadeEffects.stats(), effects: bulletEffects.stats(), state: current, intent: input.read(), yaw: input.yaw, pitch: input.pitch, locked: input.locked, tick, backend, fov: camera.camera.fov, cameraY: camera.camera.position.y, renderScale: settings.renderScale, diagnostics: latestDiagnostics, network: network.debug(), remoteAvatars: avatars.count, avatarModels: avatars.snapshot(), weapon: weapon.snapshot(), combat: network.localPlayer?.combat ?? localPlayer.combat, audio: combatView.audioSnapshot(), map: { id: mapId, environment: network.active ? network.mapState : local.environment.state, visual: world.snapshot?.() ?? null }, hunt: props ? { state: network.active ? network.hunt : local.hunt?.state, view: props.snapshot(), own: { role: (network.localPlayer ?? localPlayer).role, disguise: (network.localPlayer ?? localPlayer).disguise } } : null });
     // Lectura únicamente en desarrollo; no existe en el bundle de producción.
     if (import.meta.env.DEV) window.__officeDebug = { snapshot, local, world } as unknown as { snapshot(): DebugSnapshot };
+    let heliAim: { yaw: number; pitch: number } | null = null;
     runCappedRenderLoop(engine, () => {
       const now = performance.now();
       const elapsedMs = now - lastFrame; lastFrame = now;
@@ -237,6 +238,10 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
         const respawned = network.localPlayer ?? localPlayer;
         if (!wasAlive && respawned.combat.alive) { input.yaw = respawned.yaw; input.pitch = respawned.pitch; }
         network.orientationPitch = freeCamera?.bodyPitch ?? input.pitch;
+        // Pilotando, al soltar «apuntar» la vista vuelve a como estaba: así el aparato no da un tirón.
+        const aiming = input.read().aim && (network.active ? network.mapState : local.environment.state).heli?.pilot === respawned.id;
+        if (aiming) heliAim ??= { yaw: input.yaw, pitch: input.pitch };
+        else if (heliAim) { input.yaw = heliAim.yaw; input.pitch = heliAim.pitch; heliAim = null; }
         const pressed = input.consume();
         // En «Corre por tu nómina» no hay armas: nada de disparar, apuntar, recargar, lanzar ni cambiar de arma.
         const unarmed = { fire: false, aim: false, reload: false, grenade: false, jug: false, draw: false };
@@ -303,10 +308,11 @@ export async function createGameSession(host: HTMLElement, callbacks: SessionCal
       // Si el cuadro anterior estabas muerto y ahora vives, la vista vuelve a donde te puso el servidor aunque el paso fijo no haya visto el cambio.
       if (own.combat.alive && deathStart !== null) { input.yaw = own.yaw; input.pitch = own.pitch; previous = current; weapon.reset(); }
       // Mira telescópica (francotirador): campo de visión muy cerrado, el ratón más lento y sin arma a la vista.
-      const aimFov = (weaponAssets[own.combat.weapon] as WeaponAssetDefinition).aimFovMultiplier ?? fpsConfig.aimFovMultiplier, scoped = !disguised && own.combat.alive && input.read().aim && aimFov < 0.5;
+      const piloting = mapNow.heli?.pilot === own.id && own.combat.alive;
+      const aimFov = (weaponAssets[own.combat.weapon] as WeaponAssetDefinition).aimFovMultiplier ?? fpsConfig.aimFovMultiplier, scoped = !disguised && !piloting && own.combat.alive && input.read().aim && aimFov < 0.5;
       input.sensitivity = settings.sensitivity * (scoped ? Math.max(0.3, aimFov * 1.6) : 1);
       document.body.classList.toggle('scope-on', scoped);
-      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY + (liftSpec(mapId)?.baseY ?? 0), liftSpec(mapId)?.interior) : solids(),
+      camera.update(rideY(previous), rideY(current), alpha, input.yaw, input.pitch, !disguised && !piloting && input.read().aim, settings, Math.min(elapsedMs / 1000, fpsConfig.maxFrameSeconds), running, riding ? cabinShell(liftY + (liftSpec(mapId)?.baseY ?? 0), liftSpec(mapId)?.interior) : solids(),
         disguised ? aimOrigin({ state: current, disguise: own.disguise }).y - current.position.y : null, aimFov);
       // Cámara libre (V): solo disfrazado. La cámara de siempre se calcula igual y aquí se sustituye su sitio.
       // «Corre por tu nómina»: quien cayó mira el resto de la partida con cámara libre (sin límite de distancia y más rápida).

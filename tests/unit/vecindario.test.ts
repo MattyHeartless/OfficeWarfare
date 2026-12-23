@@ -3,7 +3,7 @@ import { maps, mapIds, mapDoors, isVecindario, sourceBox, mapPanes } from '../..
 import { ffaMaps } from '../../packages/game-config/src/ffa';
 import { movementConfig } from '../../packages/game-config/src';
 import { vecindarioData } from '../../packages/game-config/src/vecindario-data';
-import { ArenaSimulation, canOccupy, createMovementState, stepMovement, heliCamera } from '../../packages/simulation/src';
+import { ArenaSimulation, canOccupy, createMovementState, stepMovement, heliCamera, lookDirection } from '../../packages/simulation/src';
 import { neutralInput } from '@office/protocol';
 import { liftSpec } from '../../packages/game-config/src/maps';
 import { MapRuntime, mapSolids } from '../../packages/simulation/src/map-runtime';
@@ -93,17 +93,46 @@ describe('Helicóptero del Vecindario', () => {
     run(1, { interact: true }); expect(heli().pilot).toBe('a');
     run(160); expect(heli().rotor).toBe(1); expect(heli().y).toBeCloseTo(start.y, 1);
     run(90, { jump: true }); expect(heli().y).toBeGreaterThan(start.y + 10); expect(heli().landed).toBe(false);
-    run(30, { moveZ: 1 }); expect(heli().x).toBeGreaterThan(start.x + 5);
+    run(45, { pitch: 0.5 }); expect(heli().x).toBeGreaterThan(start.x + 4);
     expect(Math.hypot(a.state.position.x - heli().x, a.state.position.z - heli().z)).toBeLessThan(6);
-    run(600, { crouch: true }); expect(heli().landed).toBe(true); expect(heli().y).toBeGreaterThanOrEqual(0);
+    run(600, { moveZ: -1 }); expect(heli().landed).toBe(true); expect(heli().y).toBeGreaterThanOrEqual(0);
     run(1, { interact: true }); expect(heli().pilot).toBeNull();
   });
-  it('el morro sigue al ratón con límite y, muy inclinado, avanza solo', () => {
+  it('el morro sigue al ratón con límite; inclinado avanza, tarda en frenar y pierde algo de altura', () => {
+    const { heli, run } = setup();
+    run(1, { interact: true }); run(160); run(90, { moveZ: 1 }); run(150);
+    const x = heli().x;
+    run(40, { pitch: 0.02 }); expect(heli().pitch).toBe(0); expect(heli().x).toBeCloseTo(x, 1);
+    const height = heli().y;
+    run(75, { pitch: 1.4 }); expect(heli().pitch).toBeCloseTo(0.75, 2); expect(heli().x).toBeGreaterThan(x + 8); expect(heli().y).toBeLessThan(height);
+    const speed = heli().vx;
+    run(30); expect(heli().vx).toBeGreaterThan(speed * 0.4); expect(heli().vx).toBeLessThan(speed);
+  });
+  it('apuntando (clic derecho) la mira se mueve y el aparato sigue como iba', () => {
+    const { heli, run } = setup();
+    run(1, { interact: true }); run(160); run(90, { jump: true }); run(60, { pitch: 0.3 });
+    const { yaw, pitch } = heli();
+    run(60, { aim: true, yaw: yaw + 1.5, pitch: 1.2 });
+    expect(heli().yaw).toBeCloseTo(yaw, 1); expect(heli().pitch).toBeCloseTo(pitch, 5);
+  });
+  it('las balas salen del cañón y van rectas a lo que marca la mira', () => {
+    const { heli, run } = setup();
+    run(1, { interact: true }); run(160); run(90, { jump: true }); run(150);
+    const view = 0.12, yaw = heli().yaw;
+    run(3, { fire: true, aim: true, pitch: view });
+    const shot = heli().shot!, eye = heliCamera(heli(), yaw, view), look = lookDirection(yaw, view);
+    const d = { x: shot.to.x - eye.x, y: shot.to.y - eye.y, z: shot.to.z - eye.z };
+    const along = d.x * look.x + d.y * look.y + d.z * look.z;
+    // El impacto queda sobre la línea de la mira y por delante del cañón.
+    expect(Math.hypot(d.x - look.x * along, d.y - look.y * along, d.z - look.z * along)).toBeLessThan(0.6);
+    expect((shot.to.x - shot.from.x) * Math.sin(yaw) + (shot.to.z - shot.from.z) * Math.cos(yaw)).toBeGreaterThan(5);
+  });
+  it('la cola arranca y frena con inercia', () => {
     const { heli, run } = setup();
     run(1, { interact: true }); run(160); run(90, { jump: true });
-    const x = heli().x;
-    run(40, { pitch: 0.1 }); expect(heli().pitch).toBeCloseTo(0.15, 2); expect(heli().x).toBeCloseTo(x, 1);
-    run(60, { pitch: 1.4 }); expect(heli().pitch).toBeCloseTo(0.75, 2); expect(heli().x).toBeGreaterThan(x + 8);
+    const yaw = heli().yaw;
+    run(1, { yaw: yaw + 2 }); expect(heli().turn).toBeGreaterThan(0); expect(heli().turn).toBeLessThan(0.2);
+    run(120, { yaw: yaw + 2 }); expect(Math.abs(heli().yaw - (yaw + 2))).toBeLessThan(0.1);
   });
   it('se puede saltar en el aire: el aparato se apaga y cae, y la caída hace daño', () => {
     const { a, heli, run } = setup();

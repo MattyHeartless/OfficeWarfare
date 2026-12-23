@@ -7,7 +7,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { heliConfig } from '@office/game-config';
-import { canBoard } from '@office/simulation';
+import { canBoard, heliMuzzle } from '@office/simulation';
 import type { HeliState } from '@office/protocol';
 import { getBindings, keyLabel } from './key-bindings';
 import modelUrl from '../../../../assets/optimized/vehicles/mi24/mi24.glb?url';
@@ -99,7 +99,11 @@ export async function createHelicopterView(scene: Scene) {
       if (shot && shot.tick !== shotTick) {
         if (shotTick >= 0 || state.pilot) { shotAge = 0; gunHeat = 1; }
         shotTick = shot.tick;
-        const from = new Vector3(shot.from.x, shot.from.y, shot.from.z), to = new Vector3(shot.to.x, shot.to.y, shot.to.z), length = Math.min(9, Vector3.Distance(from, to));
+      }
+      // El trazo sale del cañón que se ve (no de donde lo tenía el servidor un instante antes) y va recto al punto de impacto.
+      if (shot && shotAge < 0.07) {
+        const muzzle = heliMuzzle({ x: position.x, y: position.y, z: position.z, yaw, pitch, roll }, shot.left ? 1 : -1);
+        const from = new Vector3(muzzle.x, muzzle.y, muzzle.z), to = new Vector3(shot.to.x, shot.to.y, shot.to.z), length = Math.min(9, Vector3.Distance(from, to));
         const direction = to.subtract(from).normalize();
         tracer.position.copyFrom(from.add(direction.scale(length / 2 + 0.5))); tracer.scaling.z = Math.max(0.1, length); tracer.lookAt(to);
       }
@@ -118,8 +122,8 @@ export async function createHelicopterView(scene: Scene) {
       }
       const keys = getBindings(), key = (id: keyof typeof keys) => keyLabel(keys[id]);
       if (state.pilot === me) {
-        const status = state.rotor < 1 ? `Encendiendo rotor ${Math.round(state.rotor * 100)} %` : state.landed ? `Posado · ${key('jump')} para despegar` : `En vuelo · altura ${Math.round(state.y)} m`;
-        show(`MI-24 · blindaje ${percent} % · ${health ? status : '¡Derribado! Salta'}\n${key('forward')}/${key('back')}: avanzar y retroceder · ${key('left')}/${key('right')}: de lado\n${key('jump')}: subir · ${key('crouch')}: bajar · Ratón: girar, inclinar y apuntar\nClic: metralletas · ${key('interact')}: ${state.landed ? 'bajarte' : 'saltar (la caída duele)'}`);
+        const status = state.rotor < 1 ? `Encendiendo rotor ${Math.round(state.rotor * 100)} %` : state.landed ? `Posado · ${key('forward')} o ${key('jump')} para despegar` : `En vuelo · altura ${Math.round(state.y)} m`;
+        show(`MI-24 · blindaje ${percent} % · ${health ? status : '¡Derribado! Salta'}\n${key('forward')}/${key('jump')}: subir · ${key('back')}/${key('crouch')}: bajar · ${key('left')}/${key('right')}: ladearte\nRatón: girar y apuntar · mirar abajo avanza, mirar arriba frena y retrocede\nClic derecho: apuntar sin mover el helicóptero\nClic: metralletas · ${key('interact')}: ${state.landed ? 'bajarte' : 'saltar (la caída duele)'}`);
       } else if (wreck) show('');
       else {
         const near = !!standing && canBoard(state, standing), locked = carrier !== undefined && carrier !== me;

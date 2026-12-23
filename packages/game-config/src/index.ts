@@ -1,5 +1,5 @@
 import type { GameModeId, Vec3 } from '@office/shared';
-export const networkConfig = Object.freeze({ protocolVersion: 42, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, /* personas (32) + bots (15) que puede tener una partida a la vez */ maxParticipants: 47, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
+export const networkConfig = Object.freeze({ protocolVersion: 43, simulationHz: 30, snapshotHz: 15, maxInterpolationMs: 200, extrapolationMs: 100, maxPlayers: 32, /* personas (32) + bots (15) que puede tener una partida a la vez */ maxParticipants: 47, defaultPlayers: 8, maxPendingInputs: 120, maxMessageBytes: 1024, maxMessagesPerSecond: 60, interpolationMs: 100, maxRewindMs: 200 });
 /** Medidor de conexión: desde cuándo se pone amarillo o rojo (ida y vuelta, colchón del suavizado y silencio del servidor). */
 export const connectionConfig = Object.freeze({ fairPingMs: 100, badPingMs: 180, fairCushionMs: 135, badCushionMs: 180, silenceMs: 600 });
 /** Chat de la sala de espera: texto corto y sin formato. Lo limpia y limita el servidor. */
@@ -189,10 +189,14 @@ export function rewardFor(player: MatchPlayer, completed: boolean): { total: num
 /** Mi-24 del Vecindario. `body`: puntos del fuselaje a lo largo (metros desde el mástil), de la cola al morro. */
 export const heliConfig = Object.freeze({
   body: [-8.4, -6.3, -4.2, -2.1, 0, 2.1, 4.2, 5.5], halfWidth: 1.1, height: 3.6, boardReach: 3.6,
-  spoolSeconds: 5, stopSeconds: 7, speed: 24, sideSpeed: 11, climbSpeed: 8, acceleration: 10, turnRate: 1.7, fallSpeed: 14,
+  spoolSeconds: 5, stopSeconds: 7, turnRate: 1.7, fallSpeed: 14,
+  // Vuelo tipo Battlefield. El rotor empuja hacia «arriba» del aparato: al inclinarlo avanza o se desliza, y el aire lo frena.
+  // `lift`: fuerza extra del colectivo (subir/bajar), hasta `climbSpeed`. `assist`: inclinación (rad) que se compensa sola sin perder altura.
+  // `drag`: freno del aire (`side` mayor para que siga a su morro; `square` crece con la velocidad). `turnAccel`: inercia de la cola.
+  flight: { gravity: 9.8, lift: 7, climbSpeed: 9, assist: 0.35, drag: { forward: 0.25, side: 0.36, square: 0.002 }, turnAccel: 2.8, turnGain: 2.5, groundEffect: 3 },
   limits: { x: 70, z: 52, ceiling: 70 }, returnSeconds: 45,
-  // Inclinación que sigue al ratón (`gain` la exagera para que se note con la cámara girando): `down` morro abajo, `up` morro arriba (radianes). Pasado `still`, además se desliza hacia ese lado.
-  tilt: { gain: 1.5, down: 0.75, up: 0.55, rate: 1.5, still: 0.22, push: 0.6, bank: 0.4, bankRate: 1.4 },
+  // Inclinación que sigue al ratón (`gain` la exagera para que se note con la cámara girando): `down` morro abajo, `up` morro arriba (radianes). Menos de `still` cuenta como nivelado.
+  tilt: { gain: 1.5, down: 0.75, up: 0.55, rate: 1.2, still: 0.06, bank: 0.4, bankRate: 1.1 },
   // Sin piloto, si toca el suelo cayendo a más de `speed` m/s explota; reaparece en el helipuerto a los `respawnSeconds`.
   crash: { speed: 6, respawnSeconds: 15, radius: 10, damage: 90 },
   // Blindaje: cada arma le quita su daño normal (M4: 125 tiros; OW-50: 30). La taza granada, hasta `grenade`.

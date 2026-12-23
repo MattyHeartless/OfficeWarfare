@@ -544,3 +544,9 @@ Llave del helicóptero (Vecindario): aparece tirada en un punto al azar, a 20 m 
 ## Unión con origin/main (2026-12-22)
 
 Se juntó el trabajo de ambos (hasta f4c010b). El protocolo queda en 42 (reiniciar el servidor). Balas: el helicóptero y los clones de Prop Hunt paran el disparo, gana el más cercano. `tsc`, 377 pruebas y las construcciones de cliente y servidor pasan; sin `test:e2e` ni prueba en línea. Respaldo de antes de unir: rama local `respaldo-antes-de-juntar`.
+
+## Vuelo tipo Battlefield (2026-12-23)
+
+Modelo propio en `packages/simulation/src/helicopter.ts` (no se copió código externo). Protocolo 43: reiniciar servidor. `tsc` y 378 pruebas pasan; falta que alguien lo pilote y ajustar números en `heliConfig.flight`.
+
+Apuntado del piloto (2026-12-23): clic derecho mantiene inclinación y rumbo y al soltar regresa la vista. Las balas salen de la boca real del cañón (con alabeo e inclinación) rectas al punto de la mira, y lo que esté detrás del aparato ya no las desvía. 380 pruebas y `tsc` pasan.

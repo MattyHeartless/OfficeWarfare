@@ -7,7 +7,7 @@ import { lookDirection, rayBox } from './geometry';
 
 /** El helicóptero del mapa. Todo lo decide el servidor: quién lo pilota, por dónde vuela y a quién le pega. */
 export interface HeliSpawn { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
-export const createHeliState = (spawn: HeliSpawn): HeliState => ({ x: spawn.x, y: spawn.y, z: spawn.z, yaw: spawn.yaw, vx: 0, vy: 0, vz: 0, rotor: 0, landed: true, pitch: 0, roll: 0, wreck: 0, health: config.health, by: null, last: null, pilot: null, idleTick: 0, shot: null });
+export const createHeliState = (spawn: HeliSpawn): HeliState => ({ x: spawn.x, y: spawn.y, z: spawn.z, yaw: spawn.yaw, vx: 0, vy: 0, vz: 0, rotor: 0, landed: true, pitch: 0, roll: 0, turn: 0, wreck: 0, health: config.health, by: null, last: null, pilot: null, idleTick: 0, shot: null });
 
 const forward = (yaw: number) => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
 
@@ -61,6 +61,14 @@ export function heliCamera(heli: { x: number; y: number; z: number }, yaw: numbe
   const d = lookDirection(yaw, pitch), c = config.camera;
   return { x: heli.x - d.x * c.distance, y: Math.max(0.5, heli.y + c.height - d.y * c.distance), z: heli.z - d.z * c.distance };
 }
+/** Boca de una metralleta, girada igual que el modelo (alabeo, inclinación y rumbo). `barrel` 1 = izquierda, -1 = derecha. */
+export function heliMuzzle(pose: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }, barrel: 1 | -1): Vec3 {
+  const { side, up, forward: ahead } = config.gun, sx = side * barrel;
+  const cr = Math.cos(pose.roll), sr = Math.sin(pose.roll), cp = Math.cos(pose.pitch), sp = Math.sin(pose.pitch), cy = Math.cos(pose.yaw), sn = Math.sin(pose.yaw);
+  const x = sx * cr - up * sr, rolled = sx * sr + up * cr;
+  const y = rolled * cp - ahead * sp, z = rolled * sp + ahead * cp;
+  return { x: pose.x + x * cy + z * sn, y: pose.y + y, z: pose.z - x * sn + z * cy };
+}
 /** Sitio libre al lado del helicóptero para bajarse o saltar. */
 export function exitSpot(heli: HeliState, solids: readonly BoxCollider[]): Vec3 | null {
   const f = forward(heli.yaw), side = { x: f.z, z: -f.x }, all = [...solids, ...heliBoxes(heli)];
@@ -70,35 +78,53 @@ export function exitSpot(heli: HeliState, solids: readonly BoxCollider[]): Vec3 
   }
   return null;
 }
-/** Avanza el aparato un paso, sin atravesar nada. `solids` no incluye al propio helicóptero. */
+/**
+ * Avanza el aparato un paso, sin atravesar nada. `solids` no incluye al propio helicóptero.
+ * Vuelo tipo Battlefield: W/Espacio y S/C mueven el colectivo (subir y bajar), el ratón gira e inclina, A/D ladean.
+ */
 export function flyHeli(heli: HeliState, input: PlayerInput | undefined, solids: readonly BoxCollider[], dt: number) {
   heli.rotor = heli.pilot && heli.health !== 0 ? Math.min(1, heli.rotor + dt / config.spoolSeconds) : Math.max(0, heli.rotor - dt / config.stopSeconds);
   // Sin blindaje el motor muere: ya no responde y cae.
   const powered = !!heli.pilot && heli.rotor >= 1 && heli.health !== 0;
   if (heli.health === 0 && !heli.landed) heli.yaw += 2.2 * dt;
   const toward = (value: number, target: number, rate: number) => value + Math.max(-rate * dt, Math.min(rate * dt, target - value));
-  const lift = powered ? (input?.jump ? config.climbSpeed : input?.crouch ? -config.climbSpeed : 0) : 0;
-  const before = heli.yaw;
-  if (powered && input && (!heli.landed || input.jump)) {
-    const turn = Math.atan2(Math.sin(input.yaw - heli.yaw), Math.cos(input.yaw - heli.yaw));
-    const yaw = heli.yaw + Math.max(-config.turnRate * dt, Math.min(config.turnRate * dt, turn));
-    if (!collides({ ...heli, yaw }, solids)) heli.yaw = yaw;
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  const { flight, tilt } = config;
+  const collective = powered && input ? clamp((input.jump ? 1 : 0) - (input.crouch ? 1 : 0) + input.moveZ, -1, 1) : 0;
+  const moving = powered && input && (!heli.landed || collective > 0) ? input : null;
+  // Con «apuntar» (clic derecho) el aparato sigue como iba y el ratón solo mueve la mira.
+  const hold = !!moving?.aim;
+  // La cola gira el morro hacia donde miras; tarda en arrancar y en frenar.
+  const error = moving && !hold ? Math.atan2(Math.sin(moving.yaw - heli.yaw), Math.cos(moving.yaw - heli.yaw)) : 0;
+  heli.turn = toward(heli.turn, clamp(error * flight.turnGain, -config.turnRate, config.turnRate), flight.turnAccel);
+  if (heli.turn && !heli.landed) {
+    const yaw = heli.yaw + heli.turn * dt;
+    if (!collides({ ...heli, yaw }, solids)) heli.yaw = yaw; else heli.turn = 0;
   }
-  const f = forward(heli.yaw), moving = powered && !heli.landed && input;
-  const tilt = config.tilt;
+  if (heli.landed) heli.turn = 0;
   // El morro sigue al ratón, dentro de sus límites; posado o apagado, se endereza.
-  heli.pitch = toward(heli.pitch, moving ? Math.max(-tilt.up, Math.min(tilt.down, input.pitch * tilt.gain)) : 0, tilt.rate);
-  // Inclinado más allá de la zona quieta, se desliza hacia donde apunta (morro abajo avanza; morro arriba retrocede).
-  const lean = moving ? Math.sign(heli.pitch) * Math.max(0, Math.abs(heli.pitch) - tilt.still) / (tilt.down - tilt.still) : 0;
-  const thrust = moving ? input.moveZ * (input.moveZ > 0 ? config.speed : config.sideSpeed) : 0;
-  const ahead = moving ? Math.max(-config.sideSpeed, Math.min(config.speed, thrust + lean * config.speed * tilt.push)) : 0, across = moving ? input.moveX * config.sideSpeed : 0;
-  // Alabea al moverse de lado y al girar.
-  const turning = Math.atan2(Math.sin(heli.yaw - before), Math.cos(heli.yaw - before)) / (dt * config.turnRate);
-  heli.roll = toward(heli.roll, moving ? -Math.max(-1, Math.min(1, across / config.sideSpeed * 0.6 + turning)) * tilt.bank : 0, tilt.bankRate);
-  // La derecha del aparato es (cos, -sin), igual que al caminar.
-  heli.vx = toward(heli.vx, f.x * ahead + f.z * across, config.acceleration);
-  heli.vz = toward(heli.vz, f.z * ahead - f.x * across, config.acceleration);
-  heli.vy = powered ? toward(heli.vy, lift, config.acceleration) : Math.max(-config.fallSpeed, heli.vy - 9.8 * dt);
+  const wanted = moving ? clamp(moving.pitch * tilt.gain, -tilt.up, tilt.down) : 0;
+  if (!hold) heli.pitch = toward(heli.pitch, Math.abs(wanted) < tilt.still ? 0 : wanted, tilt.rate);
+  // Alabea al ladear (A/D) y en los giros. La derecha del aparato es (cos, -sin), igual que al caminar.
+  heli.roll = toward(heli.roll, moving ? -clamp(moving.moveX + heli.turn / config.turnRate * 0.35, -1, 1) * tilt.bank : 0, tilt.bankRate);
+  const f = forward(heli.yaw), flying = powered && !heli.landed;
+  // Empuje del rotor: sostiene el peso y compensa hasta `assist` de inclinación; más inclinado, pierde altura.
+  const level = Math.cos(heli.pitch) * Math.cos(heli.roll);
+  const thrust = flight.gravity / Math.max(level, Math.cos(flight.assist));
+  // Velocidad vista desde el aparato (adelante y derecha): el aire frena cada lado distinto.
+  let ahead = heli.vx * f.x + heli.vz * f.z, across = heli.vx * f.z - heli.vz * f.x;
+  const drag = (speed: number, linear: number) => speed * (linear + flight.drag.square * Math.abs(speed));
+  ahead += ((flying ? thrust * Math.sin(heli.pitch) : 0) - drag(ahead, flight.drag.forward)) * dt;
+  across += ((flying ? -thrust * Math.sin(heli.roll) : 0) - drag(across, flight.drag.side)) * dt;
+  heli.vx = f.x * ahead + f.z * across;
+  heli.vz = f.z * ahead - f.x * across;
+  if (!powered) heli.vy = Math.max(-config.fallSpeed, heli.vy - flight.gravity * dt);
+  else if (heli.landed && collective <= 0) heli.vy = 0;
+  else {
+    heli.vy += (thrust * level - flight.gravity + collective * flight.lift - heli.vy * flight.lift / flight.climbSpeed) * dt;
+    // Efecto suelo: cerca del piso el aire hace colchón y se baja más suave.
+    if (heli.vy < -2 && collides({ ...heli, y: heli.y - flight.groundEffect }, solids)) heli.vy = toward(heli.vy, -2, flight.lift);
+  }
   const limit = config.limits;
   const move = (axis: 'x' | 'y' | 'z', delta: number) => {
     const steps = Math.max(1, Math.ceil(Math.abs(delta) / 0.1)), step = delta / steps;
@@ -134,12 +160,12 @@ function shoot(heli: HeliState, pilot: ArenaPlayer, input: PlayerInput, players:
     for (const other of targets) { const hit = world.rayPlayer(from, d, other, distance); if (hit !== null && hit < distance) { distance = hit; target = other; } }
     return { target, point: { x: from.x + d.x * distance, y: from.y + d.y * distance, z: from.z + d.z * distance } };
   };
-  // Primero, qué marca la mira (desde la cámara); después, el disparo sale del cañón hacia ese punto.
-  const eye = heliCamera(heli, input.yaw, input.pitch), aim = trace(eye, lookDirection(input.yaw, input.pitch), config.gun.range + config.camera.distance).point;
-  const f = forward(heli.yaw), barrel = heli.shot && !heli.shot.left ? -1 : 1;
-  // Los cañones van en el morro: suben y bajan con la inclinación.
-  const reach = config.gun.forward * Math.cos(heli.pitch);
-  const from = { x: heli.x + f.x * reach + f.z * config.gun.side * barrel, y: heli.y + config.gun.up - Math.sin(heli.pitch) * config.gun.forward, z: heli.z + f.z * reach - f.x * config.gun.side * barrel };
+  const barrel = heli.shot && !heli.shot.left ? -1 : 1, from = heliMuzzle(heli, barrel), f = forward(heli.yaw);
+  // Primero, qué marca la mira: se mira desde la cámara, pero solo de los cañones en adelante (algo detrás del aparato no desvía las balas).
+  const eye = heliCamera(heli, input.yaw, input.pitch), look = lookDirection(input.yaw, input.pitch);
+  const skip = Math.max(0, (from.x - eye.x) * look.x + (from.y - eye.y) * look.y + (from.z - eye.z) * look.z);
+  const aim = trace({ x: eye.x + look.x * skip, y: eye.y + look.y * skip, z: eye.z + look.z * skip }, look, config.gun.range).point;
+  // Después, la bala sale recta del cañón hacia ese punto.
   const dx = aim.x - from.x, dy = aim.y - from.y, dz = aim.z - from.z, length = Math.hypot(dx, dy, dz);
   // Los cañones no giran más allá de su arco: nada de disparar hacia atrás.
   if (length < 1 || (dx * f.x + dz * f.z) / Math.max(1e-6, Math.hypot(dx, dz)) < Math.cos(config.gun.arc)) return;

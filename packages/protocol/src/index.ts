@@ -197,6 +197,8 @@ export const heliStateSchema = z.strictObject({
   vx: z.number().finite(), vy: z.number().finite(), vz: z.number().finite(), rotor: z.number().min(0).max(1), landed: z.boolean(),
   // Inclinación del aparato: `pitch` positivo = morro abajo; `roll` es el giro sobre su eje largo.
   pitch: z.number().finite(), roll: z.number().finite(),
+  // Velocidad de giro de la cola (rad/s): da inercia al girar.
+  turn: z.number().finite(),
   // `wreck`: momento en que explotó (0 = entero). `last`: quién lo pilotó por última vez.
   wreck: z.number().int().nonnegative().optional(), health: z.number().int().nonnegative().optional(), by: z.string().max(64).nullable().optional(), last: z.string().max(64).nullable().optional(),
   pilot: z.string().max(64).nullable(), idleTick: z.number().int().nonnegative(),
